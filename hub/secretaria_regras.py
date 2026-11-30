@@ -499,6 +499,9 @@ def pendencias(ch: str, linhas: list[dict], membros: dict[str, dict], part=None)
     """Quem ainda não entregou no mês: ativos/novos (cobrar), inativos e tirados da lista (sem relatório)."""
     part = part if part is not None else participacoes(linhas)
     entregaram = {ln["membro_id"] for ln in validas(linhas) if ln["chave"] == ch}
+    # pioneiro auxiliar varia mês a mês: quem ainda não entregou conta como auxiliar se foi
+    # auxiliar no mês anterior (auxiliar contínuo) ou está marcado assim no cadastro
+    aux_antes = {ln["membro_id"] for ln in validas(linhas) if ln["chave"] == somar(ch, -1) and ln["categoria"] == AUX}
     grupos: dict[str, list] = {"cobrar": [], "inativos": [], "sem_relatorio": []}
     for mid, m in membros.items():
         if mid in entregaram or not no_quadro(m, ch):
@@ -508,6 +511,8 @@ def pendencias(ch: str, linhas: list[dict], membros: dict[str, dict], part=None)
         st = mk or ("inativo" if situacao(m, p, somar(ch, -1)) == "inativo" else "cobrar")
         item = {"membro_id": mid, "nome": m.get("nome_oficial") or mid, "grupo": m.get("grupo", ""),
                 "regular": eh_regular(m), "ultimo": ultimo_mes_com_participacao(p, somar(ch, -1))}
+        item["cat"] = ("R" if item["regular"] else
+                       "A" if mid in aux_antes or m.get("categoria") == AUX or "Pioneiro auxiliar" in cargos(m) else "P")
         grupos[{"inativo": "inativos", "sem_relatorio": "sem_relatorio"}.get(st, "cobrar")].append(item)
     chave_ord = lambda x: normalizar(x["nome"])  # noqa: E731
     return {k: sorted(v, key=chave_ord) for k, v in grupos.items()}
