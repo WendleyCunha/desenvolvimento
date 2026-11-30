@@ -1,0 +1,30 @@
+SECRETÁRIO LOCAL — roda só no seu computador
+=============================================
+
+COMO ABRIR
+  1. Na primeira vez, é preciso ter o Python instalado:
+     https://www.python.org/downloads/  → ao instalar, marque "Add python.exe to PATH".
+  2. Dê dois cliques em  Iniciar.bat
+     • Na primeira vez ele prepara tudo (1 ou 2 minutos, precisa de internet só nessa hora).
+     • Depois abre o navegador sozinho em http://127.0.0.1:8765
+  3. Para fechar o sistema, feche a janela preta.
+
+É A MESMA TELA DO SECRETÁRIO DO HUB
+  Membros, lançamentos, pendências, assistência, S-1, S-10, ZIP da visita, anexos, IT, ajustes.
+  Não tem login (só quem usa este PC) e não tem o link público de envio de relatórios:
+  os relatórios entram pela baixa das Pendências.
+
+PASSAR OS DADOS DA NUVEM PARA CÁ
+  1. No hub online: Secretário › Ajustes › Dados › "Baixar dados gerais"  → salva um .json
+  2. Aqui:         Secretário › Ajustes › Dados › "Carregar dados (upload)" → escolha esse .json
+     (substitui tudo o que estiver aqui; antes, uma cópia do que havia vai para dados\backups)
+  3. Confira se está tudo certo aqui. Só então, se quiser, use no hub online
+     "Apagar tudo da nuvem".
+
+ONDE FICAM OS DADOS
+  Na pasta  dados  (arquivo secretario.db).
+  BACKUP: copie a pasta dados para um pendrive, OneDrive ou Google Drive de vez em quando,
+  ou use "Baixar dados gerais" aqui também. Se o PC estragar sem backup, os dados vão junto.
+
+ATUALIZAR O PROGRAMA
+  Troque a pasta  app  pela nova e mantenha a pasta  dados.

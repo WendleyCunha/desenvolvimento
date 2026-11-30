@@ -624,7 +624,7 @@ def base(request: Request, mes: str = "", recarregar: int = 0):
     do_mes = [ln for ln in linhas if ln["chave"] == ch]
     fech = BASE.todos_fechamentos().get(ch)
     return _json({
-        "perm": p, "usuario": acesso.publico(u), "mes": ch, "mes_atual": atual, "mes_calendario": datetime.now(R.FUSO).strftime("%Y-%m"), "meses": meses,
+        "perm": p, "usuario": acesso.publico(u), "local": bool(getattr(banco, "LOCAL", False)), "mes": ch, "mes_atual": atual, "mes_calendario": datetime.now(R.FUSO).strftime("%Y-%m"), "meses": meses,
         "config": {**{k: v for k, v in cfg.items() if k != "carta_assinaturas"}, "carta_assinaturas_ok": bool(cfg.get("carta_assinaturas"))},
         "identidade": identidade(),
         "campos_publicador": [{"campo": k, "rotulo": r} for k, r in CAMPOS_PUBLICADOR],
@@ -1625,6 +1625,87 @@ def anexos_apagar_todos(request: Request):
     for x in lista:
         _anx_apagar(x)
     return {"ok": True, "apagados": len(lista)}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# DADOS GERAIS — baixar tudo do Secretário num .json (a versão local do PC carrega esse arquivo)
+# e APAGAR TUDO do Secretário na nuvem (sem volta). Só as coleções do Secretário desta empresa:
+# ERP, CX, Lila, usuários e o resto do hub não são tocados.
+# ══════════════════════════════════════════════════════════════════════════════
+COLECOES_SECRETARIO = [COL_MEMBROS, COL_REL, "congregacoes", "anuncios", "relatorios_lembretes", "relatorios_lembretes_envios"]
+FORMATO_DADOS = "secretario-dados"
+
+
+def _ser(v):
+    if isinstance(v, datetime):
+        return {"__dt__": (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).isoformat()}
+    if isinstance(v, date):
+        return {"__d__": v.isoformat()}
+    if isinstance(v, (bytes, bytearray)):
+        return {"__b64__": base64.b64encode(bytes(v)).decode()}
+    if isinstance(v, dict):
+        return {str(k): _ser(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple, set)):
+        return [_ser(x) for x in v]
+    if v is None or isinstance(v, (str, int, float, bool)):
+        return v
+    return str(v)
+
+
+def _exp_colecao(col, caminho: str, saida: dict, subcolecoes: bool):
+    docs = {}
+    for snap in col.stream(timeout=banco.TIMEOUT):
+        docs[snap.id] = _ser(snap.to_dict() or {})
+    if docs:
+        saida[caminho] = docs
+    if subcolecoes:   # documentos só com subcoleções não aparecem no stream: list_documents pega todos
+        for ref in col.list_documents():
+            for sub in ref.collections():
+                _exp_colecao(sub, f"{caminho}/{ref.id}/{sub.id}", saida, True)
+
+
+def exportar_dados() -> dict:
+    saida: dict = {}
+    for nome in COLECOES_SECRETARIO:
+        _exp_colecao(_db().collection(nome), nome, saida, nome == "congregacoes")
+    return {"formato": FORMATO_DADOS, "versao": 1, "gerado_em": _agora(), "empresa": banco.empresa_atual(),
+            "identidade": identidade(), "colecoes": saida}
+
+
+def esquecer_memoria():
+    """Joga fora o cache desta empresa (depois de apagar ou carregar dados)."""
+    BASE._mapa.pop(banco.empresa_atual(), None)
+    try:
+        import relatorios_publico
+        relatorios_publico.limpar_cache()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+@router.get("/dados/exportar")
+def dados_exportar(request: Request):
+    _, p = _contexto(request)
+    _exigir(p, "ajustes", "baixar os dados gerais")
+    d = exportar_dados()
+    nome = f"secretario-dados-{datetime.now(R.FUSO).strftime('%Y-%m-%d-%H%M')}.json"
+    return Response(json.dumps(d, ensure_ascii=False), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{nome}"', "Cache-Control": "no-store"})
+
+
+@router.delete("/dados/tudo")
+async def dados_apagar_tudo(request: Request):
+    u, p = _contexto(request)
+    _exigir(p, "ajustes", "apagar os dados")
+    if not (u.get("admin") or acesso.eh_super(u)):
+        raise HTTPException(403, "Só administrador pode apagar tudo.")
+    c = await request.json()
+    if str(c.get("confirmar") or "").strip().upper() != "APAGAR TUDO":
+        raise HTTPException(400, "Digite APAGAR TUDO para confirmar.")
+    cli, total = _db(), 0
+    for nome in COLECOES_SECRETARIO:
+        total += cli.recursive_delete(cli.collection(nome)) or 0
+    esquecer_memoria()
+    return {"ok": True, "apagados": total}
 
 
 @router.post("/visita/zip")
