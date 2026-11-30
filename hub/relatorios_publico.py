@@ -307,14 +307,11 @@ def anuncios_gestao(request: Request):
     return {"anuncios": listar(100), "link": banco.prefixo_publico() + "/relatorios/"}
 
 
-@router.post("/api/secretaria/anuncios")
-async def anuncio_novo(request: Request):
-    u = _ctx_editar(request)
-    d = await request.json()
+def _conteudo(d: dict) -> dict:
+    """Monta os campos gravados de um anúncio (texto, imagem ou agenda) a partir do que veio da tela."""
     tipo = d.get("tipo")
     titulo = str(d.get("titulo") or "").strip()[:120]
-    doc = {"tipo": tipo, "data_postagem": datetime.now(timezone.utc), "autor": u.get("nome") or u.get("login") or "",
-           "origem": "hub"}
+    doc = {"tipo": tipo}
     if tipo == "texto":
         txt = str(d.get("texto") or "").strip()[:6000]
         if not txt:
@@ -346,10 +343,38 @@ async def anuncio_novo(request: Request):
         doc.update(titulo=per, renderizar_markdown=False, dados_agenda=ag, conteudo_html=html_agenda(ag))
     else:
         raise HTTPException(422, "Tipo de anúncio inválido.")
+    return doc
+
+
+@router.post("/api/secretaria/anuncios")
+async def anuncio_novo(request: Request):
+    u = _ctx_editar(request)
+    doc = _conteudo(await request.json())
+    doc.update(data_postagem=datetime.now(timezone.utc), autor=u.get("nome") or u.get("login") or "", origem="hub")
     ref = banco.db().collection(COL_ANUNCIOS).document()
     ref.set(doc, timeout=banco.TIMEOUT)
     limpar_cache()
     return {"ok": True, "id": ref.id}
+
+
+@router.put("/api/secretaria/anuncios/{aid}")
+async def anuncio_editar(aid: str, request: Request):
+    """Edita texto ou programação já publicados — mantém a data de postagem (a ordem no app não muda)."""
+    u = _ctx_editar(request)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", aid):
+        raise HTTPException(400, "Anúncio inválido.")
+    ref = banco.db().collection(COL_ANUNCIOS).document(aid)
+    atual = ref.get(timeout=banco.TIMEOUT)
+    if not atual.exists:
+        raise HTTPException(404, "Anúncio não encontrado — pode ter sido apagado.")
+    d = await request.json()
+    if d.get("tipo") not in ("texto", "agenda"):
+        raise HTTPException(422, "Só texto e programação podem ser editados.")
+    doc = _conteudo(d)
+    doc.update(editado_em=datetime.now(timezone.utc), editado_por=u.get("nome") or u.get("login") or "")
+    ref.set(doc, merge=True, timeout=banco.TIMEOUT)
+    limpar_cache()
+    return {"ok": True, "id": aid}
 
 
 @router.delete("/api/secretaria/anuncios/{aid}")
