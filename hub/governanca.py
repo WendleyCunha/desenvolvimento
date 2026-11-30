@@ -67,7 +67,8 @@ ABAS: dict[str, dict] = {
                 _r("GET", f"{S}/pdf/s21/*", "ver"), _r("POST", f"{S}/importar-s21/ler", "ver"), _r("POST", f"{S}/importar-s21/aplicar", "editar")]},
             "anuncios": {"rotulo": "Anúncios", "campos": {}, "rotas": [_r("*", f"{S}/anuncios*")]},
             "fechamentos": {"rotulo": "Fechamentos", "campos": {}, "rotas": [
-                _r("POST", f"{S}/fechamentos/*", "editar"), _r("DELETE", f"{S}/fechamentos/*", "excluir"), _r("POST", f"{S}/visita/zip", "ver")]},
+                _r("POST", f"{S}/fechamentos/*", "editar"), _r("DELETE", f"{S}/fechamentos/*", "excluir"), _r("POST", f"{S}/visita/zip", "ver"),
+                _r("GET", f"{S}/anexos-visita*", "ver"), _r("POST", f"{S}/anexos-visita", "incluir"), _r("DELETE", f"{S}/anexos-visita*", "excluir")]},
             "it": {"rotulo": "IT", "campos": {}, "rotas": []},
             "ajustes": {"rotulo": "Ajustes", "campos": {}, "rotas": [_r("GET", f"{S}/lembretes", "ver")]},
         },

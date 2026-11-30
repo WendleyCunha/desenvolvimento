@@ -1505,6 +1505,128 @@ def pdf_s88(request: Request, ano: int = 0):
     return _pdf(PDF.s88(as_, a["meio"], a["fim"]), f"S-88 Assistência {as_}")
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# ANEXOS DA VISITA (Contas e documentos) — guardados no banco até a visita, apagados depois
+# O Firestore aceita ~1 MB por documento: o arquivo é picado em partes de 700 mil caracteres.
+# ══════════════════════════════════════════════════════════════════════════════
+ANX_PARTE = 700_000
+ANX_MAX_ARQ = 20 * 1024 * 1024
+ANX_MAX_TOTAL = 60 * 1024 * 1024   # mesmo limite do ZIP
+
+
+def _anx_col():
+    return _cong().collection("anexos_visita")
+
+
+def _anx_partes():
+    return _cong().collection("anexos_visita_partes")
+
+
+def _anx_lista() -> list[dict]:
+    out = [{"id": d.id, **(d.to_dict() or {})} for d in _anx_col().stream(timeout=banco.TIMEOUT)]
+    return sorted(out, key=lambda x: R.normalizar(x.get("caminho", "")))
+
+
+def _anx_bytes(meta: dict) -> bytes:
+    pedacos = []
+    for i in range(int(meta.get("partes") or 0)):
+        snap = _anx_partes().document(f"{meta['id']}_{i}").get(timeout=banco.TIMEOUT)
+        if not snap.exists:
+            raise HTTPException(500, f"Anexo incompleto no banco: {meta.get('caminho', '')}. Apague e envie de novo.")
+        pedacos.append((snap.to_dict() or {}).get("b64", ""))
+    return base64.b64decode("".join(pedacos))
+
+
+def _anx_apagar(meta: dict):
+    refs = [_anx_partes().document(f"{meta['id']}_{i}") for i in range(int(meta.get("partes") or 0))] + [_anx_col().document(meta["id"])]
+    for i in range(0, len(refs), 400):
+        lote = _db().batch()
+        for r in refs[i:i + 400]:
+            lote.delete(r)
+        lote.commit(timeout=banco.TIMEOUT)
+
+
+@router.get("/anexos-visita")
+def anexos_listar(request: Request):
+    _, p = _contexto(request)
+    _exigir(p, "exportar", "ver os anexos da visita")
+    lista = [{k: x.get(k) for k in ("id", "caminho", "tamanho", "tipo", "em", "por")} for x in _anx_lista()]
+    return {"anexos": lista, "total": sum(int(x.get("tamanho") or 0) for x in lista)}
+
+
+@router.post("/anexos-visita")
+async def anexos_guardar(request: Request):
+    u, p = _contexto(request)
+    _exigir(p, "exportar", "guardar anexos da visita")
+    c = await request.json()
+    caminho = re.sub(r"[\\\r\n]+", "/", str(c.get("caminho") or "")).strip("/ ")[:200]
+    if not caminho or ".." in caminho.split("/"):
+        raise HTTPException(400, "Nome de arquivo inválido.")
+    b64 = re.sub(r"\s+", "", str(c.get("base64") or ""))
+    try:
+        tam = len(base64.b64decode(b64, validate=True))
+    except (ValueError, TypeError):
+        raise HTTPException(400, "Arquivo inválido.") from None
+    if not tam:
+        raise HTTPException(400, "Arquivo vazio.")
+    if tam > ANX_MAX_ARQ:
+        raise HTTPException(413, f"Arquivo grande demais (máx. {ANX_MAX_ARQ // 1048576} MB).")
+    atuais = _anx_lista()
+    if sum(int(x.get("tamanho") or 0) for x in atuais) + tam > ANX_MAX_TOTAL:
+        raise HTTPException(413, f"Os anexos guardados passariam de {ANX_MAX_TOTAL // 1048576} MB. Apague algum antes.")
+    for x in atuais:                      # mesmo caminho = substitui o arquivo
+        if x.get("caminho") == caminho:
+            _anx_apagar(x)
+    ref = _anx_col().document()
+    partes = [b64[i:i + ANX_PARTE] for i in range(0, len(b64), ANX_PARTE)]
+    for i in range(0, len(partes), 10):   # lotes pequenos: cada lote do Firestore tem limite de tamanho
+        lote = _db().batch()
+        for j, pd in enumerate(partes[i:i + 10], start=i):
+            lote.set(_anx_partes().document(f"{ref.id}_{j}"), {"anexo": ref.id, "i": j, "b64": pd})
+        lote.commit(timeout=banco.TIMEOUT)
+    meta = {"caminho": caminho, "tamanho": tam, "tipo": str(c.get("tipo") or "")[:80], "partes": len(partes),
+            "em": _agora(), "por": u.get("nome") or u.get("login") or ""}
+    ref.set(meta, timeout=banco.TIMEOUT)    # por último: só aparece na lista depois de todas as partes gravadas
+    return {"ok": True, "id": ref.id, **meta}
+
+
+@router.get("/anexos-visita/{aid}")
+def anexos_abrir(aid: str, request: Request):
+    _, p = _contexto(request)
+    _exigir(p, "exportar", "ver os anexos da visita")
+    if not re.fullmatch(r"[A-Za-z0-9]{1,40}", aid):
+        raise HTTPException(400, "Anexo inválido.")
+    snap = _anx_col().document(aid).get(timeout=banco.TIMEOUT)
+    if not snap.exists:
+        raise HTTPException(404, "Anexo não encontrado.")
+    meta = {"id": aid, **(snap.to_dict() or {})}
+    import mimetypes
+    tipo = meta.get("tipo") or mimetypes.guess_type(meta.get("caminho", ""))[0] or "application/octet-stream"
+    return Response(_anx_bytes(meta), media_type=tipo, headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/anexos-visita/{aid}")
+def anexos_apagar_um(aid: str, request: Request):
+    _, p = _contexto(request)
+    _exigir(p, "exportar", "apagar anexos da visita")
+    if not re.fullmatch(r"[A-Za-z0-9]{1,40}", aid):
+        raise HTTPException(400, "Anexo inválido.")
+    snap = _anx_col().document(aid).get(timeout=banco.TIMEOUT)
+    if snap.exists:
+        _anx_apagar({"id": aid, **(snap.to_dict() or {})})
+    return {"ok": True}
+
+
+@router.delete("/anexos-visita")
+def anexos_apagar_todos(request: Request):
+    _, p = _contexto(request)
+    _exigir(p, "exportar", "apagar anexos da visita")
+    lista = _anx_lista()
+    for x in lista:
+        _anx_apagar(x)
+    return {"ok": True, "apagados": len(lista)}
+
+
 @router.post("/visita/zip")
 async def zip_visita(request: Request):
     u, p = _contexto(request)
@@ -1537,6 +1659,16 @@ async def zip_visita(request: Request):
         if tamanho > 60 * 1024 * 1024:
             raise HTTPException(413, "Anexos grandes demais (máx. 60 MB no total).")
         anexos.append((str(a.get("caminho") or a.get("nome") or "anexo"), dados))
+    if c.get("usar_guardados", True):
+        ja = {cam for cam, _ in anexos}
+        for meta in _anx_lista():
+            if meta.get("caminho") in ja:
+                continue
+            dados_anx = _anx_bytes(meta)
+            tamanho += len(dados_anx)
+            if tamanho > 60 * 1024 * 1024:
+                raise HTTPException(413, "Anexos grandes demais (máx. 60 MB no total).")
+            anexos.append((meta.get("caminho") or "anexo", dados_anx))
     cfg = BASE.config()
     grupos = {g["id"]: g["nome"] for g in cfg.get("grupos", [])}
     raiz = str(c.get("titulo") or f"VISITA {datetime.now(R.FUSO).strftime('%d %m %Y')}")
