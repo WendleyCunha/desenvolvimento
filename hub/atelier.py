@@ -703,7 +703,8 @@ async def lancar_recebimento(request: Request):
             raise HTTPException(400, f"O saldo deste pedido é {PDF.brl(saldo)}.")
     rid = BASE.add("recebimentos", {"encomenda_id": eid, "descricao": _txt(c.get("descricao"), 200) or "Entrada", "valor": valor,
                                     "categoria": _txt(c.get("categoria"), 60) or ("Venda de peça" if eid else "Outro"), "data": dia,
-                                    "forma_pagamento": _txt(c.get("forma_pagamento"), 30), "conciliado": 0, "criado_em": agora(),
+                                    "forma_pagamento": _txt(c.get("forma_pagamento"), 30), "pagador": _txt(c.get("pagador"), 120),
+                                    "conciliado": 0, "criado_em": agora(),
                                     "_criado_em": _now_iso()})
     if eid:
         _ajustar_recebido(eid, valor)
@@ -717,9 +718,23 @@ async def editar_recebimento(rid: str, request: Request):
     if not r:
         raise HTTPException(404, "Lançamento não encontrado.")
     c = await request.json()
-    if _mes_fechado(R.mes_de(r.get("data"))) or ("data" in c and _mes_fechado(str(c["data"])[:7])):
+    # Ligar/desligar a um pedido não mexe no caixa do mês: vale mesmo com o mês fechado.
+    so_ligacao = bool(c) and set(c) <= {"encomenda_id", "pagador"}
+    if not so_ligacao and (_mes_fechado(R.mes_de(r.get("data"))) or ("data" in c and _mes_fechado(str(c["data"])[:7]))):
         raise HTTPException(409, "Mês fechado — reabra para editar.")
     mud = {}
+    if "pagador" in c:
+        mud["pagador"] = _txt(c["pagador"], 120)
+    if "encomenda_id" in c:
+        novo_e, velho_e = str(c["encomenda_id"] or "") or None, str(r.get("encomenda_id") or "") or None
+        if novo_e != velho_e:
+            if novo_e:
+                e = _enc(novo_e)
+                if R.f(r.get("valor")) > R.saldo_pendente(e) + 0.01:
+                    raise HTTPException(400, f"Esta entrada ({PDF.brl(R.f(r.get('valor')))}) é maior que o saldo do pedido ({PDF.brl(R.saldo_pendente(e))}).")
+            mud["encomenda_id"] = novo_e
+            if novo_e and (r.get("categoria") in (None, "", "Outro")):
+                mud["categoria"] = "Venda de peça"
     if "valor" in c:
         mud["valor"] = _money(c["valor"])
     if "descricao" in c:
@@ -729,9 +744,15 @@ async def editar_recebimento(rid: str, request: Request):
     if "data" in c:
         mud["data"] = _iso(c["data"], True)
     if mud:
+        antes_e, antes_v = r.get("encomenda_id"), R.f(r.get("valor"))   # guarda antes: upd pode mexer no mesmo dicionário
         BASE.upd("recebimentos", rid, mud)
-        if "valor" in mud and r.get("encomenda_id"):
-            _ajustar_recebido(str(r["encomenda_id"]), mud["valor"] - R.f(r.get("valor")))
+        if "encomenda_id" in mud:   # muda de pedido: tira do antigo, soma no novo (valor já corrigido, se veio junto)
+            if antes_e:
+                _ajustar_recebido(str(antes_e), -antes_v)
+            if mud["encomenda_id"]:
+                _ajustar_recebido(mud["encomenda_id"], mud.get("valor", antes_v))
+        elif "valor" in mud and antes_e:
+            _ajustar_recebido(str(antes_e), mud["valor"] - antes_v)
     return {"ok": True}
 
 

@@ -436,21 +436,79 @@ function abrirPedido(id) {
   $("#pSalvaMed", el)?.addEventListener("click", async () => { const body = {}; $$("[data-med]", el).forEach((i) => (body[i.dataset.med] = i.value)); try { await api(`/clientes/${cli.id}`, { method: "PUT", body }); await carregar(); ok("Medidas salvas."); } catch (e) { falha(e); } });
   $("#pCadCli", el)?.addEventListener("click", async () => { try { await api("/clientes", { method: "POST", body: { nome: x.cliente } }); await carregar(); md.fechar(); abrirPedido(id); } catch (e) { falha(e); } });
   $("#pReceber", el)?.addEventListener("click", () => receberPedido(id));
-  $("#pQuitar", el)?.addEventListener("click", async () => { if (!(await A.confirmar(`Registrar a quitação de <b>${brl(s)}</b> hoje?`, { rotulo: "Quitar" }))) return;
-    try { await api("/recebimentos", { method: "POST", body: { encomenda_id: id, valor: s, descricao: `Quitação – ${x.cliente}: ${x.peca}`, forma_pagamento: "Pix" } }); md.fechar(); await carregar(); ok("Pedido quitado!"); } catch (e) { falha(e); } });
+  $("#pQuitar", el)?.addEventListener("click", () => { md.fechar(); baixarPedido(id, true); });
   $$("[data-tdata]", el).forEach((b) => (b.onclick = () => editarDataTarefa(b.dataset.tdata)));
 }
 function fmtMed(v) { if (v === null || v === undefined || v === "") return ""; if (typeof v === "number") return v === 0 ? "" : Number.isInteger(v) ? String(v) : String(v).replace(".", ","); return String(v); }
-function receberPedido(id) {
-  const x = S.e.encById[id], s = saldo(x);
-  A.modal({ titulo: "Recebimento parcial", icone: "dinheiro", largura: 440,
-    html: `<p><b>${esc(x.cliente)}</b> — ${esc(x.peca)}<br><span class="dica">Total ${brl(x.valor_total)} · recebido ${brl(x.valor_recebido)} · saldo ${brl(s)}</span></p>
-      <div class="g2"><label class="campo">Quanto entra agora (R$)<input id="rVal" type="number" min="0.01" step="10" value="${s.toFixed(2)}"></label><label class="campo">Forma<select id="rForma">${S.e.const.formas.map((f) => `<option>${f}</option>`).join("")}</select></label></div>
-      <label class="campo" style="margin-top:8px">Data<input id="rData" type="date" value="${hoje()}"></label>`,
-    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Confirmar recebimento", classe: "btn", principal: true, acao: async () => {
-      try { await api("/recebimentos", { method: "POST", body: { encomenda_id: id, valor: $("#rVal").value, forma_pagamento: $("#rForma").value, data: $("#rData").value, descricao: `Pagamento parcial – ${x.cliente}: ${x.peca}` } });
-        await carregar(); ok("Recebimento registrado."); } catch (e) { falha(e); return false; } } }] });
+/* ══ Baixa de pedido com conferência (Quitar / Parcial / Baixa em atraso) ══
+   1) procura entradas JÁ lançadas sem pedido que parecem ser deste (nome e valor) → "É deste pedido" liga sem lançar de novo;
+   2) pagamento novo pede "quem pagou" (nome no Pix) e avisa se o nome não bate com a cliente ou se parece duplicado. */
+const partesNome = (t) => norm(t).replace(/[^a-z ]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !["das", "dos", "com", "para", "pix", "vestido", "saia", "festa", "pagamento", "parcial", "quitacao", "entrada"].includes(w));
+const nomeBate = (a, b) => { const A = partesNome(a), B = partesNome(b); return A.some((w) => B.some((v) => v === w || (w.length >= 4 && (v.startsWith(w) || w.startsWith(v))))); };
+function candidatosPagamento(x) {
+  const s = saldo(x), ini = String(x._criado_em || x.criado_em || "").slice(0, 10);
+  const limite = ini ? new Date(new Date(ini + "T12:00:00") - 45 * 864e5).toISOString().slice(0, 10) : "";
+  return (S.e.recebimentos || [])
+    .filter((r) => !r.encomenda_id && num(r.valor) > 0 && num(r.valor) <= s + 0.01 && !/saldo m[eê]s anterior|estorno/i.test(r.descricao || "") && (!limite || String(r.data) >= limite))
+    .map((r) => { const nome = nomeBate(x.cliente, `${r.descricao || ""} ${r.pagador || ""}`), igual = Math.abs(num(r.valor) - s) < 0.01;
+      return { r, nome, igual, pts: (nome ? 3 : 0) + (igual ? 1 : 0) }; })
+    .filter((c) => c.nome)
+    .sort((a, b) => b.pts - a.pts || String(b.r.data).localeCompare(a.r.data)).slice(0, 8);
 }
+function baixarPedido(id, quitar, rotuloDesc) {
+  const x = S.e.encById[id]; if (!x) return;
+  const s = saldo(x), cands = candidatosPagamento(x);
+  const outros = S.e.encomendas.filter((o) => o.id !== id && !+o.cancelado && saldo(o) > 0.01 && nomeBate(o.cliente, x.cliente));
+  const md = A.modal({ titulo: quitar ? "Quitar pedido" : "Recebimento parcial", icone: "dinheiro", largura: 560,
+    html: `<p style="margin:0 0 10px"><b>${esc(x.cliente)}</b> — ${esc(x.peca)}<br><span class="dica">Total ${brl(x.valor_total)} · recebido ${brl(x.valor_recebido)} · <b>saldo ${brl(s)}</b></span></p>
+      ${outros.length ? `<div class="aviso ouro" style="margin-bottom:10px">⚠️ ${esc(x.cliente)} tem outro pedido em aberto: ${outros.map((o) => `${esc(o.peca)} (${brl(saldo(o))})`).join(", ")}. Confira de qual é o pagamento.</div>` : ""}
+      ${cands.length ? `<div class="sec" style="margin-top:0">🔎 Já lançado e sem pedido — é deste?</div>
+        <p class="dica" style="margin:0 0 6px">Entradas com o nome parecido que ainda não deram baixa em nenhum pedido. Marque as que são deste pedido: liga sem lançar o dinheiro de novo.</p>
+        <div id="bxCands">${cands.map((c) => `<label class="chk" style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--vidro-borda);border-radius:12px;margin-bottom:6px">
+          <input type="checkbox" data-cand="${c.r.id}" data-v="${num(c.r.valor)}"><span style="flex:1"><b>${brl(c.r.valor)}</b> · ${dbr(c.r.data)} · ${esc(c.r.descricao || "")}${c.r.pagador ? ` <small class="dica">(pagou: ${esc(c.r.pagador)})</small>` : ""}</span>
+          ${c.igual ? mini("= saldo", "#34d399") : ""}</label>`).join("")}</div>
+        <div id="bxSoma" class="dica" style="margin:4px 0 4px"></div>
+        <button type="button" class="btn p" id="bxLigar" disabled>${svg("check")} É deste pedido — dar baixa</button>
+        <div class="sec">💰 Ou é um pagamento novo</div>` : `<p class="dica" style="margin:0 0 8px">Nenhuma entrada solta com o nome de ${esc(x.cliente)} — é um pagamento novo.</p>`}
+      <div class="g2"><label class="campo">Valor (R$)<input id="bxVal" type="number" min="0.01" step="0.01" value="${s.toFixed(2)}"${quitar ? " readonly" : ""}></label>
+        <label class="campo">Data<input id="bxData" type="date" value="${hoje()}"></label></div>
+      <div class="g2" style="margin-top:8px"><label class="campo">Quem pagou (nome no Pix / comprovante)<input id="bxPag" placeholder="Ex.: ${esc(x.cliente)}" autocomplete="off"></label>
+        <label class="campo">Forma<select id="bxForma">${S.e.const.formas.map((f) => `<option${f === "Pix" ? " selected" : ""}>${f}</option>`).join("")}</select></label></div>
+      <div id="bxAviso" style="margin-top:8px"></div>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: quitar ? "Lançar quitação" : "Lançar recebimento", classe: "btn", principal: true, acao: () => { lancarNovo(); return false; } }] });
+  const el = md.el, ligados = () => $$("[data-cand]:checked", el);
+  const atualiza = () => {
+    const tot = ligados().reduce((a, b) => a + num(b.dataset.v), 0), bt = $("#bxLigar", el);
+    if (bt) { bt.disabled = !tot || tot > s + 0.01; $("#bxSoma", el).innerHTML = tot ? (tot > s + 0.01 ? `<span style="color:var(--rosa)">Marcado ${brl(tot)} — passa do saldo de ${brl(s)}.</span>` : `Marcado ${brl(tot)} · saldo depois: <b>${brl(s - tot)}</b>${Math.abs(s - tot) < 0.01 ? " ✅ quitado" : ""}`) : ""; }
+  };
+  $$("[data-cand]", el).forEach((c) => (c.onchange = atualiza));
+  $("#bxLigar", el)?.addEventListener("click", async () => {
+    try { for (const c of ligados()) await api(`/recebimentos/${c.dataset.cand}`, { method: "PUT", body: { encomenda_id: id } });
+      md.fechar(); await carregar(); ok("Baixa feita com a entrada que já estava lançada."); } catch (e) { falha(e); }
+  });
+  let confirmado = false;
+  const checar = () => {
+    const v = num($("#bxVal", el).value), pag = $("#bxPag", el).value.trim(), d = $("#bxData", el).value, av = [];
+    if (pag && !nomeBate(pag, x.cliente)) av.push(`O nome <b>${esc(pag)}</b> é diferente de <b>${esc(x.cliente)}</b>. Pode ser (marido, mãe, empresa…) — confira antes de lançar.`);
+    const dup = (S.e.recebimentos || []).filter((r) => Math.abs(num(r.valor) - v) < 0.01 && d && Math.abs((new Date(r.data) - new Date(d)) / 864e5) <= 5 && !/saldo m[eê]s anterior/i.test(r.descricao || ""));
+    if (dup.length) av.push(`Já existe entrada de <b>${brl(v)}</b> perto dessa data: ${dup.slice(0, 3).map((r) => `${dbr(r.data)} “${esc(r.descricao || "")}”${r.encomenda_id ? ` (pedido de ${esc((S.e.encById[r.encomenda_id] || {}).cliente || "?")})` : " (sem pedido)"}`).join("; ")}. Se for o mesmo dinheiro, use a lista de cima.`);
+    $("#bxAviso", el).innerHTML = av.map((t) => `<div class="aviso ouro" style="margin-bottom:6px">${t}</div>`).join("");
+    confirmado = false; return av.length;
+  };
+  ["#bxVal", "#bxPag", "#bxData"].forEach((q) => $(q, el).addEventListener("input", checar));
+  async function lancarNovo() {
+    const v = num($("#bxVal", el).value), pag = $("#bxPag", el).value.trim();
+    if (v <= 0) { A.toast("Informe o valor."); return; }
+    if (v > s + 0.01) { A.toast(`O saldo deste pedido é ${brl(s)}.`); return; }
+    if (!pag) { A.toast("Informe quem pagou (nome que aparece no Pix ou comprovante)."); $("#bxPag", el).focus(); return; }
+    if (checar() && !confirmado) { confirmado = true; A.toast("Confira o aviso acima e clique de novo para lançar mesmo assim."); return; }
+    const quita = Math.abs(v - s) < 0.01;
+    try { await api("/recebimentos", { method: "POST", body: { encomenda_id: id, valor: v, data: $("#bxData", el).value, forma_pagamento: $("#bxForma", el).value, pagador: pag,
+        descricao: `${rotuloDesc || (quita ? "Quitação" : "Pagamento parcial")} – ${x.cliente}: ${x.peca}${nomeBate(pag, x.cliente) ? "" : ` (pago por ${pag})`}` } });
+      md.fechar(); await carregar(); ok(quita ? "Pedido quitado!" : "Recebimento registrado."); } catch (e) { falha(e); }
+  }
+}
+function receberPedido(id) { baixarPedido(id, false); }
 function editarDataTarefa(tid) {
   const t = S.e.cronograma.find((x) => x.id === tid); if (!t) return;
   const enc = t.encomenda_id ? S.e.encById[t.encomenda_id] : null;
@@ -654,8 +712,7 @@ function finLanc(el, F) {
     try { await api(s ? "/gastos" : "/recebimentos", { method: "POST", body: s ? { ...body, pago: $("#lPago").value === "1" } : body }); await carregar(); S.finSub = "lanc"; ok(s ? "Saída lançada!" : "Entrada lançada!"); } catch (e) { falha(e); }
   };
   $$("[data-rp]", el).forEach((b) => (b.onclick = () => receberPedido(b.dataset.rp)));
-  $$("[data-rq]", el).forEach((b) => (b.onclick = async () => { const x = S.e.encById[b.dataset.rq]; if (!(await A.confirmar(`Quitar <b>${brl(b.dataset.v)}</b> de ${esc(x.cliente)} hoje?`, { rotulo: "Quitar" }))) return;
-    try { await api("/recebimentos", { method: "POST", body: { encomenda_id: x.id, valor: b.dataset.v, descricao: `Quitação – ${x.cliente}: ${x.peca}`, forma_pagamento: "Pix" } }); await carregar(); ok("Quitado!"); } catch (e) { falha(e); } }));
+  $$("[data-rq]", el).forEach((b) => (b.onclick = () => baixarPedido(b.dataset.rq, true)));
 }
 function tabLanc(l, saida) {
   if (!l.length) return `<p class="dica">Nada neste mês.</p>`;
@@ -673,7 +730,7 @@ function finProj(el, F) {
     <div class="g2" style="align-items:start"><div>${F.atrasados_receber.map((x) => `<div class="lin atraso"><div class="t"><b>${esc(x.cliente)} — ${esc(x.peca)}</b><small>entrega ${dbr(x.entrega)} · ${brl(x.saldo)}</small></div><button type="button" class="btn p" data-br="${x.id}" data-v="${x.saldo}">Dar baixa</button></div>`).join("") || `<div class="aviso ok">Nenhum recebimento atrasado.</div>`}</div>
       <div>${F.atrasados_pagar.map((g) => `<div class="lin atraso"><div class="t"><b>${esc(g.descricao)}</b><small>venceu ${dbr(g.data)} · ${brl(g.valor)}</small></div><button type="button" class="btn p" data-bp="${g.id}">Paguei</button></div>`).join("") || `<div class="aviso ok">Nenhuma despesa vencida.</div>`}</div></div>`;
   $$("[data-pi]", el).forEach((b) => (b.onclick = () => { S.projIdx = +b.dataset.pi; finProj(el, F); }));
-  $$("[data-br]", el).forEach((b) => (b.onclick = async () => { const x = S.e.encById[b.dataset.br]; try { await api("/recebimentos", { method: "POST", body: { encomenda_id: x.id, valor: b.dataset.v, descricao: `Quitação (atraso) – ${x.cliente}: ${x.peca}`, forma_pagamento: "Pix" } }); await carregar(); ok("Baixado!"); } catch (e) { falha(e); } }));
+  $$("[data-br]", el).forEach((b) => (b.onclick = () => baixarPedido(b.dataset.br, true, "Quitação (atraso)")));
   $$("[data-bp]", el).forEach((b) => (b.onclick = async () => { try { await api(`/gastos/${b.dataset.bp}`, { method: "PUT", body: { pago: true } }); await carregar(); ok("Despesa baixada!"); } catch (e) { falha(e); } }));
 }
 async function finFechamento(el) {
