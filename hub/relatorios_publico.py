@@ -148,6 +148,8 @@ async def enviar(request: Request):
         "data_envio": datetime.now(timezone.utc),
         "status_pdf": "PENDENTE",
         "origem": "app-relatorios",
+        # por onde veio: "app" = aberto pelo ícone instalado; "link" = navegador (desde 01/12/2026)
+        "via": "app" if str(d.get("via") or "") == "app" else "link",
     }
     ref = banco.db().collection(secretaria.COL_REL).document()
     secretaria.BASE.gravar_rel(ref.id, dados, merge=False)   # grava e já entra no cache do Secretário

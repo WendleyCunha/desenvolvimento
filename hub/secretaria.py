@@ -1375,7 +1375,26 @@ def lembretes_membros(request: Request):
     """Para a lista de Membros e a ficha: quem tem lembrete ativado e como foi o último."""
     _contexto(request)
     import relatorios_lembretes as L
-    return {"por_membro": L.resumo()["por_membro"]}
+    return {"por_membro": L.resumo()["por_membro"], "uso": uso_app()}
+
+
+def uso_app() -> dict:
+    """Por membro: último envio pelo app instalado e pelo link (só o formulário novo, /relatorios/).
+    Envios antes da marcação "via" (01/12/2026) não dizem se foi app → contam como link."""
+    out: dict[str, dict] = {}
+    for ln in BASE.linhas():
+        mid = ln.get("membro_id")
+        if not mid or ln.get("origem") != "app-relatorios":
+            continue
+        r = BASE.rels.get(ln.get("id")) or {}
+        via = r.get("via") or "link"
+        d = ln.get("data") or ""
+        u = out.setdefault(mid, {})
+        if d >= u.get(via, ""):
+            u[via] = d
+        if not r.get("via"):
+            u["antigo"] = True
+    return out
 
 
 @router.put("/config")

@@ -329,7 +329,7 @@ $("#form").onsubmit = async (ev) => {
   ev.preventDefault(); erro("");
   const nome = $("#nome").value.trim().replace(/\s+/g, " ");
   if (nome.length < 3) { erro("Escreva seu nome completo."); $("#nome").focus(); return; }
-  const corpo = { nome, participou: part.classList.contains("on"), estudos: +$("#estudos").value || 0, horas: +$("#horas").value || 0, observacoes: $("#obs").value.trim() };
+  const corpo = { nome, participou: part.classList.contains("on"), estudos: +$("#estudos").value || 0, horas: +$("#horas").value || 0, observacoes: $("#obs").value.trim(), via: instalado ? "app" : "link" };
   const bt = $("#btEnviar"); bt.disabled = true; bt.textContent = "Enviando…";
   try {
     const r = await api("/api/relatorios-publico/enviar", { method: "POST", body: corpo });
