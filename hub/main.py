@@ -347,6 +347,9 @@ async def _erro_inesperado(request: Request, exc: Exception):
     traceback.print_exc()
     if isinstance(exc, banco.SemBanco):
         return JSONResponse({"detail": str(exc)}, status_code=503)
+    if banco.eh_cota(exc):
+        banco.marcar_sem_cota()
+        return JSONResponse({"detail": banco.MSG_COTA}, status_code=503)
     nome = type(exc).__name__
     msg = str(exc).split("\n")[0][:300]
     dica = ""
@@ -359,6 +362,25 @@ async def _erro_inesperado(request: Request, exc: Exception):
     return JSONResponse({"detail": f"Erro no servidor: {nome}: {msg}{dica}"}, status_code=500)
 # Serviço da ORIGEM SEPARADA do módulo Web (WEB_PROXY_ORIGEM): ali só o modo hub
 # responde. Nada do hub (telas, API, login) existe nesse endereço.
+@app.middleware("http")
+async def _banco_sem_cota(request: Request, call_next):
+    """Cota do Firestore estourada: responde na hora (sem prender o servidor esperando o Google)."""
+    p = request.url.path
+    if banco.sem_cota() and not p.startswith("/static/") and p not in ("/api/diag", "/healthz", "/_stcore/health"):
+        if p.startswith("/api/") or "json" in (request.headers.get("accept") or ""):
+            return JSONResponse({"detail": banco.MSG_COTA}, status_code=503)
+        return HTMLResponse(_PAGINA_COTA, status_code=503, headers={"Retry-After": "1800"})
+    return await call_next(request)
+
+
+_PAGINA_COTA = """<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Volto já · Wendley Desenvolvimento</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f7fb;
+font:15px/1.6 Inter,system-ui,sans-serif;color:#1f2330;text-align:center;padding:24px"><div style="max-width:440px">
+<div style="font-size:44px">⏳</div><h2 style="margin:10px 0 6px">Pausa no banco de dados</h2>
+<p style="color:#5b6172">O limite diário gratuito do banco foi atingido. O sistema volta sozinho quando a cota renovar,
+por volta das <b>5h (horário de Brasília)</b>. Nenhum dado foi perdido.</p></div></body></html>"""
+
+
 @app.middleware("http")
 async def _so_web_na_origem_separada(request: Request, call_next):
     if web_proxy.HOST_WEB and (request.headers.get("host") or "").split(":")[0].lower() == web_proxy.HOST_WEB:
@@ -605,7 +627,7 @@ def arquivo_do_modulo(slug: str, caminho: str, request: Request):
 
 @app.get("/api/diag")
 def diag(request: Request):
-    u = acesso.usuario_da_requisicao(request)
+    u = None if banco.sem_cota() else acesso.usuario_da_requisicao(request)
     resultado = {
         "versao": VERSAO,
         "no_ar_ha_seg": int(time.time() - _inicio),
@@ -617,7 +639,10 @@ def diag(request: Request):
     if u and u.get("admin"):
         resultado["modulos_internos"] = [m["id"] for m in modulos_internos()]
         resultado["sistemas_externos"] = [s["id"] for s in sistemas_externos()]
-    if resultado["firestore_configurado"]:
+    if banco.sem_cota():
+        resultado["firestore"] = "cota diária estourada (429) — volta ~5h de Brasília"
+        resultado["vigia"] = banco.estado_vigia()
+    elif resultado["firestore_configurado"]:
         # timeout para nunca pendurar a rota se o gRPC travar
         # (sem "with": o with esperaria a thread travada e penduraria a rota)
         ex = ThreadPoolExecutor(max_workers=1)

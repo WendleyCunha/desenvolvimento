@@ -93,6 +93,37 @@ def _cliente():
     return _db
 
 
+# ── COTA: o plano gratuito do Firestore tem limite diário de leituras. Estourou → o Google responde 429
+# e cada chamada fica tentando de novo por até 5 min, prendendo o servidor inteiro. Aqui o hub percebe,
+# para de chamar o banco e responde na hora com um aviso claro, até a cota voltar (meia-noite do Pacífico).
+_cota = {"ate": 0.0}
+MSG_COTA = ("Limite diário gratuito do banco de dados atingido. O sistema volta sozinho quando a cota "
+            "renovar (por volta das 5h, horário de Brasília). Nenhum dado foi perdido.")
+
+
+def eh_cota(exc: BaseException) -> bool:
+    t = f"{type(exc).__name__}: {exc}"
+    return "ResourceExhausted" in t or "Quota exceeded" in t or "429 Quota" in t
+
+
+def marcar_sem_cota():
+    import datetime as dt
+    agora = dt.datetime.now(dt.timezone.utc)
+    reset = agora.replace(hour=8, minute=5, second=0, microsecond=0)   # 00:05 no Pacífico (PST) = 05:05 em Brasília
+    if reset <= agora:
+        reset += dt.timedelta(days=1)
+    _cota["ate"] = reset.timestamp()
+
+
+def sem_cota() -> bool:
+    import time
+    return time.time() < _cota["ate"]
+
+
+def liberar_cota():
+    _cota["ate"] = 0.0
+
+
 # ── VIGIA: se a conexão gRPC pendurar (acontece às vezes depois de reiniciar), recria sozinha ──
 # Sem isso o banco "some" e TODA tela fica carregando até alguém reiniciar o Render.
 _vigia = {"ligado": False, "falhas": 0, "recriado": 0, "ultimo": ""}
@@ -105,11 +136,14 @@ def _testar(cli) -> bool:
     try:
         fut.result(timeout=10)
         _vigia["ultimo"] = "ok"
+        liberar_cota()
         return True
     except Exception as e:  # noqa: BLE001
         _vigia["ultimo"] = f"{type(e).__name__}: {str(e)[:160]}"
-        # cota estourada não se resolve recriando a conexão
-        return "ResourceExhausted" in type(e).__name__ or "429" in str(e)[:40]
+        if eh_cota(e):            # cota estourada: não adianta recriar a conexão
+            marcar_sem_cota()
+            return True
+        return False
     finally:
         ex.shutdown(wait=False)
 
@@ -139,13 +173,13 @@ def _vigiar():
                         pass
             else:
                 _vigia["falhas"] = 0
-            time.sleep(120 if _vigia["falhas"] == 0 else 20)
+            time.sleep(600 if sem_cota() else 120 if _vigia["falhas"] == 0 else 20)
 
     threading.Thread(target=laco, name="vigia-firestore", daemon=True).start()
 
 
 def estado_vigia() -> dict:
-    return dict(_vigia)
+    return {**_vigia, "sem_cota_ate": _cota["ate"]}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
