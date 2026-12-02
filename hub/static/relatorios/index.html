@@ -13,7 +13,7 @@
   if (!m) return; var f = window.fetch; window.fetch = function (u, o) { return f.call(this, typeof u === "string" && u.indexOf("/api/") === 0 ? window.HUB_BASE + u : u, o); };
   document.querySelectorAll('link[rel="manifest"]').forEach(function (l) { l.setAttribute("href", window.HUB_BASE + l.getAttribute("href")); }); })();</script>
 <link rel="icon" href="/static/app/marca.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/static/app/icone-180.png?v=2">
+<link rel="apple-touch-icon" href="/static/app/icone-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Relatórios">
@@ -177,7 +177,7 @@ body{margin:0;background:var(--noite,#f6f1e6);color:var(--txt);font-family:var(-
   <section class="instalar" id="instalar" hidden>
     <button type="button" class="fechar" id="instFechar" title="Agora não">×</button>
     <div class="in">
-      <img src="/static/app/icone-192.png?v=2" alt="">
+      <img src="/static/app/icone-192.png" alt="">
       <div class="tx"><small>Recomendado</small><b>Instale o app Relatórios</b><span>Fica na tela do celular: envie o relatório em segundos e veja os anúncios sem procurar o link.</span></div>
     </div>
     <button type="button" class="btn bt" id="btInstalar">Instalar o app Relatórios</button>

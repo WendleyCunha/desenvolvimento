@@ -10,7 +10,7 @@ self.addEventListener("push", (e) => {
     : Promise.resolve();
   e.waitUntil(limpar.then(() => self.registration.showNotification(d.titulo || "Atendimento", {
     body: d.texto || "", tag: d.tag || undefined, renotify: !!d.tag, requireInteraction: String(d.tag || "").startsWith("central-"), vibrate: [180, 80, 180],
-    icon: "/static/app/icone-192.png?v=2", badge: "/static/app/icone-192.png?v=2", data: { url: d.url || self.registration.scope } })));
+    icon: "/static/app/icone-192.png", badge: "/static/app/icone-192.png", data: { url: d.url || self.registration.scope } })));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

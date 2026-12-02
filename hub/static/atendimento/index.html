@@ -12,7 +12,7 @@
   if (!m) return; var f = window.fetch; window.fetch = function (u, o) { return f.call(this, typeof u === "string" && u.indexOf("/api/") === 0 ? window.HUB_BASE + u : u, o); };
   document.addEventListener("DOMContentLoaded", function () { document.querySelectorAll('link[rel="manifest"]').forEach(function (l) { l.setAttribute("href", window.HUB_BASE + l.getAttribute("href")); }); }); })();</script>
 <link rel="manifest" href="/atendimento/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/static/app/icone-180.png?v=2">
+<link rel="apple-touch-icon" href="/static/app/icone-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="/static/app/marca.svg" type="image/svg+xml">
