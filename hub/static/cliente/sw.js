@@ -5,7 +5,7 @@
    sozinho quando a internet volta. Escopo: só /cliente/. */
 const CACHE = "wd-cli-v9";
 const CASCA = ["/cliente/", "/static/aurora.css?v=8", "/static/claro.css?v=1", "/static/retro.css?v=1", "/static/eduking.css?v=1", "/static/aurora.js?v=8",
-  "/static/app/icone-192.png", "/static/app/icone-512.png", "/static/app/icone-180.png"];
+  "/static/app/icone-192.png?v=2", "/static/app/icone-512.png?v=2", "/static/app/icone-180.png?v=2"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(CASCA.map((u) => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
@@ -39,7 +39,7 @@ self.addEventListener("push", (e) => {
     : Promise.resolve();
   e.waitUntil(limpar.then(() => self.registration.showNotification(d.titulo || "King Star", {
     body: d.texto || "", tag: d.tag || undefined, renotify: !!d.tag, requireInteraction: String(d.tag || "").startsWith("central-"), vibrate: [180, 80, 180],
-    icon: "/static/app/icone-192.png", badge: "/static/app/icone-192.png", data: { url: d.url || "/cliente/" } })));
+    icon: "/static/app/icone-192.png?v=2", badge: "/static/app/icone-192.png?v=2", data: { url: d.url || "/cliente/" } })));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
