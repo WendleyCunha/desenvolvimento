@@ -2,7 +2,7 @@
    A tela fica guardada; dados (/api/) NUNCA vêm do cache: sem sinal, o app guarda
    as baixas no celular e envia quando a conexão voltar. */
 const CACHE = "wrouter-v5";
-const CASCA = ["/motorista/", "/motorista/manifest.webmanifest", "/static/app/icone-192.png", "/static/app/icone-512.png", "/static/chatfmt.js"];
+const CASCA = ["/motorista/", "/motorista/manifest.webmanifest", "/static/app/icone-192.png?v=2", "/static/app/icone-512.png?v=2", "/static/chatfmt.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CASCA)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
