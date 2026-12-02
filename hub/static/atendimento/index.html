@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Atendimento</title>
 <meta name="description" content="Fale com a nossa central.">
-<meta name="theme-color" content="#f7f8fc">
+<meta name="theme-color" content="#05060a">
 <meta name="robots" content="noindex">
 <script>/* EMPRESAS: aberto como /<empresa>/atendimento/ → as chamadas /api/… vão para /<empresa>/api/… */
 (function () { var m = location.pathname.match(/^\/([a-z0-9][a-z0-9-]{1,30})\/atendimento(\/|$)/); if (m && m[1] === "atendimento") m = null; window.HUB_BASE = m ? "/" + m[1] : "";
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/aurora.css?v=8">
+<link rel="stylesheet" href="/static/aurora.css?v=6">
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
  static/atendimento/index.html — LINK DE ATENDIMENTO (servido em /atendimento/)
@@ -85,7 +85,7 @@ html[data-claro] .compor .caixa{background:rgba(255,255,255,.92)}
   <div class="fio" id="fio" aria-live="polite"></div>
   <div class="compor" id="compor"><div class="caixa vidro"><textarea id="txt" rows="1" placeholder="Digite aqui…" autocomplete="off"></textarea><button type="button" class="btn p" id="env" disabled aria-label="Enviar"></button></div></div>
 </div>
-<script src="/static/aurora.js?v=8"></script>
+<script src="/static/aurora.js?v=6"></script>
 <script src="/static/chatfmt.js?v=1"></script>
 <script>
 (() => {

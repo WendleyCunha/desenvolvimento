@@ -1,7 +1,7 @@
 /* sw.js — deixa o hub instalável como app (celular e computador).
    Não guarda tela nem dado de ninguém: só o ícone, para mostrar um aviso
    quando abrir sem sinal. Servido em /relatorios/sw.js (escopo só do app Relatórios). */
-const CACHE = "wd-rel-v4";
+const CACHE = "wd-rel-v3";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["/static/app/icone-192.png"])).then(() => self.skipWaiting()));
 });

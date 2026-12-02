@@ -39,7 +39,6 @@
     ametista: { nome: "Ametista abissal", desc: "Violeta e magenta profundos",        noite: "#07040d", aur: ["168,85,247", "236,72,153", "99,102,241", "34,211,238"],   ouro: ["#c084fc", "#e9d5ff", "#7e22ce"] },
     polar:    { nome: "Meia-noite polar", desc: "Prata, gelo e azul",                 noite: "#04060a", aur: ["148,163,184", "96,165,250", "226,232,240", "34,211,238"], ouro: ["#cbd5e1", "#f1f5f9", "#64748b"] },
     // ── Águas claras: fundo claro (claro.css) ──
-    nuvem:    { claro: true, nome: "Nuvem branca",   desc: "O padrão: branco, lilás e azul (a marca)", noite: "#f7f8fc", aur: ["139,92,246", "59,130,246", "125,211,252", "196,181,253"], ouro: ["#6d4ff5", "#8b7bff", "#3f2fb8"], tinta: "#ffffff" },
     areia:    { claro: true, nome: "Areia dourada",  desc: "Praia ao sol: areia, ouro e turquesa",  noite: "#f6f1e6", aur: ["232,179,61", "56,189,248", "251,146,60", "167,139,250"], ouro: ["#c48a12", "#e3a92e", "#8a5f08"] },
     rasas:    { claro: true, nome: "Águas rasas",    desc: "Piscina natural: ciano e azul-claro",   noite: "#eaf4f8", aur: ["34,211,238", "59,130,246", "45,212,191", "232,179,61"],  ouro: ["#0b8fb2", "#22b5d6", "#075e78"] },
     perola:   { claro: true, nome: "Pérola rosé",    desc: "Madrepérola: rosé, lilás e champanhe",  noite: "#f8f1f4", aur: ["244,114,182", "167,139,250", "251,191,36", "56,189,248"], ouro: ["#c03f78", "#e0659c", "#86214f"] },
@@ -50,27 +49,18 @@
     edukingNoite: { eduking: true, par: "eduking", nome: "Eduking · escuro", desc: "Vidro escuro, ouro e branco — menu oculto na bolinha", noite: "#09090b", aur: ["240,203,78", "210,174,52", "247,230,163", "240,203,78"], ouro: ["#f0cb4e", "#f7e6a3", "#d2ae34"] },
     nevoa:    { claro: true, nome: "Névoa da manhã", desc: "Branco gelo, índigo suave e prata",     noite: "#eef1f7", aur: ["148,163,184", "99,102,241", "34,211,238", "232,179,61"],  ouro: ["#4c5bd4", "#6f7ce6", "#3237a6"] },
   };
-  const TEMA_PADRAO = { v: 2, preset: "nuvem", prof: 0, aur: 0.55, vidro: 0.34, blur: 22, vel: 1, luz: 0, part: 1, grao: 0.06, leve: false };
+  const TEMA_PADRAO = { preset: "abismo", prof: 0, aur: 0.55, vidro: 0.34, blur: 22, vel: 1, luz: 0, part: 1, grao: 0.06, leve: false };
   const hexRgb = (h) => { const m = h.replace("#", ""), n = parseInt(m.length === 3 ? m.split("").map((x) => x + x).join("") : m, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(","); };
-  /* dez/2026: o padrão virou claro ("nuvem"). Quem estava no escuro antigo só por ser o padrão (v1) passa para o claro;
-     quem escolher o Abismo de novo depois disso fica nele (salva v2). */
-  const migrarTema = (t) => (t && t.preset === "abismo" && (t.v || 1) < 2 ? { ...t, preset: "nuvem", v: 2 } : t);
-  function carregarTema() {
-    try {
-      const salvo = JSON.parse(localStorage.getItem(TEMA_CHAVE) || "{}"), m = migrarTema(salvo);
-      if (m !== salvo) { try { localStorage.setItem(TEMA_CHAVE, JSON.stringify({ ...TEMA_PADRAO, ...m })); } catch (_) {} }
-      return { ...TEMA_PADRAO, ...m };
-    } catch (_) { return { ...TEMA_PADRAO }; }
-  }
+  function carregarTema() { try { return { ...TEMA_PADRAO, ...JSON.parse(localStorage.getItem(TEMA_CHAVE) || "{}") }; } catch (_) { return { ...TEMA_PADRAO }; } }
   function aplicarTema(t) {
     t = { ...TEMA_PADRAO, ...t };
-    const p = PRESETS[t.preset] || PRESETS.nuvem, r = document.documentElement.style;
+    const p = PRESETS[t.preset] || PRESETS.abismo, r = document.documentElement.style;
     r.setProperty("--noite", p.noite);
     if (p.claro) document.documentElement.setAttribute("data-claro", ""); else document.documentElement.removeAttribute("data-claro");
     if (p.retro) document.documentElement.setAttribute("data-retro", ""); else document.documentElement.removeAttribute("data-retro");
     if (p.eduking) document.documentElement.setAttribute("data-eduking", ""); else document.documentElement.removeAttribute("data-eduking");
     p.aur.forEach((c, i) => r.setProperty("--aur" + (i + 1), c));
-    r.setProperty("--ouro", p.ouro[0]); r.setProperty("--ouro2", p.ouro[1]); r.setProperty("--ouro3", p.ouro[2]); r.setProperty("--ouro-rgb", hexRgb(p.ouro[0])); r.setProperty("--sobre-ouro", p.tinta || "#1a1206");
+    r.setProperty("--ouro", p.ouro[0]); r.setProperty("--ouro2", p.ouro[1]); r.setProperty("--ouro3", p.ouro[2]); r.setProperty("--ouro-rgb", hexRgb(p.ouro[0]));
     r.setProperty("--aur-op", t.aur);
     r.setProperty("--vidro-a", (0.02 + 0.16 * t.vidro).toFixed(3)); r.setProperty("--vidro-b", (0.005 + 0.06 * t.vidro).toFixed(3));
     r.setProperty("--vidro-blur", t.blur + "px"); r.setProperty("--vel", t.vel); r.setProperty("--causticas", t.luz);
@@ -93,7 +83,7 @@
   }
   /** Se a conta tem um tema salvo (outro computador), usa ele aqui também. */
   function temaDaConta(prefs) {
-    const t = migrarTema(prefs && prefs.tema);
+    const t = prefs && prefs.tema;
     if (t && JSON.stringify({ ...TEMA_PADRAO, ...t }) !== JSON.stringify(carregarTema())) salvarTema(t, { conta: false });
   }
   aplicarTema(carregarTema());
@@ -238,11 +228,14 @@
   };
 
   /* ══════ MARCA ══════ */
-  /* Marca W "vidro claro": ladrilho branco, W lilás → azul, sombra suave (igual em todo o sistema). */
-  const MARCA_SVG = (id) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Wendley Desenvolvimento"><defs><linearGradient id="IDt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9ecf5"/></linearGradient><linearGradient id="IDe" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#6d28d9"/></linearGradient><linearGradient id="IDd" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset=".5" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient><linearGradient id="IDb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><radialGradient id="IDh" cx=".5" cy=".95" r=".55"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".28"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></radialGradient><filter id="IDs" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#4c3fb0" flood-opacity=".22"/></filter><filter id="IDf" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#312e81" flood-opacity=".28"/></filter></defs><ellipse cx="60" cy="110" rx="40" ry="7" fill="url(#IDh)"/><rect x="10" y="8" width="100" height="100" rx="28" fill="url(#IDt)" filter="url(#IDs)"/><rect x="10.75" y="8.75" width="98.5" height="98.5" rx="27.3" fill="none" stroke="#fff" stroke-width="1.5"/><g filter="url(#IDf)" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M31 37 L45.5 79 L60 49" stroke="url(#IDe)" stroke-width="13"/><path d="M60 49 L74.5 79 L89 37" stroke="url(#IDd)" stroke-width="13"/></g><path d="M33 38 L44 70" stroke="url(#IDb)" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".9"/><path d="M62 50 L72 70" stroke="url(#IDb)" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".8"/><circle cx="89" cy="37" r="3.2" fill="#e0f2fe"/></svg>`.replace(/ID/g, id);
-  let _marcaN = 0;
-  const atomo = (px = 44) => `<span class="atomo marca" style="--s:${px}px" aria-hidden="true">${MARCA_SVG("wm" + (++_marcaN))}</span>`;
-  const ATOMO_SVG = "data:image/svg+xml," + encodeURIComponent(MARCA_SVG("f"));
+  const atomo = (px = 44, { mini = px < 80 } = {}) =>
+    `<span class="atomo${mini ? " mini" : ""}" style="--s:${px}px" aria-hidden="true"><span class="halo"></span>` +
+    `<span class="anel r2"></span><span class="anel r1"></span><span class="anel r3"></span><span class="nucleo"><b>W</b></span></span>`;
+  const ATOMO_SVG = "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="n" cx=".32" cy=".28" r=".75"><stop offset="0" stop-color="#ffecb4"/><stop offset=".25" stop-color="#e8b33d"/><stop offset=".65" stop-color="#6b4c10"/><stop offset="1" stop-color="#120d04"/></radialGradient></defs>` +
+    `<rect width="100" height="100" rx="24" fill="#05060a"/>` +
+    `<g fill="none" stroke-width="3"><ellipse cx="50" cy="50" rx="44" ry="15" stroke="#f5d27a" transform="rotate(-25 50 50)"/><ellipse cx="50" cy="50" rx="44" ry="15" stroke="#8b5cf6" transform="rotate(65 50 50)"/><ellipse cx="50" cy="50" rx="40" ry="13" stroke="#22d3ee" stroke-dasharray="5 4" transform="rotate(20 50 50)"/></g>` +
+    `<circle cx="50" cy="50" r="24" fill="url(#n)"/><text x="50" y="59" font-family="Arial" font-weight="800" font-size="26" text-anchor="middle" fill="#1a1206" opacity=".85">W</text></svg>`);
 
   /* ══════ FUNDO ══════ */
   function fundo() {

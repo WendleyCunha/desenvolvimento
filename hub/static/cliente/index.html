@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Central do Cliente</title>
 <meta name="description" content="Acompanhe seus pedidos, prazos de entrega e fale com a nossa central.">
-<meta name="theme-color" content="#f7f8fc">
+<meta name="theme-color" content="#05060a">
 <link rel="manifest" href="/cliente/manifest.webmanifest">
 <script>/* EMPRESAS: aberto como /<empresa>/APP/ → tudo o que o app pede em /api/… vai para /<empresa>/api/… (dados só daquela empresa) */
 (function () { var m = location.pathname.match(/^\/([a-z0-9][a-z0-9-]{1,30})\/(cliente|motorista|relatorios|entrega)(\/|$)/); if (m && /^(cliente|motorista|relatorios|entrega)$/.test(m[1])) m = null; window.HUB_BASE = m ? "/" + m[1] : "";
@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/aurora.css?v=8">
+<link rel="stylesheet" href="/static/aurora.css?v=6">
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
  static/cliente/index.html — APP DO CLIENTE (servido em /cliente/)
@@ -218,7 +218,7 @@ html[data-claro] .pref.off small{color:#be123c}
 <body>
 <div class="app" id="app"><div class="carregando"><span id="logo0"></span></div></div>
 
-<script src="/static/aurora.js?v=8"></script>
+<script src="/static/aurora.js?v=6"></script>
 <script src="/static/chatfmt.js?v=1"></script>
 <script src="/static/vendor/qrcode.js" defer></script>
 <script>
