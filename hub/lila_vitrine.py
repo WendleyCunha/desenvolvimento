@@ -53,9 +53,17 @@ GRAPH = "https://graph.instagram.com/v21.0"
 MAX_FOTO = 900_000
 ETAPAS = ("novo", "conversa", "orcamento", "ganho", "perdido")
 
-CFG_PADRAO = {"desconto_bio_pct": "10", "instagram_usuario": "", "whatsapp": "",
+CFG_PADRAO = {"desconto_bio_pct": "10", "instagram_usuario": "lilaclosetatelier", "whatsapp": "",
               "bio_texto": "Vestidos sob medida ✂️ Festa · Noiva · Debutante\nEncomende pelo link e ganhe desconto 💛",
               "resposta_auto": "Oi! 💛 Recebemos sua mensagem. Para escolher o modelo e garantir o desconto, faça seu pedido por aqui: {link}"}
+
+
+def ig_usuario() -> str:
+    """@ do Instagram da Lila — aceita "lila", "@lila" ou o link inteiro (instagram.com/lila?...)."""
+    v = _cfg("instagram_usuario").strip()
+    m = re.search(r"instagram\.com/([A-Za-z0-9._]+)", v)
+    v = (m.group(1) if m else v).lstrip("@").split("?")[0].strip("/ ")
+    return v if re.fullmatch(r"[A-Za-z0-9._]{1,30}", v) else CFG_PADRAO["instagram_usuario"]
 
 
 def _cfg(k: str) -> str:
@@ -214,7 +222,7 @@ def vitrine():
     ms = modelos()
     if not b["mostrar_precos"]:
         ms = [{**m, "preco": 0} for m in ms]
-    return {"perfil": {"nome": "Lila Closet", "usuario": _cfg("instagram_usuario").lstrip("@"), "bio": _cfg("bio_texto"),
+    return {"perfil": {"nome": "Lila Closet", "usuario": ig_usuario(), "bio": _cfg("bio_texto"),
                        "desconto_pct": b["desconto_pct"] if b["mostrar_desconto"] else 0, "whatsapp": zap if b["mostrar_whatsapp"] else "",
                        "local": atelier.BASE.cfg.get("endereco", "")},
             "modelos": ms,
