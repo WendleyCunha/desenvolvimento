@@ -155,6 +155,11 @@ def pagina():
     return FileResponse(PASTA / "index.html", media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
+@router.get("/lila/privacidade", include_in_schema=False)
+def privacidade():
+    return FileResponse(PASTA / "privacidade.html", media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
+
+
 @router.get("/lila/manifest.webmanifest", include_in_schema=False)
 def manifesto():
     return FileResponse(PASTA / "manifest.webmanifest", media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
