@@ -244,7 +244,7 @@ def _transacao(cid: str, mutar):
 # MEMÓRIA
 # ══════════════════════════════════════════════════════════════════════════════
 class _Base:
-    INCREMENTAL, COMPLETA = 20, 1800
+    INCREMENTAL, COMPLETA = 45, 6 * 3600   # dez/2026: menos leituras (cota grátis); o incremental pega as mudanças
 
     def __init__(self):
         self.trava = threading.RLock()
@@ -281,7 +281,7 @@ class _Base:
     def config(self, nome: str, padrao):
         """config/{nome} do bancowendley (motivos, departamentos, tickets_hub) — cache de 2 min."""
         with self.trava:
-            if nome not in self.cfg_cache or time.time() - self.t_cfg > 120:
+            if nome not in self.cfg_cache or time.time() - self.t_cfg > 600:
                 for n in ("motivos_central", "departamentos", "tickets_hub"):
                     snap = doc_cfg(n).get(timeout=banco.TIMEOUT)
                     self.cfg_cache[n] = (snap.to_dict() or {}) if snap.exists else {}

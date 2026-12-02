@@ -151,7 +151,7 @@ def _nivel(p: dict, campo: str) -> str:
 # MEMÓRIA (cache econômico)
 # ══════════════════════════════════════════════════════════════════════════════
 class _Base:
-    INCREMENTAL, RECENTE, COMPLETA = 60, 600, 6 * 3600
+    INCREMENTAL, RECENTE, COMPLETA = 180, 3 * 3600, 12 * 3600   # dez/2026: menos leituras (cota grátis)
 
     def __init__(self) -> None:
         self.trava = threading.RLock()

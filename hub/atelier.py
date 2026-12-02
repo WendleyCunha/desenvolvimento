@@ -93,8 +93,8 @@ class _Base:
     # Toda gravação do hub (painel, app da cliente, bio, Instagram) passa por aqui e já atualiza a memória,
     # então reler o banco inteiro só serve para pegar mudanças feitas FORA do hub (ex.: app antigo).
     # Igual ao CX: releitura completa no máximo a cada 30 min (antes era a cada 2 min = muitas leituras).
-    IDADE_MAX = 1800
-    FRESCO = 600          # ?fresco=1 (abrir a tela) só relê se a memória tiver mais de 10 min
+    IDADE_MAX = 3 * 3600
+    FRESCO = 1800          # ?fresco=1 (abrir a tela) só relê se a memória tiver mais de 10 min
 
     def __init__(self):
         self.trava = threading.RLock()

@@ -156,7 +156,7 @@ def _vigiar():
     def laco():
         import time
         global _db
-        time.sleep(90)
+        time.sleep(3)
         while True:
             cli = _db
             if cli is not None and not _testar(cli):
@@ -173,7 +173,7 @@ def _vigiar():
                         pass
             else:
                 _vigia["falhas"] = 0
-            time.sleep(600 if sem_cota() else 120 if _vigia["falhas"] == 0 else 20)
+            time.sleep(600 if sem_cota() else 300 if _vigia["falhas"] == 0 else 20)
 
     threading.Thread(target=laco, name="vigia-firestore", daemon=True).start()
 
