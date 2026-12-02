@@ -300,7 +300,8 @@ def ler(request: Request):
     atelier._ctx(request, None, "ver os ajustes")
     import lila_vitrine as V
     return {"cfg": cfg(), "links": _links(request), "horario_texto": texto_horario(), "aberto_agora": aberto_agora(),
-            "instagram": {"verify_token": bool(V._env("IG_VERIFY_TOKEN")), "app_secret": bool(V._env("IG_APP_SECRET")), "access_token": bool(V._env("IG_ACCESS_TOKEN"))}}
+            "instagram": {"verify_token": bool(V._env("IG_VERIFY_TOKEN")), "app_secret": bool(V._env("IG_APP_SECRET")), "access_token": bool(V._env("IG_ACCESS_TOKEN")),
+                          "ultimo_evento": V._status.get("ultimo_evento"), "ultimo_erro": V._status.get("ultimo_erro"), "eventos": V._status.get("eventos", 0)}}
 
 
 @router.put("/api/atelier/app-config")

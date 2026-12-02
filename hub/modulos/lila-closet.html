@@ -704,11 +704,11 @@ function telaProspects(m) {
   S.prosSub = S.prosSub || "conversas";
   const naoLidos = S.e.prospects.filter((p) => !p.lido && (p.origem || (p.mensagens || []).length)).length;
   m.innerHTML = `<section class="painel vidro"><div class="cab"><div><h2>📸 Instagram</h2><p>Conversas do <b>Instagram Direct</b>, do <b>app da cliente</b> e os pedidos do <b>link da bio</b> — e o funil até virar pedido.</p></div></div>
-    <div class="subnav">${[["conversas", `💬 Conversas${naoLidos ? ` (${naoLidos})` : ""}`], ["caixa", "Funil"], ["catalogo", "Catálogo da bio"], ["bio", "Link da bio & Instagram"]].map(([k, r]) => `<button type="button" data-ps="${k}" class="${S.prosSub === k ? "ativo" : ""}">${r}</button>`).join("")}</div>
+    <div class="subnav">${[["conversas", `💬 Conversas${naoLidos ? ` (${naoLidos})` : ""}`], ["caixa", "Funil"], ["catalogo", "Catálogo da bio"]].map(([k, r]) => `<button type="button" data-ps="${k}" class="${S.prosSub === k ? "ativo" : ""}">${r}</button>`).join("")}</div>
     <div id="prosCorpo"></div></section>`;
   $$("[data-ps]", m).forEach((b) => (b.onclick = () => { S.prosSub = b.dataset.ps; telaProspects(m); }));
   const c = $("#prosCorpo");
-  ({ conversas: prosConversas, caixa: prosCaixa, catalogo: prosCatalogo, bio: prosBio }[S.prosSub] || prosConversas)(c, m);
+  ({ conversas: prosConversas, caixa: prosCaixa, catalogo: prosCatalogo }[S.prosSub] || prosConversas)(c, m);
 }
 /* ══════ CONVERSAS — Instagram Direct + app da cliente + pedidos da bio, numa caixa só (estilo CX) ══════ */
 const CANAL = { instagram: ["📩", "Instagram"], app: ["📱", "App"], bio: ["🔗", "Bio"] };
@@ -886,7 +886,7 @@ function comprimirFoto(arq) {
 async function prosCatalogo(el) {
   el.innerHTML = `<div class="vazio"><b>Carregando o catálogo…</b></div>`;
   let d; try { d = await api("/catalogo", {}, "carregando…"); } catch (e) { el.innerHTML = `<div class="aviso mal">${esc(e.message)}</div>`; return; }
-  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><p class="dica" style="margin:0">Os modelos <b>ativos</b> aparecem na grade do link da bio, na ordem do número. O preço é "a partir de"; o desconto da bio é aplicado em cima.</p>
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><p class="dica" style="margin:0">Os modelos <b>ativos</b> aparecem na grade do link da bio, na ordem do número. O preço é "a partir de"; o desconto da bio é aplicado em cima. Textos, desconto e Instagram ficam em <a href="#" id="cIrAj">Ajustes › App da cliente & bio</a>.</p>
       ${pode("pedidos") ? `<button type="button" class="btn" id="cNovo">${svg("mais")} Novo modelo</button>` : ""}</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px">${d.modelos.map((x) => `<div class="vidro" style="border-radius:16px;overflow:hidden;${x.ativo ? "" : "opacity:.5"}">
       ${x.foto ? `<img src="${x.foto}" alt="" loading="lazy" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block">` : ""}
@@ -894,6 +894,7 @@ async function prosCatalogo(el) {
       ${pode("pedidos") ? `<div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="btn v p" data-ced="${x.id}">Editar</button><button type="button" class="btn-ic p" data-cat="${x.id}" data-a="${x.ativo ? 0 : 1}" title="${x.ativo ? "Ocultar do link" : "Mostrar no link"}">${x.ativo ? "🙈" : "👁️"}</button><button type="button" class="btn-ic p" data-cdel="${x.id}" title="Apagar">${svg("lixo")}</button></div>` : ""}</div></div>`).join("")
       || `<div class="vazio" style="grid-column:1/-1">${A.orbe("vestido", "#fb7185")}<b>Nenhum modelo ainda</b>Cadastre fotos dos vestidos que você faz — elas viram a grade do link da bio.</div>`}</div>`;
   $("#cNovo")?.addEventListener("click", () => editarModelo(null, () => prosCatalogo(el)));
+  $("#cIrAj")?.addEventListener("click", (e) => { e.preventDefault(); S.ajSub = "app"; ir("ajustes"); });
   $$("[data-ced]", el).forEach((b) => (b.onclick = () => editarModelo(d.modelos.find((x) => x.id === b.dataset.ced), () => prosCatalogo(el))));
   $$("[data-cat]", el).forEach((b) => (b.onclick = async () => { try { await api(`/catalogo/${b.dataset.cat}`, { method: "PUT", body: { ativo: b.dataset.a === "1" } }); prosCatalogo(el); } catch (e) { falha(e); } }));
   $$("[data-cdel]", el).forEach((b) => (b.onclick = async () => { if (!(await A.confirmar("Apagar este modelo do catálogo?", { perigo: true, rotulo: "Apagar" }))) return; try { await api(`/catalogo/${b.dataset.cdel}`, { method: "DELETE" }); prosCatalogo(el); } catch (e) { falha(e); } }));
@@ -911,33 +912,6 @@ function editarModelo(x, depois) {
       if (!x && !foto) { A.toast("Escolha a foto."); return false; }
       try { await api(x ? `/catalogo/${x.id}` : "/catalogo", { method: x ? "PUT" : "POST", body }); ok("Modelo salvo — já está no link da bio."); depois && depois(); } catch (e) { falha(e); return false; } } }] });
   $("#mF", md.el).onchange = async (e) => { const a = e.target.files[0]; if (!a) return; try { foto = await comprimirFoto(a); $("#mPrev", md.el).innerHTML = `<img src="${foto}" style="max-width:100%;max-height:220px;border-radius:12px">`; } catch (er) { falha(er); } };
-}
-async function prosBio(el) {
-  const c = S.e.cfg;
-  el.innerHTML = `<div class="vazio"><b>Carregando…</b></div>`;
-  let st = null; try { st = await api("/instagram/status", {}, "conferindo…"); } catch (_) {}
-  const link = st ? st.link_bio : location.origin + "/lila/";
-  const chk = (b, t) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0">${b ? "✅" : "⏳"} <span>${t}</span></div>`;
-  el.innerHTML = `<div class="aviso ouro" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>🔗 Link da bio (também é o app para baixar):</b><code style="flex:1;min-width:200px">${esc(link)}</code>
-      <button type="button" class="btn v p" id="bCop">${svg("copiar")} Copiar</button><a class="btn v p" href="${esc(link)}" target="_blank" rel="noopener">Abrir</a></div>
-    <div class="g2" style="align-items:start;margin-top:10px"><div>
-      <div class="sec">🛍️ Como a página aparece</div>
-      <div class="g2"><label class="campo">Desconto pedindo pela bio (%)<input type="number" min="0" max="90" data-cfgp="desconto_bio_pct" value="${esc(c.desconto_bio_pct || 10)}"></label><label class="campo">@ do Instagram<input data-cfgp="instagram_usuario" value="${esc(c.instagram_usuario || "")}" placeholder="lilacloset"></label></div>
-      <label class="campo" style="margin-top:6px">WhatsApp do botão (com DDD)<input data-cfgp="whatsapp" value="${esc(c.whatsapp || "")}" placeholder="${esc(c.telefone || "")}"></label>
-      <label class="campo" style="margin-top:6px">Texto da bio<textarea rows="3" data-cfgp="bio_texto">${esc(c.bio_texto || "")}</textarea></label>
-      <label class="campo" style="margin-top:6px">Resposta automática no Instagram (1ª mensagem) — <small>{link} vira o link da bio</small><textarea rows="3" data-cfgp="resposta_auto">${esc(c.resposta_auto || "")}</textarea></label>
-      ${pode("configurar") ? `<button type="button" class="btn" id="bSalva" style="margin-top:8px">${svg("check")} Salvar</button>` : `<p class="dica">Só quem pode mexer em Ajustes salva aqui.</p>`}
-    </div><div>
-      <div class="sec">📩 Conexão com o Instagram (plano A)</div>
-      ${st ? `${chk(st.verify_token, "Token de verificação no Render (<code>IG_VERIFY_TOKEN</code>)")}${chk(st.app_secret, "Chave secreta do app no Render (<code>IG_APP_SECRET</code>)")}${chk(st.access_token, "Token da conta do Instagram no Render (<code>IG_ACCESS_TOKEN</code>)")}
-        ${chk(!!st.ultimo_evento, st.ultimo_evento ? `Meta já mandou mensagem — último aviso ${new Date(st.ultimo_evento).toLocaleString("pt-BR")} (${st.eventos} desde que o servidor ligou)` : "Nenhum aviso da Meta ainda")}
-        <label class="campo" style="margin-top:8px">URL de callback (cole no painel da Meta)<div style="display:flex;gap:6px"><input readonly value="${esc(st.webhook_url)}" style="flex:1"><button type="button" class="btn v p" id="bCopW">${svg("copiar")}</button></div></label>
-        ${st.ultimo_erro ? `<div class="aviso mal" style="margin-top:8px">Último erro: ${esc(st.ultimo_erro)}</div>` : ""}
-        <p class="dica" style="margin-top:8px">Enquanto a Meta não aprova, o link da bio já funciona sozinho. Quando as três chaves estiverem no Render, cada DM vira um prospect aqui, com foto e conversa.</p>` : `<div class="aviso mal">Não consegui ler o status.</div>`}
-    </div></div>`;
-  $("#bCop").onclick = () => copiarTxt(link);
-  $("#bCopW")?.addEventListener("click", () => copiarTxt(st.webhook_url));
-  $("#bSalva")?.addEventListener("click", async () => { const body = {}; $$("[data-cfgp]", el).forEach((i) => (body[i.dataset.cfgp] = i.value)); try { await api("/config", { method: "PUT", body }); await carregar(); ok("Salvo — o link da bio já mostra assim."); } catch (e) { falha(e); } });
 }
 function conserto(p) {
   A.modal({ titulo: `Conserto — ${p.nome}`, icone: "tesoura", largura: 440,
@@ -1173,7 +1147,10 @@ async function ajustesApp(m) {
       link("Link da bio / app", L.bio, "cole na bio do Instagram e nos stories") + link("Minha área", L.minha_area, "pedidos da cliente") + link("Mensagens", L.mensagens, "abre a conversa")
       + link("Privacidade", L.privacidade, "pedida pela Meta") + link("Webhook do Instagram", L.webhook, igOk ? "✅ chaves no Render" : "⏳ faltam chaves no Render"))}
     ${card("🛍️", "Página da bio", "É a vitrine: grade do catálogo, botão Encomendar, WhatsApp e o selo de desconto. O desconto vai junto no pedido (aparece em Instagram › Conversas e quando vira pedido).",
-      `<div class="g2"><label class="campo">Desconto pelo link (%)<input type="number" min="0" max="90" data-n="bio.desconto_pct" value="${c.bio.desconto_pct}" ${edita ? "" : "readonly"}></label><div></div></div>`
+      `<div class="g2"><label class="campo">Desconto pelo link (%)<input type="number" min="0" max="90" data-n="bio.desconto_pct" value="${c.bio.desconto_pct}" ${edita ? "" : "readonly"}></label>
+         <label class="campo">@ do Instagram<input data-cfgp="instagram_usuario" value="${esc(S.e.cfg.instagram_usuario || "")}" placeholder="lilacloset" ${edita ? "" : "readonly"}></label></div>
+       <label class="campo" style="margin-top:8px">WhatsApp do botão (com DDD)<input data-cfgp="whatsapp" value="${esc(S.e.cfg.whatsapp || "")}" placeholder="${esc(S.e.cfg.telefone || "")}" ${edita ? "" : "readonly"}></label>
+       <label class="campo" style="margin-top:8px">Texto da bio<textarea rows="3" data-cfgp="bio_texto" ${edita ? "" : "readonly"}>${esc(S.e.cfg.bio_texto || "")}</textarea></label>`
       + sw("bio.mostrar_desconto", "Mostrar e dar o desconto do link") + sw("bio.mostrar_precos", "Mostrar preços “a partir de” na grade") + sw("bio.mostrar_whatsapp", "Botão de WhatsApp")
       + sw("bio.aceitar_foto", "Aceitar “mandar a foto do meu modelo”", "desligado: só dá para escolher da grade") + sw("bio.mostrar_banner_app", "Mostrar o “Baixe o app da Lila”")
       + `<div class="sec" style="margin:10px 0 4px">Campos do pedido</div>` + sw("bio.pedir_instagram", "Pedir o @ do Instagram") + sw("bio.pedir_data_evento", "Pedir a data do evento") + sw("bio.pedir_mensagem", "Campo “Conte um pouco”")
@@ -1205,7 +1182,14 @@ async function ajustesApp(m) {
       + sw("bot.faq_ativo", "Perguntas frequentes")
       + `<div id="ajFaq">${c.bot.faq.map(linhaFaq).join("")}</div>${edita ? `<button type="button" class="btn v p" id="ajFaqNovo" style="margin-top:6px">${svg("mais")} Nova pergunta</button>` : ""}`)}
     ${card("📩", "Instagram Direct", `Plano A. ${igOk ? "✅ As três chaves estão no Render." : "⏳ Ainda faltam chaves no Render — enquanto isso nada chega por aqui."} Desligar “receber” faz o hub ignorar as DMs (elas continuam no Instagram).`,
-      sw("instagram.receber_dm", "Receber DMs em Instagram › Conversas") + sw("instagram.resposta_auto_ativo", "Resposta automática na 1ª DM (com o link)", "o texto fica em Instagram › Link da bio & Instagram"))}
+      sw("instagram.receber_dm", "Receber DMs em Instagram › Conversas") + sw("instagram.resposta_auto_ativo", "Resposta automática na 1ª DM (com o link)")
+      + `<label class="campo" style="margin-top:8px">Texto da resposta automática <small class="dica">{link} vira o link da bio</small><textarea rows="3" data-cfgp="resposta_auto" ${edita ? "" : "readonly"}>${esc(S.e.cfg.resposta_auto || "")}</textarea></label>
+         <div class="sec" style="margin:10px 0 4px">Conexão com a Meta</div>
+         ${[[ig.verify_token, "Token de verificação no Render (<code>IG_VERIFY_TOKEN</code>)"], [ig.app_secret, "Chave secreta do app no Render (<code>IG_APP_SECRET</code>)"], [ig.access_token, "Token da conta do Instagram no Render (<code>IG_ACCESS_TOKEN</code>)"],
+            [!!ig.ultimo_evento, ig.ultimo_evento ? `Meta já mandou aviso — último em ${new Date(ig.ultimo_evento).toLocaleString("pt-BR")}` : "Nenhum aviso da Meta ainda"]]
+           .map(([b, t]) => `<div style="display:flex;gap:8px;padding:3px 0;font-size:.85rem">${b ? "✅" : "⏳"} <span>${t}</span></div>`).join("")}
+         ${ig.ultimo_erro ? `<div class="aviso mal" style="margin-top:6px">Último erro: ${esc(ig.ultimo_erro)}</div>` : ""}
+         <p class="dica" style="margin-top:6px">URL de callback e token de verificação vão no painel da Meta (Webhooks). A URL está no bloco Links.</p>`)}
     ${card("🔔", "Notificações no celular da cliente", "Grátis (Web Push). A cliente liga em <b>Minha área › Me avisar</b>. No iPhone só funciona com o app instalado na tela de início.",
       sw("notificacoes.push_cliente", "Notificações ligadas") + sw("notificacoes.avisar_resposta", "Avisar quando você responder pelo app") + sw("notificacoes.avisar_etapa", "Avisar quando o pedido mudar de etapa", "só nas etapas com 🔔 marcado"))}
     </div></section>`;
@@ -1227,7 +1211,8 @@ async function ajustesApp(m) {
     c.cupons.lista = $$("#ajCup tr", m).map((tr) => ({ codigo: $("[data-cp=codigo]", tr).value, pct: num($("[data-cp=pct]", tr).value), validade: $("[data-cp=validade]", tr).value,
       max_usos: num($("[data-cp=max]", tr).value), usos: num(tr.dataset.usos), ativo: $("[data-cp=ativo]", tr).checked })).filter((x) => x.codigo.trim());
     c.bot.faq = $$("#ajFaq .aj-faq", m).map((r) => ({ palavras: $("[data-fq=p]", r).value, resposta: $("[data-fq=r]", r).value })).filter((x) => x.palavras.trim() && x.resposta.trim());
-    try { await api("/app-config", { method: "PUT", body: c }); ok("Ajustes do app salvos — já valem no link e no app."); ajustesApp(m); } catch (e) { falha(e); }
+    const velhas = {}; $$("[data-cfgp]", m).forEach((i) => (velhas[i.dataset.cfgp] = i.value));
+    try { await api("/app-config", { method: "PUT", body: c }); await api("/config", { method: "PUT", body: velhas }); await carregar(); ok("Ajustes do app salvos — já valem no link e no app."); } catch (e) { falha(e); }
   });
 }
 function linhaCupom(x) {
