@@ -621,7 +621,7 @@ def diag(request: Request):
         # timeout para nunca pendurar a rota se o gRPC travar
         # (sem "with": o with esperaria a thread travada e penduraria a rota)
         ex = ThreadPoolExecutor(max_workers=1)
-        fut = ex.submit(lambda: list(db().collection("config").limit(1).stream()))
+        fut = ex.submit(lambda: db().collection("config").document("_diag").get(timeout=6, retry=None))   # sem retry: mostra o erro real (ex.: cota estourada)
         try:
             fut.result(timeout=8)
             resultado["firestore"] = "ok"
