@@ -88,6 +88,7 @@ import relatorios_publico
 import lila_vitrine
 import lila_cliente
 import lila_ajustes
+import lila_migracao
 import relatorios_lembretes
 import governanca
 import cliente_app
@@ -348,7 +349,9 @@ async def _erro_inesperado(request: Request, exc: Exception):
     if isinstance(exc, banco.SemBanco):
         return JSONResponse({"detail": str(exc)}, status_code=503)
     if banco.eh_cota(exc):
-        banco.marcar_sem_cota()
+        p = request.url.path
+        if not (banco.lila_no_banco_novo() and p.startswith(("/lila", "/api/lila-publico", "/api/lila-cliente", "/api/atelier"))):
+            banco.marcar_sem_cota()      # a cota que acabou é a do banco de sempre
         return JSONResponse({"detail": banco.MSG_COTA}, status_code=503)
     nome = type(exc).__name__
     msg = str(exc).split("\n")[0][:300]
@@ -366,7 +369,8 @@ async def _erro_inesperado(request: Request, exc: Exception):
 async def _banco_sem_cota(request: Request, call_next):
     """Cota do Firestore estourada: responde na hora (sem prender o servidor esperando o Google)."""
     p = request.url.path
-    if banco.sem_cota() and not p.startswith("/static/") and p not in ("/api/diag", "/healthz", "/_stcore/health"):
+    lila_livre = banco.lila_no_banco_novo() and p.startswith(("/lila", "/api/lila-publico", "/api/lila-cliente", "/api/atelier"))
+    if banco.sem_cota() and not lila_livre and not p.startswith("/static/") and p not in ("/api/diag", "/healthz", "/_stcore/health"):
         if p.startswith("/api/") or "json" in (request.headers.get("accept") or ""):
             return JSONResponse({"detail": banco.MSG_COTA}, status_code=503)
         return HTMLResponse(_PAGINA_COTA, status_code=503, headers={"Retry-After": "1800"})
@@ -509,6 +513,7 @@ app.include_router(relatorios_publico.router)
 app.include_router(lila_vitrine.router)
 app.include_router(lila_cliente.router)
 app.include_router(lila_ajustes.router)
+app.include_router(lila_migracao.router)
 app.include_router(relatorios_lembretes.router)
 app.include_router(wrouter.router)   # WROUTER — /motorista/ (app), /entrega/<código> (cliente) e /api/wrouter/*
 app.include_router(cliente_app.router)   # App do cliente — /cliente/ e /api/cliente/* (públicos, sessão própria)

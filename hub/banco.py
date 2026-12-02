@@ -250,6 +250,54 @@ def db():
     return _Banco(_cliente())
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# BANCOS PRÓPRIOS POR SISTEMA — cada projeto do Firebase tem a sua cota grátis.
+# A chave fica SÓ no Render (FIRESTORE_CREDS_<SISTEMA>), nunca no GitHub.
+# A troca é por chave: <SISTEMA>_BANCO=novo. Sem ela, tudo segue no banco de sempre.
+# ══════════════════════════════════════════════════════════════════════════════
+_extras: dict = {}
+
+
+def _cliente_extra(var: str):
+    if var not in _extras:
+        with _trava:
+            if var not in _extras:
+                bruto = os.environ.get(var, "").strip()
+                if not bruto:
+                    raise SemBanco(f"{var} não configurada no Render.")
+                from google.cloud import firestore
+                from google.oauth2 import service_account
+                info = ler_credenciais(bruto)
+                cred = service_account.Credentials.from_service_account_info(info)
+                _extras[var] = firestore.Client(credentials=cred, project=info["project_id"])
+    return _extras[var]
+
+
+def projeto_extra(var: str) -> str:
+    try:
+        return ler_credenciais(os.environ.get(var, "").strip()).get("project_id", "")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def lila_tem_banco() -> bool:
+    return bool(os.environ.get("FIRESTORE_CREDS_LILA", "").strip())
+
+
+def lila_no_banco_novo() -> bool:
+    return lila_tem_banco() and os.environ.get("LILA_BANCO", "").strip().lower() == "novo"
+
+
+def db_lila():
+    """Banco da Lila: o próprio (depois de copiado e ligado) ou o de sempre."""
+    return _Banco(_cliente_extra("FIRESTORE_CREDS_LILA")) if lila_no_banco_novo() else db()
+
+
+def db_lila_novo():
+    """Só para a cópia: o banco novo da Lila, mesmo antes de ligar."""
+    return _Banco(_cliente_extra("FIRESTORE_CREDS_LILA"))
+
+
 def db_global():
     """Firestore sem prefixo — só para o que é do hub inteiro (usuários e empresas)."""
     return _cliente()

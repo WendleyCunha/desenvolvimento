@@ -105,7 +105,7 @@ class _Base:
         self.versao = 0
 
     def carregar(self):
-        db = banco.db()
+        db = banco.db_lila()
         novo = {}
         n = 0
         for k, col in COLS.items():
@@ -135,14 +135,14 @@ class _Base:
 
     # ── gravações (banco + memória) ──
     def add(self, k: str, dados: dict) -> str:
-        _, ref = banco.db().collection(COLS[k]).add(dados, timeout=banco.TIMEOUT)
+        _, ref = banco.db_lila().collection(COLS[k]).add(dados, timeout=banco.TIMEOUT)
         with self.trava:
             self.d.setdefault(k, {})[ref.id] = {**dados, "id": ref.id}
             self.versao += 1
         return ref.id
 
     def upd(self, k: str, i: str, dados: dict):
-        banco.db().collection(COLS[k]).document(i).update(dados, timeout=banco.TIMEOUT)
+        banco.db_lila().collection(COLS[k]).document(i).update(dados, timeout=banco.TIMEOUT)
         with self.trava:
             atual = self.d.setdefault(k, {}).get(i) or {"id": i}
             self.d[k][i] = {**atual, **dados}
@@ -152,13 +152,13 @@ class _Base:
                 threading.Thread(target=g, args=(i, atual, {**atual, **dados}), daemon=True).start()
 
     def dele(self, k: str, i: str):
-        banco.db().collection(COLS[k]).document(i).delete(timeout=banco.TIMEOUT)
+        banco.db_lila().collection(COLS[k]).document(i).delete(timeout=banco.TIMEOUT)
         with self.trava:
             self.d.get(k, {}).pop(i, None)
             self.versao += 1
 
     def cfg_set(self, chave: str, valor: str):
-        banco.db().collection("lila_config").document(chave).set({"valor": valor}, timeout=banco.TIMEOUT)
+        banco.db_lila().collection("lila_config").document(chave).set({"valor": valor}, timeout=banco.TIMEOUT)
         with self.trava:
             self.cfg[chave] = valor
             self.versao += 1

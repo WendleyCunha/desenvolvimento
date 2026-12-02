@@ -99,7 +99,7 @@ def _ler_data_uri(uri: str) -> tuple[str, bytes]:
 
 
 def salvar_foto(tipo: str, mime: str, dados: bytes) -> str:
-    ref = banco.db().collection(COL_FOTOS).document()
+    ref = banco.db_lila().collection(COL_FOTOS).document()
     ref.set({"tipo": tipo, "mime": mime, "b64": base64.b64encode(dados).decode(), "criado_em": _agora_iso()}, timeout=banco.TIMEOUT)
     return ref.id
 
@@ -111,7 +111,7 @@ def _foto(fid: str) -> dict | None:
         c = _cache_fotos.get(fid)
         if c and time.time() - c[0] < 3600:
             return c[1]
-    doc = banco.db().collection(COL_FOTOS).document(fid).get(timeout=banco.TIMEOUT)
+    doc = banco.db_lila().collection(COL_FOTOS).document(fid).get(timeout=banco.TIMEOUT)
     d = doc.to_dict() if doc.exists else None
     with _trava_fotos:
         if len(_cache_fotos) > 200:
@@ -122,7 +122,7 @@ def _foto(fid: str) -> dict | None:
 
 def apagar_foto(fid: str | None):
     if fid:
-        banco.db().collection(COL_FOTOS).document(fid).delete(timeout=banco.TIMEOUT)
+        banco.db_lila().collection(COL_FOTOS).document(fid).delete(timeout=banco.TIMEOUT)
         with _trava_fotos:
             _cache_fotos.pop(fid, None)
 
