@@ -170,6 +170,9 @@ html[data-claro] .aviso.ok{color:#065f46} html[data-claro] .aviso.mal{color:#9f1
 @media (max-width:820px){.conv{grid-template-columns:1fr}.conv.aberta .conv-lista{display:none}.conv:not(.aberta) .conv-chat{display:none}.cv-volta{display:inline-grid}}
 
 /* ajustes do app */
+.aj-salvo{font-size:.82rem;padding:6px 12px;border-radius:999px;border:1px solid var(--vidro-borda);color:var(--verde);white-space:nowrap}
+.aj-salvo.pend{color:var(--ouro2)}.aj-salvo.erro{color:var(--rosa);border-color:var(--rosa)}
+
 .aj-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px;margin-top:10px;align-items:start}
 .aj-card{border-radius:18px;padding:14px 16px}
 .aj-card h3{margin:0 0 6px;font:600 1rem var(--titulo)}
@@ -1140,8 +1143,8 @@ async function ajustesApp(m) {
   const card = (ic, tit, como, corpo) => `<div class="aj-card vidro"><h3>${ic} ${tit}</h3><details class="aj-como"><summary>Como funciona</summary><p>${como}</p></details>${corpo}</div>`;
   const ig = d.instagram, igOk = ig.verify_token && ig.app_secret && ig.access_token;
   m.innerHTML = `<section class="painel vidro">${ajSubnav()}
-    <div class="cab" style="margin-top:6px"><div><h2>📱 App da cliente & link da bio</h2><p>Liga, desliga e muda o texto de tudo o que a cliente vê. As mudanças valem na hora, no app e no link.</p></div>
-      ${edita ? `<button type="button" class="btn" id="ajSalvar">${svg("check")} Salvar tudo</button>` : `<span class="dica">Só quem pode mexer em Ajustes salva.</span>`}</div>
+    <div class="cab" style="margin-top:6px"><div><h2>📱 App da cliente & link da bio</h2><p>Liga, desliga e muda o texto de tudo o que a cliente vê. <b>Salva sozinho</b> a cada mudança e vale na hora, no app e no link.</p></div>
+      ${edita ? `<span class="aj-salvo" id="ajSalvo">✓ Tudo salvo</span>` : `<span class="dica">Só quem pode mexer em Ajustes altera.</span>`}</div>
     <div class="aj-grade">
     ${card("🔗", "Links", "O <b>link da bio</b> é o mesmo endereço do app: a cliente abre, vê os modelos, pede e pode instalar. <b>Minha área</b> e <b>Mensagens</b> abrem direto na aba certa (bom para mandar no WhatsApp). A <b>política de privacidade</b> é a que a Meta pede. O <b>webhook</b> é o endereço que vai no painel da Meta (plano A).",
       link("Link da bio / app", L.bio, "cole na bio do Instagram e nos stories") + link("Minha área", L.minha_area, "pedidos da cliente") + link("Mensagens", L.mensagens, "abre a conversa")
@@ -1162,7 +1165,7 @@ async function ajustesApp(m) {
       + sw("app.mostrar_codigo", "Mostrar o código na Minha área") + sw("app.mostrar_pedidos", "Mostrar os pedidos") + sw("app.mostrar_valores", "Mostrar valores (total, pago, falta)")
       + sw("app.mostrar_datas_prova", "Mostrar datas de prova") + sw("app.mostrar_data_entrega", "Mostrar data de entrega") + sw("app.chat", "Mensagens pelo app") + sw("app.fotos_no_chat", "Cliente pode mandar foto no chat"))}
     ${card("🧵", "Etapas que a cliente vê", "O andamento interno (confecção → prova → entrega → concluído) vira estes status para a cliente. <b>Desligue</b> o que não quer mostrar — ela continua vendo o status anterior ligado. Marque <b>🔔</b> para avisar no celular dela quando o pedido entrar naquela etapa.",
-      c.status.map((s, i) => `<div class="aj-st"><span class="chave"><input type="checkbox" data-st="${i}" data-k="ativo" ${s.ativo ? "checked" : ""} ${edita ? "" : "disabled"}><span class="trilho"></span></span>
+      c.status.map((s, i) => `<div class="aj-st"><label class="chave" title="Mostrar esta etapa para a cliente"><input type="checkbox" data-st="${i}" data-k="ativo" ${s.ativo ? "checked" : ""} ${edita ? "" : "disabled"}><span class="trilho"></span></label>
         <input class="entrada" data-st="${i}" data-k="texto" value="${esc(s.texto)}" ${edita ? "" : "readonly"} style="flex:1">
         <label title="Avisar no celular quando chegar aqui" class="aj-sino"><input type="checkbox" data-st="${i}" data-k="notificar" ${s.notificar ? "checked" : ""} ${edita ? "" : "disabled"}> 🔔</label></div>`).join("")
       + `<p class="dica">Ordem fixa: ${c.status.map((s) => esc(s.chave)).join(" → ")}. “Pedido efetuado” = ainda não chegou o dia da confecção.</p>`)}
@@ -1197,10 +1200,20 @@ async function ajustesApp(m) {
   $$("[data-cop]", m).forEach((b) => (b.onclick = () => copiarTxt(b.dataset.cop)));
   $("[data-s='app.acesso']", m)?.addEventListener("change", (e) => ($("#ajAvisoZap", m).hidden = e.target.value !== "whatsapp"));
   const ligarLinhas = () => { $$("[data-rm-cup]", m).forEach((b) => (b.onclick = () => b.closest("tr").remove())); $$("[data-rm-faq]", m).forEach((b) => (b.onclick = () => b.closest(".aj-faq").remove())); };
-  $("#ajCupNovo", m)?.addEventListener("click", () => { $("#ajCup", m).insertAdjacentHTML("beforeend", linhaCupom({ codigo: "", pct: 10, validade: "", ativo: true, usos: 0, max_usos: 0 })); ligarLinhas(); });
-  $("#ajFaqNovo", m)?.addEventListener("click", () => { $("#ajFaq", m).insertAdjacentHTML("beforeend", linhaFaq({ palavras: "", resposta: "" })); ligarLinhas(); });
+  $("#ajCupNovo", m)?.addEventListener("click", () => { $("#ajCup", m).insertAdjacentHTML("beforeend", linhaCupom({ codigo: "", pct: 10, validade: "", ativo: true, usos: 0, max_usos: 0 })); ligarLinhas(); $("#ajCup tr:last-child [data-cp=codigo]", m).focus(); });
+  $("#ajFaqNovo", m)?.addEventListener("click", () => { $("#ajFaq", m).insertAdjacentHTML("beforeend", linhaFaq({ palavras: "", resposta: "" })); ligarLinhas(); $("#ajFaq .aj-faq:last-child [data-fq=p]", m).focus(); });
   ligarLinhas();
-  $("#ajSalvar", m)?.addEventListener("click", async () => {
+  if (!edita) return;
+  /* salva sozinho: chave/seleção/data na hora; texto 1 s depois de parar de digitar */
+  const marca = (t, cls) => { const e = $("#ajSalvo", m); if (e) { e.textContent = t; e.className = "aj-salvo " + (cls || ""); } };
+  let tSalvar = null, salvando = false, denovo = false;
+  const agendar = (ms) => { marca("✎ alterado…", "pend"); clearTimeout(tSalvar); tSalvar = setTimeout(salvarAgora, ms); };
+  m.addEventListener("change", (e) => { if (e.target.closest(".aj-grade")) agendar(150); });
+  m.addEventListener("input", (e) => { if (e.target.closest(".aj-grade") && e.target.matches("input:not([type=checkbox]):not([type=time]):not([type=date]),textarea")) agendar(1000); });
+  m.addEventListener("click", (e) => { if (e.target.closest("[data-rm-cup],[data-rm-faq]")) agendar(150); });
+  async function salvarAgora() {
+    if (salvando) { denovo = true; return; }
+    salvando = true; marca("Salvando…", "pend");
     const put = (cam, v) => { const ks = cam.split("."), u = ks.pop(); ks.reduce((o, k) => o[k], c)[u] = v; };
     $$("[data-c]", m).forEach((i) => put(i.dataset.c, i.checked));
     $$("[data-t]", m).forEach((i) => put(i.dataset.t, i.value));
@@ -1212,8 +1225,15 @@ async function ajustesApp(m) {
       max_usos: num($("[data-cp=max]", tr).value), usos: num(tr.dataset.usos), ativo: $("[data-cp=ativo]", tr).checked })).filter((x) => x.codigo.trim());
     c.bot.faq = $$("#ajFaq .aj-faq", m).map((r) => ({ palavras: $("[data-fq=p]", r).value, resposta: $("[data-fq=r]", r).value })).filter((x) => x.palavras.trim() && x.resposta.trim());
     const velhas = {}; $$("[data-cfgp]", m).forEach((i) => (velhas[i.dataset.cfgp] = i.value));
-    try { await api("/app-config", { method: "PUT", body: c }); await api("/config", { method: "PUT", body: velhas }); await carregar(); ok("Ajustes do app salvos — já valem no link e no app."); } catch (e) { falha(e); }
-  });
+    try {
+      const r = await api("/app-config", { method: "PUT", body: c }, "salvando…");
+      const mudou = Object.keys(velhas).some((k) => String(S.e.cfg[k] || "") !== velhas[k]);
+      if (mudou) { const r2 = await api("/config", { method: "PUT", body: velhas }, "salvando…"); if (r2 && r2.cfg) S.e.cfg = r2.cfg; }
+      if (r && r.cfg) S.e.cfg.app_json = JSON.stringify(r.cfg);
+      marca("✓ Salvo às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }), "ok");
+    } catch (e) { marca("⚠ não salvou", "erro"); falha(e); }
+    finally { salvando = false; if (denovo) { denovo = false; salvarAgora(); } }
+  }
 }
 function linhaCupom(x) {
   return `<tr data-usos="${x.usos || 0}"><td><input class="entrada" data-cp="codigo" value="${esc(x.codigo)}" placeholder="NATAL10" style="min-width:90px;text-transform:uppercase"></td>
