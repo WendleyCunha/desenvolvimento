@@ -222,7 +222,7 @@ function ir(sec) { S.sec = sec; ls.set("wd.lila.sec", sec); render(); scrollTo(0
 function nav() {
   const encs = S.e.encomendas.filter(ativo), h = hoje();
   const tarefasHoje = S.e.cronograma.filter((t) => !+t.concluida && (t.tipo_agenda || "Trabalho") === "Trabalho" && String(t.data) <= h).length;
-  const itens = [["hoje", "Hoje", tarefasHoje], ["pedidos", "Pedidos"], ["agenda", "Agenda"], ["clientes", "Clientes & medidas"], ["prospects", "Prospects", S.e.prospects.length],
+  const itens = [["hoje", "Hoje", tarefasHoje], ["pedidos", "Pedidos"], ["agenda", "Agenda"], ["clientes", "Clientes & medidas"], ["prospects", "Prospects", S.e.prospects.filter((p) => !p.lido && p.origem && !["ganho", "perdido"].includes(p.etapa || "novo")).length],
     ["financeiro", "Financeiro", 0, "financeiro"], ["ajustes", "Ajustes", 0, "configurar"]];
   $("#nav").innerHTML = itens.filter((i) => !i[3] || pode(i[3])).map((i) => `<button type="button" data-sec="${i[0]}" class="${S.sec === i[0] ? "ativo" : ""}">${i[1]}${i[2] ? `<em>${i[2]}</em>` : ""}</button>`).join("");
   $$("#nav [data-sec]").forEach((b) => (b.onclick = () => ir(b.dataset.sec)));
@@ -332,7 +332,7 @@ function novoPedido(pre = {}) {
   if (!pode("pedidos")) return;
   const h = hoje(), clientes = S.e.clientes.slice().sort((a, b) => norm(a.nome).localeCompare(norm(b.nome)));
   const md = A.modal({ titulo: pre.prospect_id ? `Converter prospect em pedido` : "Novo pedido", icone: "vestido", cor: "#fb7185", largura: 820,
-    html: `${pre.prospect_id ? `<div class="aviso ouro">Convertendo <b>${esc(pre.cliente)}</b> — o prospect sai da lista quando o pedido for criado.</div>` : ""}
+    html: `${pre.prospect_id ? `<div class="aviso ouro">Convertendo <b>${esc(pre.cliente)}</b> — quando o pedido for criado, o prospect vai para “Viraram pedido”, com a foto e a conversa guardadas.</div>` : ""}
     <div class="sec">👤 Cliente</div>
     <div class="g2"><label class="campo">Cliente *<input id="nCli" list="lstCli" value="${esc(pre.cliente || "")}" placeholder="Digite: se não existir, é cadastrada"><datalist id="lstCli">${clientes.map((c) => `<option value="${esc(c.nome)}">`).join("")}</datalist></label>
       <label class="campo">Telefone / WhatsApp <small class="v">(cliente nova)</small><input id="nTel" value="${esc(pre.telefone || "")}"></label></div>
@@ -637,17 +637,156 @@ function telaClientes(m) {
 }
 
 /* ══════ PROSPECTS ══════ */
+/* ══════ PROSPECTS — caixa de entrada (bio · Instagram · manual), catálogo e link da bio ══════ */
+const ETP = [["novo", "Novos", "#60a5fa"], ["conversa", "Em conversa", "#a78bfa"], ["orcamento", "Orçamento", "#f59e0b"], ["ganho", "Viraram pedido", "#34d399"], ["perdido", "Perdidos", "#94a3b8"]];
+const ETP_N = Object.fromEntries(ETP.map(([k, r, c]) => [k, { r, c }]));
+const ORIG = { bio: ["🔗 Link da bio", "#d62976"], instagram: ["📩 Instagram Direct", "#962fbf"], manual: ["✍️ Manual", "#94a3b8"] };
+const etapaP = (p) => p.etapa || "novo";
+const fotoP = (fid) => fid ? `${API}/fotos/${encodeURIComponent(fid)}` : "";
+const zapP = (t) => { let d = String(t || "").replace(/\D/g, ""); if (!d) return ""; if (!d.startsWith("55")) d = "55" + d; return `https://wa.me/${d}`; };
+const copiarTxt = async (t) => { try { await navigator.clipboard.writeText(t); ok("Copiado!"); } catch (_) { A.toast(t); } };
 function telaProspects(m) {
-  const ps = S.e.prospects.slice().sort((a, b) => norm(a.nome).localeCompare(norm(b.nome)));
-  m.innerHTML = `<section class="painel vidro"><div class="cab"><div><h2>🌱 Prospects</h2><p>Quem está interessada mas ainda não fechou. Na hora de fechar: <b>converter em pedido</b> ou <b>conserto</b>.</p></div></div>
-    ${pode("pedidos") ? `<div class="g3" style="grid-template-columns:2fr 1.2fr auto;align-items:end"><label class="campo">Nome *<input id="pN" placeholder="Ex.: Fernanda Souza"></label><label class="campo">Telefone (opcional)<input id="pT"></label><button type="button" class="btn" id="pAdd">${svg("mais")} Adicionar</button></div>` : ""}
-    <div class="sec">${ps.length} na lista</div>
-    ${ps.map((p) => `<div class="lin"><div class="t"><b>${esc(p.nome)}</b><small>${esc(p.telefone || "sem telefone")} · desde ${dbr(p.criado_em || p._criado_em)}</small></div>${pode("pedidos") ? `<div class="acoes"><button type="button" class="btn p" data-conv="${p.id}">🪡 Converter em pedido</button><button type="button" class="btn v p" data-cons="${p.id}">✂️ Conserto</button><button type="button" class="btn-ic p" data-rm="${p.id}" title="Remover">${svg("lixo")}</button></div>` : ""}</div>`).join("") || `<div class="vazio">${A.orbe("estrela", "#fb7185")}<b>Lista vazia</b>Cadastre só o nome de quem demonstrar interesse.</div>`}
-  </section>`;
-  $("#pAdd")?.addEventListener("click", async () => { if (!$("#pN").value.trim()) { A.toast("Informe o nome."); return; } try { await api("/prospects", { method: "POST", body: { nome: $("#pN").value, telefone: $("#pT").value } }); await carregar(); ok("Adicionado à lista!"); } catch (e) { falha(e); } });
-  $$("[data-conv]", m).forEach((b) => (b.onclick = () => { const p = S.e.prospects.find((x) => x.id === b.dataset.conv); novoPedido({ cliente: p.nome, telefone: p.telefone, prospect_id: p.id }); }));
-  $$("[data-cons]", m).forEach((b) => (b.onclick = () => conserto(S.e.prospects.find((x) => x.id === b.dataset.cons))));
-  $$("[data-rm]", m).forEach((b) => (b.onclick = async () => { if (!(await A.confirmar("Remover da lista de prospects?", { perigo: true, rotulo: "Remover" }))) return; try { await api(`/prospects/${b.dataset.rm}`, { method: "DELETE" }); await carregar(); } catch (e) { falha(e); } }));
+  S.prosSub = S.prosSub || "caixa";
+  const naoLidos = S.e.prospects.filter((p) => !p.lido && p.origem && !["ganho", "perdido"].includes(etapaP(p))).length;
+  m.innerHTML = `<section class="painel vidro"><div class="cab"><div><h2>🌱 Prospects</h2><p>Quem pediu pelo <b>link da bio</b>, chamou no <b>Instagram</b> ou você cadastrou. Siga o funil até virar pedido.</p></div></div>
+    <div class="subnav">${[["caixa", `Caixa de entrada${naoLidos ? ` (${naoLidos})` : ""}`], ["catalogo", "Catálogo da bio"], ["bio", "Link da bio & Instagram"]].map(([k, r]) => `<button type="button" data-ps="${k}" class="${S.prosSub === k ? "ativo" : ""}">${r}</button>`).join("")}</div>
+    <div id="prosCorpo"></div></section>`;
+  $$("[data-ps]", m).forEach((b) => (b.onclick = () => { S.prosSub = b.dataset.ps; telaProspects(m); }));
+  const c = $("#prosCorpo");
+  ({ caixa: prosCaixa, catalogo: prosCatalogo, bio: prosBio }[S.prosSub] || prosCaixa)(c, m);
+}
+function prosCaixa(el, m) {
+  S.prosEtp = S.prosEtp || "ativos";
+  const todos = S.e.prospects.slice().sort((a, b) => String(b.ultima_msg_em || b.atualizado_em || b._criado_em || b.criado_em || "").localeCompare(String(a.ultima_msg_em || a.atualizado_em || a._criado_em || a.criado_em || "")));
+  const cont = (k) => todos.filter((p) => k === "ativos" ? !["ganho", "perdido"].includes(etapaP(p)) : etapaP(p) === k).length;
+  const lista = todos.filter((p) => (S.prosEtp === "ativos" ? !["ganho", "perdido"].includes(etapaP(p)) : etapaP(p) === S.prosEtp) && (!S.prosBusca || norm(`${p.nome} ${p.instagram} ${p.telefone} ${p.modelo_titulo}`).includes(norm(S.prosBusca))));
+  el.innerHTML = `
+    <div class="filtros" style="flex-wrap:wrap;gap:6px">${[["ativos", "Em aberto", "var(--ouro)"], ...ETP].map(([k, r, cor]) => `<button type="button" class="btn ${S.prosEtp === k ? "" : "v"} p" data-pe="${k}" style="${S.prosEtp === k ? "" : `border-color:${cor}55`}">${r} · ${cont(k)}</button>`).join("")}
+      <input class="entrada" id="prBusca" placeholder="Buscar nome, @, telefone…" value="${esc(S.prosBusca || "")}" style="flex:1;min-width:180px"></div>
+    ${pode("pedidos") ? `<details style="margin:10px 0"><summary class="dica" style="cursor:pointer">✍️ Cadastrar à mão (quem chamou por outro canal)</summary>
+      <div class="g3" style="grid-template-columns:2fr 1.2fr 1.2fr auto;align-items:end;margin-top:8px"><label class="campo">Nome *<input id="pN" placeholder="Ex.: Fernanda Souza"></label><label class="campo">WhatsApp<input id="pT"></label><label class="campo">Instagram<input id="pI" placeholder="@perfil"></label><button type="button" class="btn" id="pAdd">${svg("mais")} Adicionar</button></div></details>` : ""}
+    <div class="pros-lista">${lista.map(cardProspect).join("") || `<div class="vazio">${A.orbe("estrela", "#fb7185")}<b>Nada aqui</b>Quando alguém pedir pelo link da bio ou chamar no Instagram, aparece nesta caixa.</div>`}</div>`;
+  $$("[data-pe]", el).forEach((b) => (b.onclick = () => { S.prosEtp = b.dataset.pe; prosCaixa(el, m); }));
+  $("#prBusca").oninput = (e) => { S.prosBusca = e.target.value; clearTimeout(S._tb); S._tb = setTimeout(() => { prosCaixa(el, m); const i = $("#prBusca"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
+  $("#pAdd")?.addEventListener("click", async () => { if (!$("#pN").value.trim()) { A.toast("Informe o nome."); return; }
+    try { const r = await api("/prospects", { method: "POST", body: { nome: $("#pN").value, telefone: $("#pT").value } }); if ($("#pI").value.trim()) await api(`/prospects/${r.id}`, { method: "PUT", body: { instagram: $("#pI").value, etapa: "novo" } }); await carregar(); ok("Adicionado!"); } catch (e) { falha(e); } });
+  $$("[data-pab]", el).forEach((b) => (b.onclick = () => abrirProspect(b.dataset.pab)));
+  $$("[data-petp]", el).forEach((s) => (s.onchange = async () => { try { await api(`/prospects/${s.dataset.petp}`, { method: "PUT", body: { etapa: s.value } }); await carregar(); } catch (e) { falha(e); } }));
+  $$("[data-conv]", el).forEach((b) => (b.onclick = () => converterProspect(b.dataset.conv)));
+  $$("[data-vped]", el).forEach((b) => (b.onclick = () => abrirPedido(b.dataset.vped)));
+}
+function cardProspect(p) {
+  const o = ORIG[p.origem] || ORIG.manual, e = etapaP(p), novo = !p.lido && p.origem;
+  const ult = (p.mensagens || []).filter((x) => x.de === "cliente").slice(-1)[0];
+  const foto = fotoP(p.foto_id);
+  return `<div class="lin pros-card" style="align-items:center;gap:12px;${novo ? "border-color:rgba(96,165,250,.6)" : ""}">
+    <button type="button" data-pab="${p.id}" style="width:58px;height:58px;border-radius:14px;flex:none;overflow:hidden;border:1px solid var(--vidro-borda);background:rgba(255,255,255,.04);padding:0;display:grid;place-items:center;font-size:22px">${foto ? `<img src="${foto}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">` : esc((p.nome || "?").trim()[0] || "?")}</button>
+    <div class="t" style="cursor:pointer" data-pab="${p.id}"><b>${novo ? "🔵 " : ""}${esc(p.nome)}</b>
+      <small>${mini(o[0], o[1])}${p.desconto_pct ? " " + mini(`-${p.desconto_pct}% bio`, "#34d399") : ""}${p.modelo_titulo ? ` · 👗 ${esc(p.modelo_titulo)}` : p.foto_id && p.origem === "bio" ? " · 📸 mandou a foto do modelo" : ""}${p.data_evento ? ` · 🎉 evento ${dbr(p.data_evento)}` : ""}
+      <br>${esc(ult ? ult.texto || "📷 foto" : p.obs || "")}${p.instagram ? ` · @${esc(p.instagram)}` : ""}${p.telefone ? ` · ${esc(p.telefone)}` : ""} · ${dbr(p.ultima_msg_em || p._criado_em || p.criado_em)}</small></div>
+    ${pode("pedidos") ? `<div class="acoes" style="gap:6px;align-items:center">
+      ${zapP(p.telefone) ? `<a class="btn-ic" href="${zapP(p.telefone)}" target="_blank" rel="noopener" title="Chamar no WhatsApp">💬</a>` : ""}
+      ${p.instagram ? `<a class="btn-ic" href="https://ig.me/m/${encodeURIComponent(p.instagram)}" target="_blank" rel="noopener" title="Abrir conversa no Instagram">📩</a>` : ""}
+      <select class="entrada" data-petp="${p.id}" style="min-width:auto;flex:none;padding:6px 8px" title="Etapa do funil">${ETP.map(([k, r]) => `<option value="${k}"${k === e ? " selected" : ""}>${r}</option>`).join("")}</select>
+      ${e !== "ganho" ? `<button type="button" class="btn p" data-conv="${p.id}" title="Criar o pedido com os dados dela">🪡 Virar pedido</button>` : p.pedido_id && S.e.encById[p.pedido_id] ? `<button type="button" class="btn v p" data-vped="${p.pedido_id}">Ver pedido</button>` : ""}
+    </div>` : ""}</div>`;
+}
+function converterProspect(pid) {
+  const p = S.e.prospects.find((x) => x.id === pid); if (!p) return;
+  const preco = num(p.modelo_preco), desc = num(p.desconto_pct);
+  const obs = [p.origem === "bio" ? `Pedido pelo link da bio${desc ? ` — desconto de ${desc}% garantido` : ""}.` : p.origem === "instagram" ? "Veio pelo Instagram Direct." : "",
+    p.instagram ? `Instagram: @${p.instagram}.` : "", p.data_evento ? `Evento: ${dbr(p.data_evento)}.` : "", p.obs || ""].filter(Boolean).join(" ");
+  novoPedido({ cliente: p.nome, telefone: p.telefone, prospect_id: p.id, peca: p.modelo_titulo || "Vestido", descricao: p.modelo_titulo ? `Modelo do catálogo: ${p.modelo_titulo}` : (p.foto_id ? "Modelo enviado por foto pela cliente (ver prospect)" : ""),
+    valor_total: preco ? Math.round(preco * (1 - desc / 100) * 100) / 100 : "", data_entrega: p.data_evento || "", observacoes: obs });
+}
+async function abrirProspect(pid) {
+  const p = S.e.prospects.find((x) => x.id === pid); if (!p) return;
+  if (!p.lido && pode("pedidos")) { api(`/prospects/${pid}`, { method: "PUT", body: { lido: true } }).then(() => { p.lido = true; }).catch(() => {}); }
+  const o = ORIG[p.origem] || ORIG.manual, msgs = p.mensagens || [];
+  const md = A.modal({ titulo: p.nome, icone: "estrela", cor: o[1], largura: 640,
+    html: `<p style="margin:0 0 10px">${mini(o[0], o[1])} ${mini(ETP_N[etapaP(p)].r, ETP_N[etapaP(p)].c)}${p.desconto_pct ? " " + mini(`-${p.desconto_pct}% pelo link`, "#34d399") : ""}</p>
+      ${p.foto_id ? `<a href="${fotoP(p.foto_id)}" target="_blank" rel="noopener"><img src="${fotoP(p.foto_id)}" alt="" style="width:100%;max-height:340px;object-fit:contain;border-radius:14px;background:rgba(255,255,255,.04)"></a>` : ""}
+      ${p.modelo_titulo ? `<div class="aviso ouro" style="margin-top:8px">👗 Escolheu <b>${esc(p.modelo_titulo)}</b>${num(p.modelo_preco) ? ` · a partir de ${brl(p.modelo_preco)}${num(p.desconto_pct) ? ` → <b>${brl(num(p.modelo_preco) * (1 - num(p.desconto_pct) / 100))}</b> com desconto` : ""}` : ""}</div>` : ""}
+      <div class="g2" style="margin-top:10px"><label class="campo">Nome<input id="dpN" value="${esc(p.nome || "")}"></label><label class="campo">WhatsApp<input id="dpT" value="${esc(p.telefone || "")}"></label>
+        <label class="campo">Instagram<input id="dpI" value="${esc(p.instagram || "")}" placeholder="@perfil"></label><label class="campo">Data do evento<input id="dpD" type="date" value="${esc(p.data_evento || "")}"></label></div>
+      <label class="campo" style="margin-top:8px">Anotações<textarea id="dpO" rows="3">${esc(p.obs || "")}</textarea></label>
+      ${msgs.length ? `<div class="sec">💬 Conversa no Instagram</div><div style="display:grid;gap:6px;max-height:260px;overflow:auto;padding:4px">${msgs.map((x) => `<div style="max-width:80%;justify-self:${x.de === "lila" ? "end" : "start"};padding:8px 12px;border-radius:14px;background:${x.de === "lila" ? "rgba(0,149,246,.18)" : "rgba(255,255,255,.06)"};font-size:.86rem">
+          ${esc(x.texto || "")}${(x.fotos_ids || []).map((f) => `<a href="${fotoP(f)}" target="_blank" rel="noopener"><img src="${fotoP(f)}" style="display:block;max-width:180px;border-radius:10px;margin-top:4px"></a>`).join("")}${!(x.fotos_ids || []).length && (x.fotos || []).length ? "<br><small class='dica'>📷 foto (abra no Instagram)</small>" : ""}
+          <br><small class="dica">${x.auto ? "resposta automática · " : ""}${new Date(x.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small></div>`).join("")}</div>
+        ${p.ig_id && pode("pedidos") ? `<div style="display:flex;gap:6px;margin-top:8px"><input class="entrada" id="dpR" placeholder="Responder pelo Instagram (até 24 h após a última mensagem dela)" style="flex:1"><button type="button" class="btn" id="dpEnv">${svg("check")} Enviar</button></div>` : ""}` : ""}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${zapP(p.telefone) ? `<a class="btn v p" href="${zapP(p.telefone)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ""}${p.instagram ? `<a class="btn v p" href="https://ig.me/m/${encodeURIComponent(p.instagram)}" target="_blank" rel="noopener">📩 Instagram</a>` : ""}
+        ${pode("pedidos") ? `<button type="button" class="btn v p" id="dpCons">✂️ É conserto</button><button type="button" class="btn v p" id="dpPerd">Marcar como perdido</button><button type="button" class="btn-ic p" id="dpRm" title="Apagar prospect">${svg("lixo")}</button>` : ""}</div>`,
+    botoes: pode("pedidos") ? [{ rotulo: "Fechar" }, { rotulo: "Salvar", acao: async () => { try { await salvar(); ok("Salvo."); } catch (e) { falha(e); return false; } } },
+      ...(etapaP(p) !== "ganho" ? [{ rotulo: "🪡 Virar pedido", principal: true, acao: async () => { try { await salvar(); converterProspect(pid); } catch (e) { falha(e); return false; } } }] : [])] : [{ rotulo: "Fechar" }],
+    aoFechar: () => { if (S.sec === "prospects") telaProspects($("#main")); } });
+  const el = md.el;
+  async function salvar() { await api(`/prospects/${pid}`, { method: "PUT", body: { nome: $("#dpN", el).value, telefone: $("#dpT", el).value, instagram: $("#dpI", el).value, data_evento: $("#dpD", el).value, obs: $("#dpO", el).value } }); await carregar(); }
+  $("#dpEnv", el)?.addEventListener("click", async () => { const t = $("#dpR", el).value.trim(); if (!t) return; try { await api(`/prospects/${pid}/responder`, { method: "POST", body: { texto: t } }); await carregar(); md.fechar(); abrirProspect(pid); ok("Enviado no Instagram."); } catch (e) { falha(e); } });
+  $("#dpCons", el)?.addEventListener("click", () => { md.fechar(); conserto(p); });
+  $("#dpPerd", el)?.addEventListener("click", async () => { try { await api(`/prospects/${pid}`, { method: "PUT", body: { etapa: "perdido" } }); await carregar(); md.fechar(); ok("Marcado como perdido."); } catch (e) { falha(e); } });
+  $("#dpRm", el)?.addEventListener("click", async () => { if (!(await A.confirmar("Apagar este prospect de vez?", { perigo: true, rotulo: "Apagar" }))) return; try { await api(`/prospects/${pid}`, { method: "DELETE" }); await carregar(); md.fechar(); } catch (e) { falha(e); } });
+}
+function comprimirFoto(arq) {
+  return new Promise((res, rej) => { const im = new Image(), u = URL.createObjectURL(arq);
+    im.onload = () => { let lado = 1400, q = .85, out = ""; for (let t = 0; t < 8; t++) { const k = Math.min(1, lado / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL("image/jpeg", q); if (out.length < 850000) break; lado *= .8; q = Math.max(.55, q - .07); }
+      URL.revokeObjectURL(u); out.length < 900000 ? res(out) : rej(new Error("Foto grande demais.")); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("Não consegui abrir esta foto.")); }; im.src = u; });
+}
+async function prosCatalogo(el) {
+  el.innerHTML = `<div class="vazio"><b>Carregando o catálogo…</b></div>`;
+  let d; try { d = await api("/catalogo", {}, "carregando…"); } catch (e) { el.innerHTML = `<div class="aviso mal">${esc(e.message)}</div>`; return; }
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><p class="dica" style="margin:0">Os modelos <b>ativos</b> aparecem na grade do link da bio, na ordem do número. O preço é "a partir de"; o desconto da bio é aplicado em cima.</p>
+      ${pode("pedidos") ? `<button type="button" class="btn" id="cNovo">${svg("mais")} Novo modelo</button>` : ""}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px">${d.modelos.map((x) => `<div class="vidro" style="border-radius:16px;overflow:hidden;${x.ativo ? "" : "opacity:.5"}">
+      ${x.foto ? `<img src="${x.foto}" alt="" loading="lazy" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block">` : ""}
+      <div style="padding:10px"><b style="font-size:.9rem">${esc(x.titulo)}</b><br><small class="dica">${x.preco ? "a partir de " + brl(x.preco) : "sob consulta"} · nº ${x.ordem}${x.ativo ? "" : " · oculto"}</small>
+      ${pode("pedidos") ? `<div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="btn v p" data-ced="${x.id}">Editar</button><button type="button" class="btn-ic p" data-cat="${x.id}" data-a="${x.ativo ? 0 : 1}" title="${x.ativo ? "Ocultar do link" : "Mostrar no link"}">${x.ativo ? "🙈" : "👁️"}</button><button type="button" class="btn-ic p" data-cdel="${x.id}" title="Apagar">${svg("lixo")}</button></div>` : ""}</div></div>`).join("")
+      || `<div class="vazio" style="grid-column:1/-1">${A.orbe("vestido", "#fb7185")}<b>Nenhum modelo ainda</b>Cadastre fotos dos vestidos que você faz — elas viram a grade do link da bio.</div>`}</div>`;
+  $("#cNovo")?.addEventListener("click", () => editarModelo(null, () => prosCatalogo(el)));
+  $$("[data-ced]", el).forEach((b) => (b.onclick = () => editarModelo(d.modelos.find((x) => x.id === b.dataset.ced), () => prosCatalogo(el))));
+  $$("[data-cat]", el).forEach((b) => (b.onclick = async () => { try { await api(`/catalogo/${b.dataset.cat}`, { method: "PUT", body: { ativo: b.dataset.a === "1" } }); prosCatalogo(el); } catch (e) { falha(e); } }));
+  $$("[data-cdel]", el).forEach((b) => (b.onclick = async () => { if (!(await A.confirmar("Apagar este modelo do catálogo?", { perigo: true, rotulo: "Apagar" }))) return; try { await api(`/catalogo/${b.dataset.cdel}`, { method: "DELETE" }); prosCatalogo(el); } catch (e) { falha(e); } }));
+}
+function editarModelo(x, depois) {
+  let foto = "";
+  const md = A.modal({ titulo: x ? "Editar modelo" : "Novo modelo", icone: "vestido", cor: "#fb7185", largura: 520,
+    html: `<label class="campo">Foto ${x ? "(deixe vazio para manter)" : "*"}<input type="file" id="mF" accept="image/*"></label><div id="mPrev" style="margin:8px 0">${x && x.foto ? `<img src="${x.foto}" style="max-width:100%;max-height:220px;border-radius:12px">` : ""}</div>
+      <label class="campo">Nome do modelo *<input id="mT" value="${esc(x ? x.titulo : "")}" placeholder="Ex.: Vestido sereia em cetim"></label>
+      <div class="g2" style="margin-top:8px"><label class="campo">Preço "a partir de" (R$)<input id="mP" type="number" min="0" step="10" value="${x ? x.preco || "" : ""}"></label><label class="campo">Ordem na grade<input id="mO" type="number" value="${x ? x.ordem : 0}"></label></div>
+      <label class="campo" style="margin-top:8px">Descrição<textarea id="mD" rows="3" placeholder="Tecido, ocasião, prazo médio…">${esc(x ? x.descricao : "")}</textarea></label>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Salvar", principal: true, acao: async () => {
+      const body = { titulo: $("#mT", md.el).value, preco: $("#mP", md.el).value, ordem: $("#mO", md.el).value, descricao: $("#mD", md.el).value, ...(foto ? { foto } : {}) };
+      if (!body.titulo.trim()) { A.toast("Dê um nome ao modelo."); return false; }
+      if (!x && !foto) { A.toast("Escolha a foto."); return false; }
+      try { await api(x ? `/catalogo/${x.id}` : "/catalogo", { method: x ? "PUT" : "POST", body }); ok("Modelo salvo — já está no link da bio."); depois && depois(); } catch (e) { falha(e); return false; } } }] });
+  $("#mF", md.el).onchange = async (e) => { const a = e.target.files[0]; if (!a) return; try { foto = await comprimirFoto(a); $("#mPrev", md.el).innerHTML = `<img src="${foto}" style="max-width:100%;max-height:220px;border-radius:12px">`; } catch (er) { falha(er); } };
+}
+async function prosBio(el) {
+  const c = S.e.cfg;
+  el.innerHTML = `<div class="vazio"><b>Carregando…</b></div>`;
+  let st = null; try { st = await api("/instagram/status", {}, "conferindo…"); } catch (_) {}
+  const link = st ? st.link_bio : location.origin + "/lila/";
+  const chk = (b, t) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0">${b ? "✅" : "⏳"} <span>${t}</span></div>`;
+  el.innerHTML = `<div class="aviso ouro" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>🔗 Link da bio (também é o app para baixar):</b><code style="flex:1;min-width:200px">${esc(link)}</code>
+      <button type="button" class="btn v p" id="bCop">${svg("copiar")} Copiar</button><a class="btn v p" href="${esc(link)}" target="_blank" rel="noopener">Abrir</a></div>
+    <div class="g2" style="align-items:start;margin-top:10px"><div>
+      <div class="sec">🛍️ Como a página aparece</div>
+      <div class="g2"><label class="campo">Desconto pedindo pela bio (%)<input type="number" min="0" max="90" data-cfgp="desconto_bio_pct" value="${esc(c.desconto_bio_pct || 10)}"></label><label class="campo">@ do Instagram<input data-cfgp="instagram_usuario" value="${esc(c.instagram_usuario || "")}" placeholder="lilacloset"></label></div>
+      <label class="campo" style="margin-top:6px">WhatsApp do botão (com DDD)<input data-cfgp="whatsapp" value="${esc(c.whatsapp || "")}" placeholder="${esc(c.telefone || "")}"></label>
+      <label class="campo" style="margin-top:6px">Texto da bio<textarea rows="3" data-cfgp="bio_texto">${esc(c.bio_texto || "")}</textarea></label>
+      <label class="campo" style="margin-top:6px">Resposta automática no Instagram (1ª mensagem) — <small>{link} vira o link da bio</small><textarea rows="3" data-cfgp="resposta_auto">${esc(c.resposta_auto || "")}</textarea></label>
+      ${pode("configurar") ? `<button type="button" class="btn" id="bSalva" style="margin-top:8px">${svg("check")} Salvar</button>` : `<p class="dica">Só quem pode mexer em Ajustes salva aqui.</p>`}
+    </div><div>
+      <div class="sec">📩 Conexão com o Instagram (plano A)</div>
+      ${st ? `${chk(st.verify_token, "Token de verificação no Render (<code>IG_VERIFY_TOKEN</code>)")}${chk(st.app_secret, "Chave secreta do app no Render (<code>IG_APP_SECRET</code>)")}${chk(st.access_token, "Token da conta do Instagram no Render (<code>IG_ACCESS_TOKEN</code>)")}
+        ${chk(!!st.ultimo_evento, st.ultimo_evento ? `Meta já mandou mensagem — último aviso ${new Date(st.ultimo_evento).toLocaleString("pt-BR")} (${st.eventos} desde que o servidor ligou)` : "Nenhum aviso da Meta ainda")}
+        <label class="campo" style="margin-top:8px">URL de callback (cole no painel da Meta)<div style="display:flex;gap:6px"><input readonly value="${esc(st.webhook_url)}" style="flex:1"><button type="button" class="btn v p" id="bCopW">${svg("copiar")}</button></div></label>
+        ${st.ultimo_erro ? `<div class="aviso mal" style="margin-top:8px">Último erro: ${esc(st.ultimo_erro)}</div>` : ""}
+        <p class="dica" style="margin-top:8px">Enquanto a Meta não aprova, o link da bio já funciona sozinho. Quando as três chaves estiverem no Render, cada DM vira um prospect aqui, com foto e conversa.</p>` : `<div class="aviso mal">Não consegui ler o status.</div>`}
+    </div></div>`;
+  $("#bCop").onclick = () => copiarTxt(link);
+  $("#bCopW")?.addEventListener("click", () => copiarTxt(st.webhook_url));
+  $("#bSalva")?.addEventListener("click", async () => { const body = {}; $$("[data-cfgp]", el).forEach((i) => (body[i.dataset.cfgp] = i.value)); try { await api("/config", { method: "PUT", body }); await carregar(); ok("Salvo — o link da bio já mostra assim."); } catch (e) { falha(e); } });
 }
 function conserto(p) {
   A.modal({ titulo: `Conserto — ${p.nome}`, icone: "tesoura", largura: 440,

@@ -37,7 +37,7 @@ router = APIRouter(prefix="/api/atelier")
 MOD = "lila-closet"
 FUSO = ZoneInfo("America/Sao_Paulo")
 COLS = {"clientes": "lila_clientes", "encomendas": "lila_encomendas", "cronograma": "lila_cronograma",
-        "prospects": "lila_prospects", "gastos": "lila_gastos", "recebimentos": "lila_recebimentos",
+        "prospects": "lila_prospects", "catalogo": "lila_catalogo", "gastos": "lila_gastos", "recebimentos": "lila_recebimentos",
         "fechamentos": "lila_fechamentos_mensais", "campo": "lila_campo_horas", "peso": "lila_peso_registro"}
 
 
@@ -319,8 +319,8 @@ async def criar_encomenda(request: Request):
         BASE.add("recebimentos", {"encomenda_id": eid, "descricao": f"Sinal – {cliente}: {peca}", "valor": sinal, "categoria": "Sinal/Entrada",
                                   "data": hoje().isoformat(), "forma_pagamento": dados["forma_pagamento"], "conciliado": 0,
                                   "criado_em": agora(), "_criado_em": _now_iso()})
-    if c.get("prospect_id") and BASE.get("prospects", str(c["prospect_id"])):
-        BASE.dele("prospects", str(c["prospect_id"]))
+    if c.get("prospect_id") and BASE.get("prospects", str(c["prospect_id"])):   # fica no funil como "ganho" (guarda foto e conversa)
+        BASE.upd("prospects", str(c["prospect_id"]), {"etapa": "ganho", "pedido_id": eid, "lido": True})
     return {"ok": True, "id": eid, "contrato": bool(dados["cpf_cliente"] and dados["rg_cliente"])}
 
 
@@ -453,8 +453,8 @@ async def criar_conserto(request: Request):
                                   "cancelado": 0, "criado_em": agora(), "_criado_em": _now_iso()})
     BASE.add("cronograma", {"tarefa": f"{R.PREF_CONF} {peca} ({cliente})", "categoria": "Costura", "horas": 1.0, "data": dia,
                             "frequencia": "Pontual", "concluida": 0, "encomenda_id": eid, "tipo_agenda": "Trabalho", "_criado_em": _now_iso()})
-    if c.get("prospect_id") and BASE.get("prospects", str(c["prospect_id"])):
-        BASE.dele("prospects", str(c["prospect_id"]))
+    if c.get("prospect_id") and BASE.get("prospects", str(c["prospect_id"])):   # fica no funil como "ganho" (guarda foto e conversa)
+        BASE.upd("prospects", str(c["prospect_id"]), {"etapa": "ganho", "pedido_id": eid, "lido": True})
     if not any(str(x.get("nome") or "").strip().lower() == cliente.lower() for x in BASE.lista("clientes")):
         BASE.add("clientes", {"nome": cliente, "telefone": _txt(c.get("telefone"), 40), "criado_em": agora()})
     return {"ok": True, "id": eid}
@@ -949,5 +949,5 @@ async def salvar_config(request: Request):
     c = await request.json()
     for k in R.CONFIG_PADRAO:
         if k in c:
-            BASE.cfg_set(k, _txt(c[k], 200))
+            BASE.cfg_set(k, _txt(c[k], 700))
     return {"ok": True, "cfg": BASE.cfg}

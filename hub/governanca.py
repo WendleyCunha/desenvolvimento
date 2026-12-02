@@ -184,7 +184,8 @@ ABAS: dict[str, dict] = {
                 _r("GET", "/api/atelier/encomendas/*", "ver"), _r("POST", "/api/atelier/encomendas/*/*", "editar"),
                 _r("*", "/api/atelier/encomendas*"), _r("POST", "/api/atelier/consertos", "incluir")]},
             "clientes": {"rotulo": "Clientes & medidas", "campos": {}, "rotas": [_r("*", "/api/atelier/clientes*")]},
-            "prospects": {"rotulo": "Prospects", "campos": {}, "rotas": [_r("*", "/api/atelier/prospects*")]},
+            "prospects": {"rotulo": "Prospects", "campos": {}, "rotas": [_r("*", "/api/atelier/prospects*"), _r("*", "/api/atelier/catalogo*"),
+                                                                     _r("GET", "/api/atelier/fotos/*", "ver"), _r("GET", "/api/atelier/instagram/status", "ver")]},
             "hoje": {"rotulo": "Hoje (tarefas e vida pessoal)", "campos": {}, "rotas": [
                 _r("POST", "/api/atelier/tarefas/*/feito", "editar"), _r("*", "/api/atelier/tarefas*"), _r("*", "/api/atelier/campo*"),
                 _r("POST", "/api/atelier/peso", "incluir")]},

@@ -36,7 +36,11 @@ FORMAS_PEDIDO = ["PIX", "Dinheiro", "Cartão de Crédito", "Cartão de Débito",
 CAT_PESSOAL = ["Saúde/Médico", "Exercícios", "Atividades Domésticas", "Compras", "Lazer", "Família", "Outros"]
 CONFIG_PADRAO = {"meta_faturamento": "5000", "meta_pedidos_mes": "8", "margem_minima_pct": "30", "reserva_emergencia_meses": "3",
                  "capital_giro_pct": "20", "cnpj": "40.717.967/0001-03", "telefone": "(11) 94600-6761",
-                 "endereco": "Embu das Artes – SP", "alerta_entrega_dias": "7"}
+                 "endereco": "Embu das Artes – SP", "alerta_entrega_dias": "7",
+                 # vitrine da bio / Instagram (lila_vitrine.py)
+                 "desconto_bio_pct": "10", "instagram_usuario": "", "whatsapp": "",
+                 "bio_texto": "Vestidos sob medida ✂️ Festa · Noiva · Debutante\nEncomende pelo link e ganhe desconto 💛",
+                 "resposta_auto": "Oi! 💛 Recebemos sua mensagem. Para escolher o modelo e garantir o desconto, faça seu pedido por aqui: {link}"}
 META_HORAS_CAMPO, META_PESO_KG, PESO_INICIAL_KG = 50.0, 57.0, 70.0
 
 # Prefixos das tarefas automáticas (os mesmos do Streamlit — é por eles que a agenda acha a etapa)
