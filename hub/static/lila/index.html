@@ -107,6 +107,47 @@ button{font:inherit;color:inherit;cursor:pointer}
 .passos[hidden]{display:none}
 .passos ol{margin:4px 0 0;padding-left:20px}
 .passos .azul{margin-top:10px;height:38px;font-size:14px}
+/* barra de baixo (como no Instagram) */
+.app{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+.nav-b{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:space-around;height:calc(52px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--fundo);border-top:1px solid var(--borda);max-width:470px;margin:0 auto}
+.nav-b button{position:relative;flex:1;border:0;background:none;display:grid;place-items:center;color:var(--txt2)}
+.nav-b button.on{color:var(--txt)}
+.nav-b svg{width:26px;height:26px}
+.nav-b button.on svg{stroke-width:2.6}
+.bolinha{position:absolute;top:10px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#ff3040}
+/* conversa (Direct) */
+.dm{display:flex;flex-direction:column;height:calc(100vh - 52px - 52px - env(safe-area-inset-bottom))}
+.dm-cab{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--borda)}
+.dm-cab img{width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid var(--borda)}
+.dm-cab small{color:var(--txt2);display:block;font-size:12px}
+.dm-lista{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.bal{max-width:76%;padding:9px 13px;border-radius:20px;font-size:15px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.bal.eu{align-self:flex-end;background:linear-gradient(135deg,#7b2ff7,#3797f0);color:#fff;border-bottom-right-radius:6px}
+.bal.ela{align-self:flex-start;background:var(--cinza);border-bottom-left-radius:6px}
+.bal img{display:block;max-width:220px;border-radius:14px;margin:2px 0}
+.hora{align-self:center;color:var(--txt2);font-size:11px;margin:8px 0 2px}
+.dm-in{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--borda)}
+.dm-in .cx{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--borda);border-radius:22px;padding:4px 6px 4px 14px}
+.dm-in input[type=text]{flex:1;border:0;outline:0;background:none;color:var(--txt);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:6px 0}
+.dm-in button{border:0;background:none;color:var(--azul);font-weight:600;padding:6px 8px}
+.dm-in .cam{width:34px;height:34px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;padding:0;flex:none}
+.dm-in .cam svg{width:18px;height:18px}
+/* minha área */
+.area{padding:16px}
+.area h2{font-size:20px;margin:4px 0 2px}
+.area .sub{color:var(--txt2);margin:0 0 14px}
+.cartao{border:1px solid var(--borda);border-radius:16px;padding:14px;margin-bottom:12px}
+.cartao h3{margin:0 0 2px;font-size:16px}
+.trilha{display:flex;gap:4px;margin:12px 0 6px}
+.trilha i{flex:1;height:5px;border-radius:3px;background:var(--cinza)}
+.trilha i.f{background:var(--grad)}
+.dados{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;text-align:center}
+.dados div{background:var(--cinza);border-radius:10px;padding:8px 4px}
+.dados b{display:block;font-size:14px}
+.dados span{font-size:11px;color:var(--txt2)}
+.datas{font-size:13px;color:var(--txt2);margin-top:6px;line-height:1.6}
+.login .form{padding:0}
+.codigo{font:700 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.2em}
 .rodape{text-align:center;color:var(--txt2);font-size:11px;padding:18px 16px 0}
 </style>
 </head>
@@ -115,6 +156,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <header class="barra"><b id="usuarioTopo">lilacloset</b>
     <svg class="ic" id="btMenu" role="button" aria-label="Menu" style="cursor:pointer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></header>
 
+  <div id="vVitrine">
   <section class="perfil">
     <div class="top">
       <div class="anel"><div><img src="/api/lila-publico/logo" alt="Lila Closet"></div></div>
@@ -139,7 +181,15 @@ button{font:inherit;color:inherit;cursor:pointer}
   <nav class="abas"><button type="button" class="on" aria-label="Modelos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></button></nav>
   <main class="grade" id="grade"></main>
   <div class="rodape">Lila Closet · vestidos sob medida<br>Seus dados vão direto para o atelier · <a href="/lila/privacidade" style="color:inherit">Privacidade</a></div>
+  </div>
+  <div id="vMsg" hidden></div>
+  <div id="vArea" hidden></div>
 </div>
+<nav class="nav-b" id="navB">
+  <button type="button" data-v="vitrine" class="on" aria-label="Início"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg></button>
+  <button type="button" data-v="msg" aria-label="Mensagens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M22 3 9.2 10.1M22 3l-7 18-3.8-8.2L3 9z"/></svg><i class="bolinha" id="bMsg" hidden></i></button>
+  <button type="button" data-v="area" aria-label="Minha área"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+</nav>
 
 <script>
 (() => {
@@ -245,9 +295,12 @@ function formulario(m) {
       const r = await api("/api/lila-publico/pedido", { method: "POST", body: corpo });
       gravar("nome", corpo.nome); gravar("zap", corpo.whatsapp); gravar("ig", corpo.instagram);
       el.querySelector(".folha").innerHTML = `<div class="puxa"></div><div class="ok"><div class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-        <h3>Pedido enviado, ${esc(r.primeiro_nome)}! 💛</h3><p>${r.desconto_pct ? `Seu desconto de <b>${r.desconto_pct}%</b> está garantido.<br>` : ""}Vou te chamar no WhatsApp para combinar os detalhes.<br><small>protocolo ${esc(r.protocolo)}</small></p>
-        <button type="button" class="azul" data-x>Ver mais modelos</button></div>`;
+        <h3>Pedido enviado, ${esc(r.primeiro_nome)}! 💛</h3><p>${r.desconto_pct ? `Seu desconto de <b>${r.desconto_pct}%</b> está garantido.<br>` : ""}Já pode falar comigo por aqui, em <b>Mensagens</b>.<br>
+        Seu código para entrar de outro celular: <span class="codigo">${esc(r.codigo || "")}</span></p>
+        <button type="button" class="azul" id="okMsg">Abrir a conversa</button><button type="button" class="azul" data-x style="margin-top:8px;background:var(--cinza);color:var(--txt)">Ver mais modelos</button></div>`;
       el.querySelector("[data-x]").onclick = f.fechar;
+      el.querySelector("#okMsg").onclick = () => { f.fechar(); ir("msg"); };
+      carregarEu(true);
     } catch (e) { erro.textContent = e.message; bt.disabled = false; bt.textContent = "Enviar pedido"; }
   };
 }
@@ -290,6 +343,74 @@ $("#btApp").onclick = async () => {
   passos(/Android|Mobi/i.test(ua) ? "<b>No Android (Chrome):</b><ol><li>Toque no menu <b>⋮</b></li><li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b></li></ol>"
     : "<b>No computador (Chrome ou Edge):</b> clique no ícone de instalar na barra de endereço, ou menu <b>⋮</b> → <b>Transmitir, salvar e compartilhar</b> → <b>Instalar página como app</b>.");
 };
+
+/* ═══ fase 2: Mensagens e Minha área ═══ */
+let EU = null, vAtual = "vitrine", timer = null;
+const fmtH = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); };
+const dataBR = (s) => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : "";
+async function carregarEu(silencioso) {
+  try { EU = await api("/api/lila-cliente/eu"); } catch (e) { EU = null; }
+  $("#bMsg").hidden = !(EU && EU.nao_lidas && vAtual !== "msg");
+  if (!silencioso) desenharView();
+  return EU;
+}
+function ir(v) {
+  vAtual = v; history.replaceState(null, "", v === "vitrine" ? location.pathname : "#" + v);
+  document.querySelectorAll("#navB button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  $("#vVitrine").hidden = v !== "vitrine"; $("#vMsg").hidden = v !== "msg"; $("#vArea").hidden = v !== "area";
+  clearInterval(timer);
+  if (v === "msg") timer = setInterval(async () => { const antes = EU ? EU.mensagens.length : 0; await carregarEu(true); if (EU && EU.mensagens.length !== antes) desenharMsg(); }, 12000);
+  carregarEu(false); window.scrollTo(0, 0);
+}
+document.querySelectorAll("#navB button").forEach((b) => (b.onclick = () => ir(b.dataset.v)));
+function desenharView() { if (vAtual === "msg") desenharMsg(); if (vAtual === "area") desenharArea(); }
+function telaLogin(alvo, titulo) {
+  alvo.innerHTML = `<div class="area login"><h2>${titulo}</h2><p class="sub">Entre com seu WhatsApp e o código que o atelier te mandou. Quem pediu pelo link já entra sozinha.</p>
+    <form class="form" id="lgF"><label>WhatsApp com DDD<input id="lgZ" inputmode="tel" value="${esc(ler("zap"))}" placeholder="(11) 99999-9999"></label>
+    <label>Código (6 letras)<input id="lgC" maxlength="6" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.2em" placeholder="ABC123"></label>
+    <div class="erro" id="lgE"></div><button type="submit" class="azul">Entrar</button>
+    <small style="color:var(--txt2);text-align:center">Ainda não tem código? <a href="#" id="lgPedir" style="color:var(--azul)">Faça seu pedido</a> ou <a href="#" id="lgZap" style="color:var(--azul)">peça pelo WhatsApp</a>.</small></form></div>`;
+  $("#lgF", alvo).onsubmit = async (ev) => { ev.preventDefault();
+    try { await api("/api/lila-cliente/entrar", { method: "POST", body: { whatsapp: $("#lgZ", alvo).value, codigo: $("#lgC", alvo).value } }); gravar("zap", $("#lgZ", alvo).value); await carregarEu(false); }
+    catch (e) { $("#lgE", alvo).textContent = e.message; } };
+  $("#lgPedir", alvo).onclick = (e) => { e.preventDefault(); ir("vitrine"); formulario(null); };
+  $("#lgZap", alvo).onclick = (e) => { e.preventDefault(); if (V.perfil.whatsapp) location.href = `https://wa.me/${V.perfil.whatsapp}?text=${encodeURIComponent("Oi! Quero o código para entrar no app da Lila 💛")}`; };
+}
+function desenharMsg() {
+  const alvo = $("#vMsg");
+  if (!EU) return telaLogin(alvo, "Mensagens");
+  let ult = "";
+  const linhas = EU.mensagens.map((m) => { const h = fmtH(m.em), dia = h.slice(0, 6); const sep = dia !== ult ? `<div class="hora">${esc(h)}</div>` : ""; ult = dia;
+    return sep + `<div class="bal ${m.de === "cliente" ? "eu" : "ela"}">${m.fotos.map((f) => `<img src="${esc(f)}" alt="">`).join("")}${esc(m.texto)}</div>`; }).join("");
+  alvo.innerHTML = `<div class="dm"><div class="dm-cab"><img src="/lila/app/icone-192.png" alt=""><div><b>Lila Closet</b><small>atelier · costuma responder no mesmo dia</small></div></div>
+    <div class="dm-lista" id="dmL">${linhas || `<div class="vazio">Mande sua primeira mensagem 💛<br><small>Dúvidas, fotos de modelo, ajustes — tudo por aqui.</small></div>`}</div>
+    <form class="dm-in" id="dmF"><label class="cam" title="Enviar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" id="dmFoto" accept="image/*" hidden></label>
+      <div class="cx"><input type="text" id="dmT" placeholder="Mensagem…" autocomplete="off"><button type="submit">Enviar</button></div></form></div>`;
+  const L = $("#dmL", alvo); L.scrollTop = L.scrollHeight;
+  if (EU.nao_lidas) api("/api/lila-cliente/visto", { method: "POST" }).then(() => { EU.nao_lidas = 0; $("#bMsg").hidden = true; }).catch(() => {});
+  const enviar = async (corpo) => { try { await api("/api/lila-cliente/mensagem", { method: "POST", body: { ...corpo, req: Date.now().toString(36) + Math.random().toString(36).slice(2, 7) } }); await carregarEu(true); desenharMsg(); } catch (e) { alert(e.message); } };
+  $("#dmF", alvo).onsubmit = (ev) => { ev.preventDefault(); const t = $("#dmT", alvo).value.trim(); if (!t) return; $("#dmT", alvo).value = ""; enviar({ texto: t }); };
+  $("#dmFoto", alvo).onchange = async (e) => { const a = e.target.files[0]; if (!a) return; try { enviar({ texto: "", foto: await comprimir(a) }); } catch (er) { alert(er.message); } };
+}
+const ETP_BIO = { novo: "Recebido — vou te chamar 💛", conversa: "Conversando", orcamento: "Orçamento enviado", ganho: "Virou pedido ✅", perdido: "Encerrado" };
+function desenharArea() {
+  const alvo = $("#vArea");
+  if (!EU) return telaLogin(alvo, "Minha área");
+  const b = EU.pedido_bio;
+  alvo.innerHTML = `<div class="area"><h2>Olá, ${esc(EU.primeiro_nome)} 💛</h2><p class="sub">Seus pedidos com a Lila Closet</p>
+    ${EU.pedidos.map((p) => `<div class="cartao"><h3>${esc(p.peca)}</h3><div style="color:var(--txt2);font-size:13px">${esc(p.etapa_txt)}</div>
+      <div class="trilha">${[1, 2, 3, 4].map((i) => `<i class="${i <= p.etapa ? "f" : ""}"></i>`).join("")}</div>
+      <div class="datas">${p.prova ? `👗 Prova: <b>${dataBR(p.prova)}</b>` : ""}${p.prova2 ? ` · 2ª prova: <b>${dataBR(p.prova2)}</b>` : ""}${p.entrega ? `<br>🎁 Entrega: <b>${dataBR(p.entrega)}</b>` : ""}</div>
+      <div class="dados"><div><b>${brl(p.total)}</b><span>total</span></div><div><b style="color:var(--verde)">${brl(p.pago)}</b><span>pago</span></div><div><b>${brl(p.saldo)}</b><span>falta</span></div></div></div>`).join("")}
+    ${!EU.pedidos.length && (b.modelo || b.foto) ? `<div class="cartao"><h3>${esc(b.modelo || "Meu modelo")}</h3>${b.foto ? `<img src="${esc(b.foto)}" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-top:8px">` : ""}
+      <div class="datas">${esc(ETP_BIO[b.etapa] || "Recebido")}${b.desconto_pct ? ` · desconto de <b>${b.desconto_pct}%</b> garantido` : ""}</div></div>` : ""}
+    ${!EU.pedidos.length && !b.modelo && !b.foto ? `<div class="cartao"><h3>Nenhum pedido ainda</h3><div class="datas">Quando seu pedido começar, ele aparece aqui com as datas das provas e da entrega.</div></div>` : ""}
+    <button type="button" class="azul" id="arMsg">Falar com o atelier</button>
+    <p style="text-align:center;color:var(--txt2);font-size:12px;margin-top:16px">Seu código: <span class="codigo" style="font-size:14px">${esc(EU.codigo || "")}</span> · <a href="#" id="arSair" style="color:var(--txt2)">sair deste aparelho</a></p></div>`;
+  $("#arMsg", alvo).onclick = () => ir("msg");
+  $("#arSair", alvo).onclick = async (e) => { e.preventDefault(); await api("/api/lila-cliente/sair", { method: "POST" }).catch(() => {}); EU = null; desenharArea(); };
+}
+if (location.hash === "#msg" || location.hash === "#area") setTimeout(() => ir(location.hash.slice(1)), 0); else carregarEu(true);
 
 api("/api/lila-publico/vitrine").then((d) => { V = d; desenhar(); }).catch(() => desenhar());
 })();

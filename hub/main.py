@@ -86,6 +86,7 @@ import web_proxy
 import atelier
 import relatorios_publico
 import lila_vitrine
+import lila_cliente
 import relatorios_lembretes
 import governanca
 import cliente_app
@@ -483,6 +484,7 @@ app.include_router(web_proxy.router)
 app.include_router(atelier.router)
 app.include_router(relatorios_publico.router)
 app.include_router(lila_vitrine.router)
+app.include_router(lila_cliente.router)
 app.include_router(relatorios_lembretes.router)
 app.include_router(wrouter.router)   # WROUTER — /motorista/ (app), /entrega/<código> (cliente) e /api/wrouter/*
 app.include_router(cliente_app.router)   # App do cliente — /cliente/ e /api/cliente/* (públicos, sessão própria)

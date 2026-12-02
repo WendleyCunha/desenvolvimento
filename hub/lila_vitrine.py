@@ -261,14 +261,32 @@ async def pedido_bio(request: Request):
     except ValueError:
         desc = 0
     data_ev = str(c.get("data_evento") or "")[:10]
+    import lila_cliente as LC
+    tel = LC.digitos(zap)
+    ja = next((x for x in atelier.BASE.lista("prospects") if tel and LC.digitos(x.get("telefone")) == tel and x.get("codigo")), None)
+    resumo = " · ".join(x for x in [f"Quero o modelo {modelo['titulo']}" if modelo else "Mandei a foto do modelo que eu quero",
+                                     f"evento em {data_ev[8:10]}/{data_ev[5:7]}/{data_ev[:4]}" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", data_ev) else "",
+                                     _t(c.get("mensagem"), 800)] if x)
+    msg = {"de": "cliente", "canal": "bio", "texto": resumo, "fotos_ids": [foto_id] if foto_id else [], "em": _agora_iso()}
     p = {"nome": nome, "telefone": zap, "instagram": _t(c.get("instagram"), 40).lstrip("@"), "origem": "bio",
          "etapa": "novo", "lido": False, "desconto_pct": desc, "data_evento": data_ev if re.fullmatch(r"\d{4}-\d{2}-\d{2}", data_ev) else "",
          "modelo_id": modelo["id"] if modelo else "", "modelo_titulo": (modelo or {}).get("titulo", ""),
          "modelo_preco": (modelo or {}).get("preco", 0), "foto_id": foto_id or "",
-         "obs": _t(c.get("mensagem"), 800), "mensagens": [], "criado_em": atelier.agora(), "_criado_em": atelier._now_iso(),
-         "atualizado_em": _agora_iso()}
-    pid = atelier.BASE.add("prospects", p)
-    return {"ok": True, "protocolo": pid[:6].upper(), "desconto_pct": desc, "primeiro_nome": nome.split(" ")[0]}
+         "obs": _t(c.get("mensagem"), 800), "mensagens": [msg], "criado_em": atelier.agora(), "_criado_em": atelier._now_iso(),
+         "atualizado_em": _agora_iso(), "ultima_msg_em": msg["em"]}
+    if ja:     # já é contato (pediu antes / já tem o app): junta na mesma conversa
+        pid, cod = ja["id"], ja["codigo"]
+        atelier.BASE.upd("prospects", pid, {"mensagens": (list(ja.get("mensagens") or []) + [msg])[-200:], "lido": False, "ultima_msg_em": msg["em"],
+                                             "atualizado_em": msg["em"], "etapa": "novo" if ja.get("etapa") in ("perdido", "ganho") else ja.get("etapa") or "novo",
+                                             **({k: p[k] for k in ("modelo_id", "modelo_titulo", "modelo_preco", "desconto_pct", "data_evento") if p.get(k)}),
+                                             **({"foto_id": foto_id} if foto_id else {})})
+    else:
+        p["codigo"] = cod = LC.novo_codigo()
+        pid = atelier.BASE.add("prospects", p)
+    from fastapi.responses import JSONResponse
+    resp = JSONResponse({"ok": True, "protocolo": pid[:6].upper(), "desconto_pct": desc, "primeiro_nome": nome.split(" ")[0], "codigo": cod})
+    LC.abrir_sessao(resp, request, pid, cod)      # já entra na "Minha área"
+    return resp
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -338,9 +356,9 @@ def registrar_mensagem(m: dict, link: str) -> tuple[str, bool]:
     """Junta a mensagem no prospect daquela pessoa (cria se for a primeira). Devolve (id, é_novo)."""
     _base_pronta()
     p = next((x for x in atelier.BASE.lista("prospects") if str(x.get("ig_id") or "") == m["de"]), None)
-    item = {"de": "cliente", "texto": m["texto"], "fotos": m["fotos"], "em": m["em"], "mid": m["mid"]}
+    item = {"de": "cliente", "canal": "instagram", "texto": m["texto"], "fotos": m["fotos"], "em": m["em"], "mid": m["mid"]}
     if p:
-        hist = (list(p.get("mensagens") or []) + [item])[-40:]
+        hist = (list(p.get("mensagens") or []) + [item])[-200:]
         atelier.BASE.upd("prospects", p["id"], {"mensagens": hist, "lido": False, "ultima_msg_em": m["em"], "atualizado_em": _agora_iso(),
                                                  "etapa": "conversa" if p.get("etapa") in (None, "", "perdido") else p.get("etapa")})
         return p["id"], False
@@ -385,7 +403,7 @@ def _completar(pid: str, m: dict, novo: bool, link: str):
     if novo and resp.strip() and _env("IG_ACCESS_TOKEN"):
         try:
             enviar_dm(m["de"], resp)
-            mud["mensagens"] = (mud.get("mensagens") or list(p.get("mensagens") or [])) + [{"de": "lila", "texto": resp, "em": _agora_iso(), "auto": True}]
+            mud["mensagens"] = (mud.get("mensagens") or list(p.get("mensagens") or [])) + [{"de": "lila", "canal": "instagram", "texto": resp, "em": _agora_iso(), "auto": True}]
         except Exception as e:
             _status["ultimo_erro"] = str(e)[:200]
     if mud:
@@ -542,7 +560,7 @@ async def prospect_responder(pid: str, request: Request):
         enviar_dm(str(p["ig_id"]), texto)
     except Exception as e:
         raise HTTPException(502, f"O Instagram recusou: {str(e)[:160]}. Só dá para responder até 24 h depois da última mensagem dela.")
-    hist = (list(p.get("mensagens") or []) + [{"de": "lila", "texto": texto, "em": _agora_iso()}])[-40:]
+    hist = (list(p.get("mensagens") or []) + [{"de": "lila", "canal": "instagram", "texto": texto, "em": _agora_iso()}])[-200:]
     atelier.BASE.upd("prospects", pid, {"mensagens": hist, "atualizado_em": _agora_iso(),
                                          "etapa": "conversa" if p.get("etapa") in (None, "", "novo") else p.get("etapa")})
     return {"ok": True}
