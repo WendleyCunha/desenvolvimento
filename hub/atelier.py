@@ -36,6 +36,7 @@ import banco
 router = APIRouter(prefix="/api/atelier")
 MOD = "lila-closet"
 FUSO = ZoneInfo("America/Sao_Paulo")
+GANCHOS_ETAPA: list = []
 COLS = {"clientes": "lila_clientes", "encomendas": "lila_encomendas", "cronograma": "lila_cronograma",
         "prospects": "lila_prospects", "catalogo": "lila_catalogo", "gastos": "lila_gastos", "recebimentos": "lila_recebimentos",
         "fechamentos": "lila_fechamentos_mensais", "campo": "lila_campo_horas", "peso": "lila_peso_registro"}
@@ -142,6 +143,9 @@ class _Base:
             atual = self.d.setdefault(k, {}).get(i) or {"id": i}
             self.d[k][i] = {**atual, **dados}
             self.versao += 1
+        if k == "encomendas" and ("etapa" in dados or "data_confeccao" in dados):
+            for g in GANCHOS_ETAPA:      # ex.: avisar a cliente no app (lila_cliente.ao_mudar_etapa)
+                threading.Thread(target=g, args=(i, atual, {**atual, **dados}), daemon=True).start()
 
     def dele(self, k: str, i: str):
         banco.db().collection(COLS[k]).document(i).delete(timeout=banco.TIMEOUT)

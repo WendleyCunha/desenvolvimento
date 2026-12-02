@@ -194,7 +194,8 @@ ABAS: dict[str, dict] = {
                 _r("POST", "/api/atelier/fechamento/*/reabrir", "excluir"), _r("POST", "/api/atelier/fechamento/*/fechar", "editar"),
                 _r("GET", "/api/atelier/fechamento/*"),
                 _r("POST", "/api/atelier/inadimplencia/*/baixa", "editar"), _r("POST", "/api/atelier/inadimplencia/*/desfazer", "editar")]},
-            "ajustes": {"rotulo": "Ajustes", "campos": {}, "rotas": [_r("PUT", "/api/atelier/config", "editar")]},
+            "ajustes": {"rotulo": "Ajustes", "campos": {}, "rotas": [_r("PUT", "/api/atelier/config", "editar"),
+                                                               _r("GET", "/api/atelier/app-config", "ver"), _r("PUT", "/api/atelier/app-config", "editar")]},
         },
     },
     "lila": {

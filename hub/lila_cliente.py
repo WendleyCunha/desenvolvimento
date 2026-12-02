@@ -35,6 +35,7 @@ import acesso
 import atelier
 import atelier_regras as R
 import banco
+import lila_ajustes as AJ
 import lila_vitrine as V
 
 router = APIRouter()
@@ -88,6 +89,8 @@ def abrir_sessao(resp, request: Request, pid: str, codigo: str):
 
 
 def _contato(request: Request) -> dict:
+    if not AJ.cfg()["app"]["ativo"]:
+        raise HTTPException(403, "A área da cliente está desligada no momento. Fale com o atelier pelo WhatsApp.")
     d = ler_token(request.cookies.get(COOKIE))
     if not d:
         raise HTTPException(401, "Entre com seu WhatsApp e o código.")
@@ -121,26 +124,34 @@ ETAPA_CLIENTE = {1: "Em confecção 🪡", 2: "Pronto para a prova 👗", 3: "Aj
 
 
 def pedidos_do_contato(p: dict) -> list[dict]:
+    c = AJ.cfg()
     ids = set(map(str, p.get("pedidos") or [])) | ({str(p["pedido_id"])} if p.get("pedido_id") else set())
     tel = digitos(p.get("telefone"))
     nomes = set()
     if len(tel) >= 10:
         nomes = {str(c.get("nome") or "").strip().lower() for c in atelier.BASE.lista("clientes") if digitos(c.get("telefone")) == tel}
     if p.get("cliente_id"):
-        c = atelier.BASE.get("clientes", str(p["cliente_id"]))
-        if c:
-            nomes.add(str(c.get("nome") or "").strip().lower())
+        cli = atelier.BASE.get("clientes", str(p["cliente_id"]))
+        if cli:
+            nomes.add(str(cli.get("nome") or "").strip().lower())
     out = []
     for e in atelier.BASE.lista("encomendas"):
         if R.i(e.get("cancelado")):
             continue
         if str(e["id"]) in ids or (nomes and str(e.get("cliente") or "").strip().lower() in nomes):
-            et = R.i(e.get("etapa"), 1)
-            out.append({"id": e["id"], "peca": e.get("peca") or "Peça", "etapa": et, "etapa_txt": ETAPA_CLIENTE.get(et, ""),
-                        "prova": e.get("data_prova") or "", "prova2": e.get("data_prova2") or "", "entrega": e.get("data_entrega") or "",
-                        "total": R.f(e.get("valor_total")), "pago": R.f(e.get("valor_recebido")) + R.f(e.get("valor_abatido")),
-                        "saldo": R.saldo_pendente(e)})
-    out.sort(key=lambda x: (x["etapa"] >= 4, str(x["entrega"] or "9")))
+            st = AJ.status_cliente(e, c)
+            x = {"id": e["id"], "peca": e.get("peca") or "Peça", "etapa": st["passo"], "etapas": st["total"], "etapa_txt": st["texto"],
+                 "trilha": st["trilha"], "entregue": st["chave"] == "entregue"}
+            if c["app"]["mostrar_datas_prova"]:
+                x.update(prova=e.get("data_prova") or "", prova2=e.get("data_prova2") or "")
+            if c["app"]["mostrar_data_entrega"]:
+                x["entrega"] = e.get("data_entrega") or ""
+            if c["app"]["mostrar_valores"]:
+                x.update(total=R.f(e.get("valor_total")), pago=R.f(e.get("valor_recebido")) + R.f(e.get("valor_abatido")), saldo=R.saldo_pendente(e))
+            if c["acompanhamento"]["ativo"]:
+                x["acompanhar"] = AJ.token_acomp(e["id"])
+            out.append(x)
+    out.sort(key=lambda x: (x["entregue"], str(x.get("entrega") or "9")))
     return out
 
 
@@ -181,10 +192,17 @@ async def entrar(request: Request):
     V._base_pronta()
     c = await request.json()
     tel, cod = digitos(c.get("whatsapp")), re.sub(r"[^A-Z0-9]", "", str(c.get("codigo") or "").upper())
-    if len(tel) < 10 or len(cod) != 6:
+    so_zap = AJ.cfg()["app"]["acesso"] == "whatsapp"
+    if not AJ.cfg()["app"]["ativo"]:
+        raise HTTPException(403, "A área da cliente está desligada no momento.")
+    if len(tel) < 10 or (len(cod) != 6 and not so_zap):
         raise HTTPException(422, "Informe o WhatsApp com DDD e o código de 6 letras.")
     _limitar(request)
-    p = next((x for x in atelier.BASE.lista("prospects") if str(x.get("codigo") or "") == cod and digitos(x.get("telefone")) == tel), None)
+    cands = [x for x in atelier.BASE.lista("prospects") if digitos(x.get("telefone")) == tel and x.get("codigo")]
+    p = next((x for x in cands if str(x.get("codigo") or "") == cod), None)
+    if not p and so_zap and cands:
+        p = sorted(cands, key=lambda x: str(x.get("atualizado_em") or ""))[-1]
+        cod = p["codigo"]
     if not p:
         raise HTTPException(401, "WhatsApp ou código não conferem. Peça o código ao atelier.")
     resp = JSONResponse({"ok": True, "nome": p.get("nome")})
@@ -204,10 +222,14 @@ def eu(request: Request):
     p = _contato(request)
     msgs = _msgs_publicas(p)
     visto = str(p.get("cli_visto_em") or "")
-    return {"nome": p.get("nome"), "primeiro_nome": str(p.get("nome") or "").split(" ")[0], "codigo": p.get("codigo"),
+    c = AJ.cfg()
+    return {"opcoes": {"chat": c["app"]["chat"], "fotos": c["app"]["fotos_no_chat"], "mostrar_pedidos": c["app"]["mostrar_pedidos"],
+                       "push": c["notificacoes"]["push_cliente"], "horario": {"mostrar": c["horario"]["ativo"] and c["horario"]["mostrar_status"],
+                                                                              "aberto": AJ.aberto_agora(c), "texto": AJ.texto_horario(c)}},
+            "nome": p.get("nome"), "primeiro_nome": str(p.get("nome") or "").split(" ")[0], "codigo": p.get("codigo") if c["app"]["mostrar_codigo"] else "",
             "telefone": p.get("telefone"), "pedido_bio": {"modelo": p.get("modelo_titulo") or "", "desconto_pct": p.get("desconto_pct") or 0,
                                                           "etapa": p.get("etapa") or "novo", "foto": f"/api/lila-cliente/foto/{p['foto_id']}" if p.get("foto_id") else ""},
-            "pedidos": pedidos_do_contato(p), "mensagens": msgs,
+            "pedidos": pedidos_do_contato(p) if c["app"]["mostrar_pedidos"] else [], "mensagens": msgs,
             "nao_lidas": sum(1 for m in msgs if m["de"] == "lila" and str(m.get("em") or "") > visto)}
 
 
@@ -221,7 +243,12 @@ def visto(request: Request):
 @router.post("/api/lila-cliente/mensagem")
 async def mensagem_cliente(request: Request):
     p = _contato(request)
+    AC = AJ.cfg()
+    if not AC["app"]["chat"]:
+        raise HTTPException(403, "As mensagens pelo app estão desligadas. Fale com o atelier pelo WhatsApp.")
     c = await request.json()
+    if c.get("foto") and not AC["app"]["fotos_no_chat"]:
+        raise HTTPException(403, "Envio de fotos pelo app está desligado.")
     texto = str(c.get("texto") or "").strip()[:2000]
     req = re.sub(r"[^A-Za-z0-9_-]", "", str(c.get("req") or ""))[:40]
     if not texto and not c.get("foto"):
@@ -233,7 +260,10 @@ async def mensagem_cliente(request: Request):
         mime, dados = V._ler_data_uri(str(c["foto"]))
         fotos.append(V.salvar_foto("prospect", mime, dados))
     m = {"de": "cliente", "canal": "app", "texto": texto, "fotos_ids": fotos, "em": _agora(), "req": req}
-    mud = {"mensagens": (list(p.get("mensagens") or []) + [m])[-200:], "lido": False, "ultima_msg_em": m["em"], "atualizado_em": m["em"]}
+    lista = list(p.get("mensagens") or []) + [m]
+    for tipo, txt in AJ.respostas_robo({**p, "mensagens": lista}, texto, "app"):     # boas-vindas / fora do horário / perguntas frequentes
+        lista.append({"de": "lila", "canal": "app", "texto": txt, "em": _agora(), "auto": tipo})
+    mud = {"mensagens": lista[-200:], "lido": False, "ultima_msg_em": m["em"], "atualizado_em": m["em"]}
     if not p.get("foto_id") and fotos:
         mud["foto_id"] = fotos[0]
     atelier.BASE.upd("prospects", p["id"], mud)
@@ -287,7 +317,10 @@ async def mensagem_atelier(pid: str, request: Request):
     p = atelier.BASE.get("prospects", pid) or p
     atelier.BASE.upd("prospects", pid, {"mensagens": (list(p.get("mensagens") or []) + [m])[-200:], "lido": True, "atualizado_em": m["em"],
                                          "etapa": "conversa" if p.get("etapa") in (None, "", "novo") else p.get("etapa")})
-    return {"ok": True}
+    avisados = 0
+    if canal == "app" and AJ.cfg()["notificacoes"]["avisar_resposta"]:
+        avisados = avisar(pid, "Lila Closet respondeu 💬", texto or "📷 Nova foto", "/lila/#msg", "msg")
+    return {"ok": True, "avisados": avisados}
 
 
 def _convite(request: Request, pid: str) -> dict:
@@ -342,3 +375,74 @@ async def convidar_cliente(request: Request):
                                              "origem": "app", "etapa": "ganho", "lido": True, "mensagens": [], "obs": "",
                                              "criado_em": atelier.agora(), "_criado_em": atelier._now_iso(), "atualizado_em": _agora()})
     return {"pid": pid, **_convite(request, pid)}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# NOTIFICAÇÕES (Web Push grátis — as mesmas chaves VAPID do hub)
+# ══════════════════════════════════════════════════════════════════════════════
+@router.get("/api/lila-publico/push-chave")
+def push_chave():
+    if not banco.configurado() or not AJ.cfg()["notificacoes"]["push_cliente"]:
+        return {"ligado": False}
+    import promocoes
+    return {"ligado": True, "publica": promocoes.vapid()["publica"]}
+
+
+@router.post("/api/lila-cliente/push")
+async def push_inscrever(request: Request):
+    p = _contato(request)
+    d = await request.json()
+    sub = d.get("sub")
+    if not isinstance(sub, dict) or not str(sub.get("endpoint", "")).startswith("https://") or len(json.dumps(sub)) > 2000:
+        raise HTTPException(422, "Inscrição inválida.")
+    subs = [x for x in (p.get("push_subs") or []) if x.get("endpoint") != sub["endpoint"]][-4:]
+    subs.append({"endpoint": sub["endpoint"], "keys": sub.get("keys") or {}})
+    atelier.BASE.upd("prospects", p["id"], {"push_subs": subs})
+    return {"ok": True}
+
+
+def avisar(pid: str, titulo: str, texto: str, url: str = "/lila/", tag: str = "") -> int:
+    """Manda a notificação para os celulares da cliente. Nunca derruba quem chamou."""
+    try:
+        if not AJ.cfg()["notificacoes"]["push_cliente"]:
+            return 0
+        p = atelier.BASE.get("prospects", pid) or {}
+        subs, ok, vivos = p.get("push_subs") or [], 0, []
+        if not subs:
+            return 0
+        import promocoes
+        for sub in subs:
+            r = promocoes.enviar_push(sub, {"titulo": titulo, "texto": texto[:180], "url": url, "tag": tag or "lila"}, urgente=True)
+            ok += r == "ok"
+            if r != "expirou":
+                vivos.append(sub)
+        if len(vivos) != len(subs):
+            atelier.BASE.upd("prospects", pid, {"push_subs": vivos})
+        return ok
+    except Exception:
+        return 0
+
+
+def ao_mudar_etapa(eid: str, antes: dict, depois: dict):
+    """Gancho do atelier: o pedido mudou de etapa → avisa a cliente se o status novo estiver marcado para notificar."""
+    try:
+        c = AJ.cfg()
+        if not c["notificacoes"]["avisar_etapa"] or not c["app"]["ativo"]:
+            return
+        s0, s1 = AJ.status_cliente(antes, c), AJ.status_cliente(depois, c)
+        if s0["chave"] == s1["chave"]:
+            return
+        conf = next((x for x in c["status"] if x["chave"] == s1["chave"]), {})
+        if not conf.get("notificar"):
+            return
+        alvo = str(depois.get("cliente") or "").strip().lower()
+        for p in atelier.BASE.lista("prospects"):
+            if not p.get("push_subs"):
+                continue
+            if eid in map(str, (p.get("pedidos") or [])) or str(p.get("pedido_id") or "") == eid or any(x["id"] == eid for x in pedidos_do_contato(p)):
+                avisar(p["id"], f"{depois.get('peca') or 'Seu pedido'}: {s1['texto']}", "Toque para ver os detalhes do seu pedido.", "/lila/#area", "etapa-" + eid)
+    except Exception:
+        pass
+
+
+atelier.GANCHOS_ETAPA.append(ao_mudar_etapa)

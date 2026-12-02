@@ -208,9 +208,22 @@ def vitrine():
     zap = re.sub(r"\D", "", _cfg("whatsapp") or atelier.BASE.cfg.get("telefone") or "")
     if zap and not zap.startswith("55"):
         zap = "55" + zap
+    import lila_ajustes as AJ
+    c = AJ.cfg()
+    b = c["bio"]
+    ms = modelos()
+    if not b["mostrar_precos"]:
+        ms = [{**m, "preco": 0} for m in ms]
     return {"perfil": {"nome": "Lila Closet", "usuario": _cfg("instagram_usuario").lstrip("@"), "bio": _cfg("bio_texto"),
-                       "desconto_pct": desc, "whatsapp": zap, "local": atelier.BASE.cfg.get("endereco", "")},
-            "modelos": modelos()}
+                       "desconto_pct": b["desconto_pct"] if b["mostrar_desconto"] else 0, "whatsapp": zap if b["mostrar_whatsapp"] else "",
+                       "local": atelier.BASE.cfg.get("endereco", "")},
+            "modelos": ms,
+            "opcoes": {"aceitar_foto": b["aceitar_foto"], "pedir_instagram": b["pedir_instagram"], "pedir_data_evento": b["pedir_data_evento"],
+                       "pedir_mensagem": b["pedir_mensagem"], "banner_app": b["mostrar_banner_app"], "como_funciona": b["como_funciona"] if b["mostrar_como_funciona"] else "",
+                       "texto_confirmacao": b["texto_confirmacao"], "cupom": c["cupons"]["ativo"] and any(x["ativo"] for x in c["cupons"]["lista"]),
+                       "app": c["app"]["ativo"], "chat": c["app"]["ativo"] and c["app"]["chat"], "acesso": c["app"]["acesso"],
+                       "horario": {"mostrar": c["horario"]["ativo"] and c["horario"]["mostrar_status"], "aberto": AJ.aberto_agora(c), "texto": AJ.texto_horario(c)},
+                       "acompanhamento": c["acompanhamento"]["ativo"]}}
 
 
 _envios: dict[str, list[float]] = {}
@@ -249,30 +262,36 @@ async def pedido_bio(request: Request):
     modelo = None
     if c.get("modelo_id"):
         modelo = atelier.BASE.get("catalogo", str(c["modelo_id"]))
+    import lila_ajustes as AJ
+    AC = AJ.cfg()
+    if c.get("foto") and not AC["bio"]["aceitar_foto"]:
+        c["foto"] = None
     if not modelo and not c.get("foto"):
-        raise HTTPException(422, "Escolha um modelo ou envie a foto do modelo que você quer.")
+        raise HTTPException(422, "Escolha um modelo da grade." if not AC["bio"]["aceitar_foto"] else "Escolha um modelo ou envie a foto do modelo que você quer.")
+    cup = AJ.cupom(str(c.get("cupom") or "")) if c.get("cupom") else None
+    if c.get("cupom") and not cup:
+        raise HTTPException(422, "Cupom inválido ou vencido.")
     _limitar(request)
     foto_id = None
     if c.get("foto"):
         mime, dados = _ler_data_uri(str(c["foto"]))
         foto_id = salvar_foto("prospect", mime, dados)
-    try:
-        desc = max(0, min(90, int(float(_cfg("desconto_bio_pct") or 0))))
-    except ValueError:
-        desc = 0
+    desc = AJ.desconto_final(AC["bio"]["desconto_pct"] if AC["bio"]["mostrar_desconto"] else 0, cup, AC)
+    if cup:
+        AJ.usar_cupom(cup["codigo"])
     data_ev = str(c.get("data_evento") or "")[:10]
     import lila_cliente as LC
     tel = LC.digitos(zap)
     ja = next((x for x in atelier.BASE.lista("prospects") if tel and LC.digitos(x.get("telefone")) == tel and x.get("codigo")), None)
     resumo = " · ".join(x for x in [f"Quero o modelo {modelo['titulo']}" if modelo else "Mandei a foto do modelo que eu quero",
                                      f"evento em {data_ev[8:10]}/{data_ev[5:7]}/{data_ev[:4]}" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", data_ev) else "",
-                                     _t(c.get("mensagem"), 800)] if x)
+                                     f"cupom {cup['codigo']}" if cup else "", _t(c.get("mensagem"), 800)] if x)
     msg = {"de": "cliente", "canal": "bio", "texto": resumo, "fotos_ids": [foto_id] if foto_id else [], "em": _agora_iso()}
     p = {"nome": nome, "telefone": zap, "instagram": _t(c.get("instagram"), 40).lstrip("@"), "origem": "bio",
          "etapa": "novo", "lido": False, "desconto_pct": desc, "data_evento": data_ev if re.fullmatch(r"\d{4}-\d{2}-\d{2}", data_ev) else "",
          "modelo_id": modelo["id"] if modelo else "", "modelo_titulo": (modelo or {}).get("titulo", ""),
          "modelo_preco": (modelo or {}).get("preco", 0), "foto_id": foto_id or "",
-         "obs": _t(c.get("mensagem"), 800), "mensagens": [msg], "criado_em": atelier.agora(), "_criado_em": atelier._now_iso(),
+         "cupom": cup["codigo"] if cup else "", "obs": _t(c.get("mensagem"), 800), "mensagens": [msg], "criado_em": atelier.agora(), "_criado_em": atelier._now_iso(),
          "atualizado_em": _agora_iso(), "ultima_msg_em": msg["em"]}
     if ja:     # já é contato (pediu antes / já tem o app): junta na mesma conversa
         pid, cod = ja["id"], ja["codigo"]
@@ -399,7 +418,18 @@ def _completar(pid: str, m: dict, novo: bool, link: str):
         mud["mensagens"] = hist
         if not p.get("foto_id"):
             mud["foto_id"] = fotos_ids[0]
-    resp = _cfg("resposta_auto").replace("{link}", link)
+    import lila_ajustes as AJ
+    resp = _cfg("resposta_auto").replace("{link}", link) if AJ.cfg()["instagram"]["resposta_auto_ativo"] else ""
+    if not novo and _env("IG_ACCESS_TOKEN"):       # robô: fora do horário / perguntas frequentes
+        p2 = atelier.BASE.get("prospects", pid) or p
+        for tipo, txt in AJ.respostas_robo(p2, m["texto"], "instagram"):
+            if tipo == "boas_vindas":
+                continue
+            try:
+                enviar_dm(m["de"], txt)
+                mud["mensagens"] = (mud.get("mensagens") or list(p2.get("mensagens") or [])) + [{"de": "lila", "canal": "instagram", "texto": txt, "em": _agora_iso(), "auto": tipo}]
+            except Exception as e:
+                _status["ultimo_erro"] = str(e)[:200]
     if novo and resp.strip() and _env("IG_ACCESS_TOKEN"):
         try:
             enviar_dm(m["de"], resp)
@@ -425,6 +455,9 @@ async def webhook_receber(request: Request, tarefas: BackgroundTasks):
     _status["eventos"] += 1
     _status["ultimo_evento"] = _agora_iso()
     link = link_bio(request)
+    import lila_ajustes as AJ
+    if not AJ.cfg()["instagram"]["receber_dm"]:
+        return {"ok": True, "ignorado": True}
     for m in extrair_mensagens(payload):
         try:
             pid, novo = registrar_mensagem(m, link)

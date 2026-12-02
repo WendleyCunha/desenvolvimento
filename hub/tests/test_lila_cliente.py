@@ -22,6 +22,10 @@ def cli(monkeypatch):
     monkeypatch.setattr(V, "salvar_foto", lambda tipo, mime, dados: "fotoX")
     monkeypatch.setattr(atelier, "_ctx", lambda *a, **k: ({"login": "t"}, {"acoes": {"pedidos": True}}))
     V._envios.clear(); LC._tent.clear()
+    import copy
+    import lila_ajustes as AJ
+    conf = copy.deepcopy(AJ.PADRAO); conf["horario"]["ativo"] = False; conf["bot"]["boas_vindas_ativo"] = False; conf["bot"]["faq_ativo"] = False
+    monkeypatch.setattr(AJ, "cfg", lambda: conf)
     app = FastAPI(); app.include_router(V.router); app.include_router(LC.router)
     return TestClient(app), b
 
@@ -60,6 +64,7 @@ def test_cliente_antiga_convidada_ve_so_os_pedidos_dela(cli):
     assert c.post("/api/lila-cliente/entrar", json={"whatsapp": "(11) 98888-7777", "codigo": r["codigo"].lower()}).status_code == 200
     peds = c.get("/api/lila-cliente/eu").json()["pedidos"]
     assert [x["peca"] for x in peds] == ["Vestido sereia"] and peds[0]["saldo"] == 600 and peds[0]["prova"] == "2026-12-10"
+    assert peds[0]["etapa_txt"] == "Pronto para a prova 👗" and peds[0]["etapa"] == 3 and peds[0]["etapas"] == 5
     assert "custo_interno" not in peds[0] and "observacoes" not in peds[0]
 
 

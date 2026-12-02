@@ -168,6 +168,26 @@ html[data-claro] .aviso.ok{color:#065f46} html[data-claro] .aviso.mal{color:#9f1
 .cv-dia{align-self:center;font-size:.7rem;color:var(--txt3);margin:6px 0}
 .cv-in{display:flex;gap:6px;align-items:center;padding:10px 12px;border-top:1px solid var(--vidro-borda)}
 @media (max-width:820px){.conv{grid-template-columns:1fr}.conv.aberta .conv-lista{display:none}.conv:not(.aberta) .conv-chat{display:none}.cv-volta{display:inline-grid}}
+
+/* ajustes do app */
+.aj-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px;margin-top:10px;align-items:start}
+.aj-card{border-radius:18px;padding:14px 16px}
+.aj-card h3{margin:0 0 6px;font:600 1rem var(--titulo)}
+.aj-como summary{cursor:pointer;color:var(--ouro2);font-size:.8rem;margin-bottom:6px}
+.aj-como p{font-size:.82rem;color:var(--txt2);margin:4px 0 10px;line-height:1.5}
+.aj-sw{display:flex;gap:10px;align-items:center;padding:6px 0;cursor:pointer}
+.aj-sw small{display:block;color:var(--txt3);font-size:.74rem}
+.aj-link{display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--vidro-borda)}
+.aj-link>div{flex:1;min-width:0}.aj-link small{display:block;color:var(--txt3);font-size:.72rem}
+.aj-link code{display:block;font-size:.74rem;color:var(--ouro2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aj-st{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.aj-sino{display:flex;gap:4px;align-items:center;font-size:.85rem;cursor:pointer}
+.aj-dias{display:grid;gap:6px;margin:8px 0}
+.aj-dia{display:grid;grid-template-columns:110px 1fr auto 1fr;gap:6px;align-items:center}
+.aj-dia input[type=time]{padding:6px;border-radius:10px;border:1px solid var(--vidro-borda);background:rgba(0,0,0,.2);color:var(--txt)}
+.aj-faq{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:8px}
+.aj-faq textarea{grid-column:1}.aj-faq button{grid-row:1/span 2;grid-column:2;align-self:center}
+@media (max-width:520px){.aj-grade{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -422,6 +442,7 @@ function abrirPedido(id) {
     <p class="dica" style="margin-top:4px">Registrado em ${dbr(x.criado_em || x._criado_em)}${ehConserto(x) ? " · conserto (não disputa a agenda de confecção)" : ""}</p>
     <div class="kpis" style="margin-top:10px"><div class="kpi" style="--c:var(--ouro)"><small>Valor total</small><b>${brl(x.valor_total)}</b></div><div class="kpi" style="--c:var(--verde)"><small>Recebido</small><b>${brl(x.valor_recebido)}</b></div>
       <div class="kpi" style="--c:${s > 0.01 ? "var(--laranja)" : "var(--verde)"}"><small>Saldo</small><b>${brl(s)}</b></div><div class="kpi" style="--c:#60a5fa"><small>Entrega</small><b>${dbr(x.data_entrega)}</b></div></div>
+    ${pode("pedidos") && !canc ? `<div style="margin-top:8px"><button type="button" class="btn v p" id="pAcomp">🔗 Link de acompanhamento</button></div>` : ""}
     ${pode("financeiro") && (x.baixas_manuais || []).length ? `<div class="aviso ouro" style="margin-top:8px">${(x.baixas_manuais || []).map((b) => `${b.tipo === "perdoada" ? "🔥 Dívida perdoada" : "✔ Marcado como já pago (lançado à mão)"} · <b>${brl(b.valor)}</b> em ${dbr(b.data)}${b.por ? ` por ${esc(b.por)}` : ""}${b.obs ? ` — ${esc(b.obs)}` : ""}`).join("<br>")}
       <button type="button" class="btn v p" id="pDesfazBx" style="margin-left:8px">Desfazer a última</button></div>` : ""}
     ${pode("financeiro") && !canc && s > 0.01 ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn v p" id="pReceber">${svg("dinheiro")} Recebimento parcial</button><button type="button" class="btn p" id="pQuitar">${svg("check")} Quitar saldo (${brl(s)})</button></div>` : ""}
@@ -465,6 +486,13 @@ function abrirPedido(id) {
   $("#pSalvaMed", el)?.addEventListener("click", async () => { const body = {}; $$("[data-med]", el).forEach((i) => (body[i.dataset.med] = i.value)); try { await api(`/clientes/${cli.id}`, { method: "PUT", body }); await carregar(); ok("Medidas salvas."); } catch (e) { falha(e); } });
   $("#pCadCli", el)?.addEventListener("click", async () => { try { await api("/clientes", { method: "POST", body: { nome: x.cliente } }); await carregar(); md.fechar(); abrirPedido(id); } catch (e) { falha(e); } });
   $("#pReceber", el)?.addEventListener("click", () => receberPedido(id));
+  $("#pAcomp", el)?.addEventListener("click", async () => { try { const r = await api(`/encomendas/${id}/acompanhamento`, {}, "gerando…");
+    const tel = String((S.e.clientes.find((c) => norm(c.nome) === norm(x.cliente)) || {}).telefone || "").replace(/\D/g, "");
+    const mdl = A.modal({ titulo: "Link de acompanhamento", icone: "estrela", cor: "#d62976", largura: 480,
+      html: `<p class="dica">Abre sem login e mostra só os status ligados em Ajustes › App da cliente.</p><label class="campo">Link<input readonly value="${esc(r.link)}"></label><label class="campo" style="margin-top:8px">Mensagem<textarea rows="3" readonly>${esc(r.texto)}</textarea></label>`,
+      botoes: [{ rotulo: "Copiar link", acao: () => { copiarTxt(r.link); return false; } }, { rotulo: "Copiar mensagem", acao: () => { copiarTxt(r.texto); return false; } },
+        ...(tel.length >= 10 ? [{ rotulo: "💬 Enviar no WhatsApp", principal: true, acao: () => { window.open(`https://wa.me/55${tel.replace(/^55/, "")}?text=${encodeURIComponent(r.texto)}`, "_blank", "noopener"); } }] : [])] });
+  } catch (e) { falha(e); } });
   $("#pDesfazBx", el)?.addEventListener("click", async () => { if (!(await A.confirmar("Desfazer a última baixa manual deste pedido? O saldo volta a ficar em aberto.", { rotulo: "Desfazer" }))) return;
     try { await api(`/inadimplencia/${id}/desfazer`, { method: "POST" }); md.fechar(); await carregar(); abrirPedido(id); ok("Baixa desfeita."); } catch (e) { falha(e); } });
   $("#pQuitar", el)?.addEventListener("click", () => { md.fechar(); baixarPedido(id, true); });
@@ -1123,9 +1151,101 @@ async function finFechamento(el) {
 }
 
 /* ══════ AJUSTES ══════ */
+/* ══════ AJUSTES › App da cliente & bio — tudo liga/desliga e todo texto edita ══════ */
+const DIAS_NOME = { seg: "Segunda", ter: "Terça", qua: "Quarta", qui: "Quinta", sex: "Sexta", sab: "Sábado", dom: "Domingo" };
+async function ajustesApp(m) {
+  m.innerHTML = `<section class="painel vidro">${ajSubnav()}<div class="vazio"><b>Carregando…</b></div></section>`;
+  ajSubnavLigar(m);
+  let d; try { d = await api("/app-config", {}, "carregando…"); } catch (e) { m.querySelector(".vazio").outerHTML = `<div class="aviso mal">${esc(e.message)}</div>`; return; }
+  const c = JSON.parse(JSON.stringify(d.cfg)), L = d.links, edita = pode("configurar");
+  const sw = (cam, rot, dica = "") => { const v = cam.split(".").reduce((o, k) => o[k], c);
+    return `<label class="aj-sw"><span class="chave"><input type="checkbox" data-c="${cam}" ${v ? "checked" : ""} ${edita ? "" : "disabled"}><span class="trilho"></span></span><span><b>${rot}</b>${dica ? `<small>${dica}</small>` : ""}</span></label>`; };
+  const tx = (cam, rot, linhas = 0, dica = "") => { const v = cam.split(".").reduce((o, k) => o[k], c);
+    return `<label class="campo" style="margin-top:8px">${rot}${dica ? ` <small class="dica">${dica}</small>` : ""}${linhas ? `<textarea rows="${linhas}" data-t="${cam}" ${edita ? "" : "readonly"}>${esc(v)}</textarea>` : `<input data-t="${cam}" value="${esc(v)}" ${edita ? "" : "readonly"}>`}</label>`; };
+  const link = (rot, url, dica) => `<div class="aj-link"><div><b>${rot}</b><small>${dica}</small><code>${esc(url)}</code></div><button type="button" class="btn v p" data-cop="${esc(url)}">${svg("copiar")}</button><a class="btn v p" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a></div>`;
+  const card = (ic, tit, como, corpo) => `<div class="aj-card vidro"><h3>${ic} ${tit}</h3><details class="aj-como"><summary>Como funciona</summary><p>${como}</p></details>${corpo}</div>`;
+  const ig = d.instagram, igOk = ig.verify_token && ig.app_secret && ig.access_token;
+  m.innerHTML = `<section class="painel vidro">${ajSubnav()}
+    <div class="cab" style="margin-top:6px"><div><h2>📱 App da cliente & link da bio</h2><p>Liga, desliga e muda o texto de tudo o que a cliente vê. As mudanças valem na hora, no app e no link.</p></div>
+      ${edita ? `<button type="button" class="btn" id="ajSalvar">${svg("check")} Salvar tudo</button>` : `<span class="dica">Só quem pode mexer em Ajustes salva.</span>`}</div>
+    <div class="aj-grade">
+    ${card("🔗", "Links", "O <b>link da bio</b> é o mesmo endereço do app: a cliente abre, vê os modelos, pede e pode instalar. <b>Minha área</b> e <b>Mensagens</b> abrem direto na aba certa (bom para mandar no WhatsApp). A <b>política de privacidade</b> é a que a Meta pede. O <b>webhook</b> é o endereço que vai no painel da Meta (plano A).",
+      link("Link da bio / app", L.bio, "cole na bio do Instagram e nos stories") + link("Minha área", L.minha_area, "pedidos da cliente") + link("Mensagens", L.mensagens, "abre a conversa")
+      + link("Privacidade", L.privacidade, "pedida pela Meta") + link("Webhook do Instagram", L.webhook, igOk ? "✅ chaves no Render" : "⏳ faltam chaves no Render"))}
+    ${card("🛍️", "Página da bio", "É a vitrine: grade do catálogo, botão Encomendar, WhatsApp e o selo de desconto. O desconto vai junto no pedido (aparece em Instagram › Conversas e quando vira pedido).",
+      `<div class="g2"><label class="campo">Desconto pelo link (%)<input type="number" min="0" max="90" data-n="bio.desconto_pct" value="${c.bio.desconto_pct}" ${edita ? "" : "readonly"}></label><div></div></div>`
+      + sw("bio.mostrar_desconto", "Mostrar e dar o desconto do link") + sw("bio.mostrar_precos", "Mostrar preços “a partir de” na grade") + sw("bio.mostrar_whatsapp", "Botão de WhatsApp")
+      + sw("bio.aceitar_foto", "Aceitar “mandar a foto do meu modelo”", "desligado: só dá para escolher da grade") + sw("bio.mostrar_banner_app", "Mostrar o “Baixe o app da Lila”")
+      + `<div class="sec" style="margin:10px 0 4px">Campos do pedido</div>` + sw("bio.pedir_instagram", "Pedir o @ do Instagram") + sw("bio.pedir_data_evento", "Pedir a data do evento") + sw("bio.pedir_mensagem", "Campo “Conte um pouco”")
+      + sw("bio.mostrar_como_funciona", "Mostrar “Como funciona”") + tx("bio.como_funciona", "Texto do “Como funciona”", 5) + tx("bio.texto_confirmacao", "Texto depois de enviar o pedido", 2, "usado quando as mensagens do app estão desligadas"))}
+    ${card("📱", "Área da cliente (app)", "A cliente entra em <b>Minha área</b> com o WhatsApp e o código de 6 letras (quem pede pela bio já entra sozinha). Lá ela vê os pedidos dela e conversa com você. Desligando o app, o link continua como vitrine.",
+      sw("app.ativo", "Área da cliente ligada", "Minha área + Mensagens")
+      + `<label class="campo" style="margin-top:8px">Como a cliente entra<select data-s="app.acesso" ${edita ? "" : "disabled"}><option value="codigo"${c.app.acesso === "codigo" ? " selected" : ""}>WhatsApp + código de 6 letras (recomendado)</option><option value="whatsapp"${c.app.acesso === "whatsapp" ? " selected" : ""}>Só o WhatsApp (mais fácil, menos seguro)</option></select></label>
+         <p class="dica" id="ajAvisoZap" ${c.app.acesso === "whatsapp" ? "" : "hidden"}>⚠️ Só com o WhatsApp, quem souber o número de uma cliente vê os pedidos dela.</p>`
+      + sw("app.mostrar_codigo", "Mostrar o código na Minha área") + sw("app.mostrar_pedidos", "Mostrar os pedidos") + sw("app.mostrar_valores", "Mostrar valores (total, pago, falta)")
+      + sw("app.mostrar_datas_prova", "Mostrar datas de prova") + sw("app.mostrar_data_entrega", "Mostrar data de entrega") + sw("app.chat", "Mensagens pelo app") + sw("app.fotos_no_chat", "Cliente pode mandar foto no chat"))}
+    ${card("🧵", "Etapas que a cliente vê", "O andamento interno (confecção → prova → entrega → concluído) vira estes status para a cliente. <b>Desligue</b> o que não quer mostrar — ela continua vendo o status anterior ligado. Marque <b>🔔</b> para avisar no celular dela quando o pedido entrar naquela etapa.",
+      c.status.map((s, i) => `<div class="aj-st"><span class="chave"><input type="checkbox" data-st="${i}" data-k="ativo" ${s.ativo ? "checked" : ""} ${edita ? "" : "disabled"}><span class="trilho"></span></span>
+        <input class="entrada" data-st="${i}" data-k="texto" value="${esc(s.texto)}" ${edita ? "" : "readonly"} style="flex:1">
+        <label title="Avisar no celular quando chegar aqui" class="aj-sino"><input type="checkbox" data-st="${i}" data-k="notificar" ${s.notificar ? "checked" : ""} ${edita ? "" : "disabled"}> 🔔</label></div>`).join("")
+      + `<p class="dica">Ordem fixa: ${c.status.map((s) => esc(s.chave)).join(" → ")}. “Pedido efetuado” = ainda não chegou o dia da confecção.</p>`)}
+    ${card("🔗", "Link de acompanhamento", "Cada pedido ganha um link próprio (botão <b>Link de acompanhamento</b> no pedido) que abre sem login — bom para a mãe, a noiva, a madrinha. Mostra os status ligados acima.",
+      sw("acompanhamento.ativo", "Link de acompanhamento ligado") + sw("acompanhamento.mostrar_datas", "Mostrar datas no link") + sw("acompanhamento.mostrar_valores", "Mostrar valores no link", "recomendado deixar desligado: o link pode ser repassado"))}
+    ${card("🎟️", "Cupons de desconto", "A cliente digita o cupom no pedido pela bio. Vale o <b>maior</b> desconto (link ou cupom), ou os dois somados se você ligar abaixo. Dá para limitar validade e número de usos.",
+      sw("cupons.ativo", "Cupons ligados") + sw("cupons.somar_com_bio", "Somar o cupom com o desconto do link")
+      + `<table class="tab" style="margin-top:8px"><thead><tr><th>Código</th><th>%</th><th>Validade</th><th>Usos / máx.</th><th>Ativo</th><th></th></tr></thead><tbody id="ajCup">${c.cupons.lista.map(linhaCupom).join("")}</tbody></table>
+         ${edita ? `<button type="button" class="btn v p" id="ajCupNovo" style="margin-top:6px">${svg("mais")} Novo cupom</button>` : ""}`)}
+    ${card("🕘", "Horário de atendimento", "Aparece no link e no chat (🟢 aberto / 🔴 fechado). Fora do horário, o robô responde a mensagem abaixo (no máximo uma vez a cada 6 h por cliente). Dia sem horário = fechado.",
+      sw("horario.ativo", "Usar horário de atendimento") + sw("horario.mostrar_status", "Mostrar aberto/fechado para a cliente") + sw("horario.responder_fora", "Responder sozinho fora do horário")
+      + `<div class="aj-dias">${Object.keys(DIAS_NOME).map((k) => { const f = c.horario.dias[k]; return `<div class="aj-dia"><label class="chk"><input type="checkbox" data-dia="${k}" ${f ? "checked" : ""} ${edita ? "" : "disabled"}> ${DIAS_NOME[k]}</label>
+          <input type="time" data-dia-a="${k}" value="${f ? f[0] : "09:00"}" ${edita ? "" : "readonly"}><span>às</span><input type="time" data-dia-b="${k}" value="${f ? f[1] : "18:00"}" ${edita ? "" : "readonly"}></div>`; }).join("")}</div>`
+      + tx("horario.msg_fora", "Mensagem fora do horário", 3, "{horario} vira o horário escrito"))}
+    ${card("🤖", "Robô (respostas automáticas)", "Responde sozinho no <b>app</b> e no <b>Instagram</b> (quando ligado): boas-vindas na 1ª mensagem do app e as perguntas frequentes — se a mensagem tiver uma das palavras, ele manda a resposta. Você continua respondendo normalmente.",
+      sw("bot.boas_vindas_ativo", "Boas-vindas na 1ª mensagem do app") + tx("bot.boas_vindas", "Mensagem de boas-vindas", 3, "{nome} vira o primeiro nome dela")
+      + sw("bot.faq_ativo", "Perguntas frequentes")
+      + `<div id="ajFaq">${c.bot.faq.map(linhaFaq).join("")}</div>${edita ? `<button type="button" class="btn v p" id="ajFaqNovo" style="margin-top:6px">${svg("mais")} Nova pergunta</button>` : ""}`)}
+    ${card("📩", "Instagram Direct", `Plano A. ${igOk ? "✅ As três chaves estão no Render." : "⏳ Ainda faltam chaves no Render — enquanto isso nada chega por aqui."} Desligar “receber” faz o hub ignorar as DMs (elas continuam no Instagram).`,
+      sw("instagram.receber_dm", "Receber DMs em Instagram › Conversas") + sw("instagram.resposta_auto_ativo", "Resposta automática na 1ª DM (com o link)", "o texto fica em Instagram › Link da bio & Instagram"))}
+    ${card("🔔", "Notificações no celular da cliente", "Grátis (Web Push). A cliente liga em <b>Minha área › Me avisar</b>. No iPhone só funciona com o app instalado na tela de início.",
+      sw("notificacoes.push_cliente", "Notificações ligadas") + sw("notificacoes.avisar_resposta", "Avisar quando você responder pelo app") + sw("notificacoes.avisar_etapa", "Avisar quando o pedido mudar de etapa", "só nas etapas com 🔔 marcado"))}
+    </div></section>`;
+  ajSubnavLigar(m);
+  $$("[data-cop]", m).forEach((b) => (b.onclick = () => copiarTxt(b.dataset.cop)));
+  $("[data-s='app.acesso']", m)?.addEventListener("change", (e) => ($("#ajAvisoZap", m).hidden = e.target.value !== "whatsapp"));
+  const ligarLinhas = () => { $$("[data-rm-cup]", m).forEach((b) => (b.onclick = () => b.closest("tr").remove())); $$("[data-rm-faq]", m).forEach((b) => (b.onclick = () => b.closest(".aj-faq").remove())); };
+  $("#ajCupNovo", m)?.addEventListener("click", () => { $("#ajCup", m).insertAdjacentHTML("beforeend", linhaCupom({ codigo: "", pct: 10, validade: "", ativo: true, usos: 0, max_usos: 0 })); ligarLinhas(); });
+  $("#ajFaqNovo", m)?.addEventListener("click", () => { $("#ajFaq", m).insertAdjacentHTML("beforeend", linhaFaq({ palavras: "", resposta: "" })); ligarLinhas(); });
+  ligarLinhas();
+  $("#ajSalvar", m)?.addEventListener("click", async () => {
+    const put = (cam, v) => { const ks = cam.split("."), u = ks.pop(); ks.reduce((o, k) => o[k], c)[u] = v; };
+    $$("[data-c]", m).forEach((i) => put(i.dataset.c, i.checked));
+    $$("[data-t]", m).forEach((i) => put(i.dataset.t, i.value));
+    $$("[data-n]", m).forEach((i) => put(i.dataset.n, num(i.value)));
+    $$("[data-s]", m).forEach((i) => put(i.dataset.s, i.value));
+    $$("[data-st]", m).forEach((i) => { c.status[+i.dataset.st][i.dataset.k] = i.type === "checkbox" ? i.checked : i.value; });
+    Object.keys(DIAS_NOME).forEach((k) => { c.horario.dias[k] = $(`[data-dia="${k}"]`, m).checked ? [$(`[data-dia-a="${k}"]`, m).value, $(`[data-dia-b="${k}"]`, m).value] : null; });
+    c.cupons.lista = $$("#ajCup tr", m).map((tr) => ({ codigo: $("[data-cp=codigo]", tr).value, pct: num($("[data-cp=pct]", tr).value), validade: $("[data-cp=validade]", tr).value,
+      max_usos: num($("[data-cp=max]", tr).value), usos: num(tr.dataset.usos), ativo: $("[data-cp=ativo]", tr).checked })).filter((x) => x.codigo.trim());
+    c.bot.faq = $$("#ajFaq .aj-faq", m).map((r) => ({ palavras: $("[data-fq=p]", r).value, resposta: $("[data-fq=r]", r).value })).filter((x) => x.palavras.trim() && x.resposta.trim());
+    try { await api("/app-config", { method: "PUT", body: c }); ok("Ajustes do app salvos — já valem no link e no app."); ajustesApp(m); } catch (e) { falha(e); }
+  });
+}
+function linhaCupom(x) {
+  return `<tr data-usos="${x.usos || 0}"><td><input class="entrada" data-cp="codigo" value="${esc(x.codigo)}" placeholder="NATAL10" style="min-width:90px;text-transform:uppercase"></td>
+    <td><input class="entrada" type="number" min="1" max="90" data-cp="pct" value="${x.pct}" style="width:64px;min-width:auto"></td>
+    <td><input class="entrada" type="date" data-cp="validade" value="${esc(x.validade || "")}" style="min-width:auto"></td>
+    <td>${x.usos || 0} / <input class="entrada" type="number" min="0" data-cp="max" value="${x.max_usos || 0}" title="0 = sem limite" style="width:60px;min-width:auto"></td>
+    <td><input type="checkbox" data-cp="ativo" ${x.ativo ? "checked" : ""}></td><td><button type="button" class="btn-ic p" data-rm-cup title="Remover">${svg("lixo")}</button></td></tr>`;
+}
+function linhaFaq(f) {
+  return `<div class="aj-faq"><input class="entrada" data-fq="p" value="${esc(f.palavras)}" placeholder="Palavras, separadas por vírgula: preço, valor, quanto"><textarea class="entrada" data-fq="r" rows="2" placeholder="Resposta do robô">${esc(f.resposta)}</textarea><button type="button" class="btn-ic p" data-rm-faq title="Remover">${svg("lixo")}</button></div>`;
+}
+function ajSubnav() { return `<div class="subnav">${[["atelier", "⚙️ Atelier"], ["app", "📱 App da cliente & bio"]].map(([k, r]) => `<button type="button" data-aj="${k}" class="${(S.ajSub || "atelier") === k ? "ativo" : ""}">${r}</button>`).join("")}</div>`; }
+function ajSubnavLigar(m) { $$("[data-aj]", m).forEach((b) => (b.onclick = () => { S.ajSub = b.dataset.aj; telaAjustes(m); })); }
 function telaAjustes(m) {
+  if (S.ajSub === "app") return ajustesApp(m);
   const c = S.e.cfg, todos = S.e.encomendas.slice().sort((a, b) => norm(a.cliente).localeCompare(norm(b.cliente))), cls = S.e.clientes.slice().sort((a, b) => norm(a.nome).localeCompare(norm(b.nome)));
-  m.innerHTML = `<section class="painel vidro"><div class="cab"><div><h2>⚙️ Ajustes</h2><p>Leituras do banco desde que o servidor ligou: ${S.e.leituras} · <a href="#" id="aRel">recarregar tudo do banco</a></p></div></div>
+  m.innerHTML = `<section class="painel vidro">${ajSubnav()}<div class="cab"><div><h2>⚙️ Ajustes</h2><p>Leituras do banco desde que o servidor ligou: ${S.e.leituras} · <a href="#" id="aRel">recarregar tudo do banco</a></p></div></div>
     <div class="g2" style="align-items:start"><div>
       <div class="sec">🏢 Empresa (vai no contrato)</div>
       <label class="campo">CNPJ<input data-cfg="cnpj" value="${esc(c.cnpj || "")}"></label><label class="campo" style="margin-top:6px">Telefone<input data-cfg="telefone" value="${esc(c.telefone || "")}"></label><label class="campo" style="margin-top:6px">Endereço<input data-cfg="endereco" value="${esc(c.endereco || "")}"></label>
@@ -1143,6 +1263,7 @@ function telaAjustes(m) {
     <div class="g2"><div><label class="campo">Pedido<select id="xPed">${todos.map((x) => `<option value="${x.id}">${esc(x.cliente)} | ${esc(x.peca)}${!ativo(x) ? " [CANCELADO]" : ""}</option>`).join("")}</select></label><button type="button" class="btn perigo p" id="xPedBt" style="margin-top:6px">Excluir pedido</button></div>
       <div><label class="campo">Cliente (ficha + medidas)<select id="xCli">${cls.map((x) => `<option value="${x.id}">${esc(x.nome)}${x.telefone ? " · " + esc(x.telefone) : ""}</option>`).join("")}</select></label><button type="button" class="btn perigo p" id="xCliBt" style="margin-top:6px">Excluir cadastro</button></div></div></section>` : ""}`;
   $("#aRel").onclick = async (ev) => { ev.preventDefault(); try { await api("/recarregar", { method: "POST" }, "relendo…"); await carregar(); ok("Relido do banco."); } catch (e) { falha(e); } };
+  ajSubnavLigar(m);
   $("#aSalvar").onclick = async () => { const body = {}; $$("[data-cfg]", m).forEach((i) => (body[i.dataset.cfg] = i.value)); try { await api("/config", { method: "PUT", body }); await carregar(); ok("Ajustes salvos."); } catch (e) { falha(e); } };
   const excluir = (rotulo, url) => A.modal({ titulo: rotulo, icone: "atencao", cor: "var(--rosa)", largura: 420, html: `<label class="campo">Digite <b>EXCLUIR</b> para confirmar<input id="xConf" autocomplete="off"></label>`,
     botoes: [{ rotulo: "Voltar" }, { rotulo: "Excluir para sempre", classe: "btn perigo", principal: true, acao: async () => { try { await api(url, { method: "DELETE", body: { confirmar: $("#xConf").value } }); await carregar(); ok("Excluído."); } catch (e) { falha(e); return false; } } }] });
