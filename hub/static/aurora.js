@@ -384,8 +384,8 @@
      g.adicionar({ id, x, y, w, h, minW, minH, el })   // el precisa ter .wg-cab e .wg-redim
      g.remover(id) · g.layout() · g.aplicar() · g.max(id)                                    */
   class Grade {
-    constructor(area, { colunas = 12, linha = 44, espaco = 14, limiteUma = 760, aoMudar, travado = false } = {}) {
-      Object.assign(this, { area, colunas, linha, espaco, limiteUma, aoMudar, travado, itens: [] });
+    constructor(area, { colunas = 12, linha = 44, espaco = 14, limiteUma = 760, aoMudar, travado = false, folga = 2 } = {}) {
+      Object.assign(this, { area, colunas, linha, espaco, limiteUma, aoMudar, travado, folga, itens: [] });
       area.classList.add("wg-area");
       this.sombra = document.createElement("div");
       this.sombra.className = "wg-sombra";
@@ -430,7 +430,7 @@
         it.el.style.width = g.width + "px";
         it.el.style.height = g.height + "px";
       }
-      this.area.style.height = (fundoMax + this.espaco + (this.uma ? 0 : this.uy * 2)) + "px";
+      this.area.style.height = (fundoMax + this.espaco + (this.uma ? 0 : this.uy * this.folga)) + "px";
     }
     mostrarSombra(it) {
       const g = this.geo(it);

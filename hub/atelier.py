@@ -90,7 +90,11 @@ def _ctx(request: Request, acao: str | None = None, texto: str = ""):
 # MEMÓRIA
 # ══════════════════════════════════════════════════════════════════════════════
 class _Base:
-    IDADE_MAX = 120
+    # Toda gravação do hub (painel, app da cliente, bio, Instagram) passa por aqui e já atualiza a memória,
+    # então reler o banco inteiro só serve para pegar mudanças feitas FORA do hub (ex.: app antigo).
+    # Igual ao CX: releitura completa no máximo a cada 30 min (antes era a cada 2 min = muitas leituras).
+    IDADE_MAX = 1800
+    FRESCO = 600          # ?fresco=1 (abrir a tela) só relê se a memória tiver mais de 10 min
 
     def __init__(self):
         self.trava = threading.RLock()
@@ -250,10 +254,11 @@ def _publica_enc(e: dict, p: dict) -> dict:
 def estado(request: Request, fresco: int = 0):
     u, p = _ctx(request)
     if fresco:
-        BASE.garantir(forcar=time.time() - BASE.em > 20)
+        BASE.garantir(forcar=time.time() - BASE.em > BASE.FRESCO)
     a = p["acoes"]
     encs = [_publica_enc(e, p) for e in BASE.lista("encomendas")]
-    out = {"perm": p, "eu": {"login": u.get("login"), "nome": u.get("nome") or u.get("login"), "admin": bool(u.get("admin"))},
+    out = {"perm": p, "eu": {"login": u.get("login"), "nome": u.get("nome") or u.get("login"), "admin": bool(u.get("admin")),
+                  "layouts": (u.get("preferencias") or {}).get("layouts") or {}},
            "hoje": hoje().isoformat(), "versao": BASE.versao, "leituras": BASE.leituras, "lido_em": BASE.em,
            "cfg": BASE.cfg, "clientes": BASE.lista("clientes"), "encomendas": encs, "prospects": BASE.lista("prospects"),
            "cronograma": [t for t in BASE.lista("cronograma") if t.get("tipo_agenda", "Trabalho") != "Pessoal" or a.get("pessoal")],

@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/aurora.css?v=6">
+<link rel="stylesheet" href="/static/aurora.css?v=7">
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
  lila-closet.html — LILA CLOSET ATELIER (módulo do hub)
@@ -215,7 +215,7 @@ html[data-claro] .aviso.ok{color:#065f46} html[data-claro] .aviso.mal{color:#9f1
   </header>
   <main id="main"><div class="vazio"><b>Carregando o atelier…</b></div></main>
 </div>
-<script src="/static/aurora.js?v=6"></script>
+<script src="/static/aurora.js?v=7"></script>
 <script>
 (() => {
 "use strict";
@@ -717,8 +717,7 @@ const copiarTxt = async (t) => { try { await navigator.clipboard.writeText(t); o
 function telaProspects(m) {
   S.prosSub = S.prosSub || "conversas";
   const naoLidos = S.e.prospects.filter((p) => !p.lido && (p.origem || (p.mensagens || []).length)).length;
-  m.innerHTML = `<section class="painel vidro"><div class="cab"><div><h2>📸 Instagram</h2><p>Conversas do <b>Instagram Direct</b>, do <b>app da cliente</b> e os pedidos do <b>link da bio</b> — e o funil até virar pedido.</p></div></div>
-    <div class="subnav">${[["conversas", `💬 Conversas${naoLidos ? ` (${naoLidos})` : ""}`], ["caixa", "Funil"], ["catalogo", "Catálogo da bio"]].map(([k, r]) => `<button type="button" data-ps="${k}" class="${S.prosSub === k ? "ativo" : ""}">${r}</button>`).join("")}</div>
+  m.innerHTML = `<section class="painel vidro ig-painel"><div class="subnav">${[["conversas", `💬 Conversas${naoLidos ? ` (${naoLidos})` : ""}`], ["caixa", "Funil"], ["catalogo", "Catálogo da bio"]].map(([k, r]) => `<button type="button" data-ps="${k}" class="${S.prosSub === k ? "ativo" : ""}">${r}</button>`).join("")}</div>
     <div id="prosCorpo"></div></section>`;
   $$("[data-ps]", m).forEach((b) => (b.onclick = () => { S.prosSub = b.dataset.ps; telaProspects(m); }));
   const c = $("#prosCorpo");
@@ -734,8 +733,16 @@ const PAIN_CONV = {
   lista: { titulo: "Conversas", icone: "mensagem", cor: "#d62976", x: 0, y: 0, w: 4, h: 15, minW: 3, minH: 6 },
   chat: { titulo: "Conversa", icone: "estrela", cor: "#3797f0", x: 4, y: 0, w: 8, h: 15, minW: 4, minH: 8 },
 };
+let _tLayConv = null;
+function salvarLayoutConv(l) {      // salva no navegador na hora e na conta (vale em qualquer aparelho / depois de sair)
+  ls.set(LAYOUT_CONV, JSON.stringify(l));
+  if (S.e && S.e.eu) S.e.eu.layouts = { ...(S.e.eu.layouts || {}), lilaConv: l };
+  clearTimeout(_tLayConv);
+  _tLayConv = setTimeout(() => A.api("/api/eu/preferencias", { method: "PUT", body: { layouts: { lilaConv: l } } }).catch(() => {}), 800);
+}
 function layoutConv() {
-  let salvo = []; try { salvo = JSON.parse(ls.get(LAYOUT_CONV, "[]")) || []; } catch (_) {}
+  let salvo = (S.e && S.e.eu && S.e.eu.layouts && S.e.eu.layouts.lilaConv) || [];
+  if (!salvo.length) try { salvo = JSON.parse(ls.get(LAYOUT_CONV, "[]")) || []; } catch (_) {}
   return Object.entries(PAIN_CONV).map(([id, d]) => ({ id, ...d, ...(salvo.find((l) => l.id === id) || {}) }));
 }
 function prosConversas(el) {
@@ -760,7 +767,7 @@ function prosConversas(el) {
   let G = S.gradeConv;
   if (!G || !el.contains(G.area)) {
     el.innerHTML = `<div id="gradeConv"></div>`;
-    G = S.gradeConv = new A.Grade($("#gradeConv", el), { colunas: 12, linha: 40, espaco: 12, aoMudar: (l) => ls.set(LAYOUT_CONV, JSON.stringify(l)) });
+    G = S.gradeConv = new A.Grade($("#gradeConv", el), { colunas: 12, linha: 40, espaco: 12, folga: 0, aoMudar: salvarLayoutConv });
     for (const l of layoutConv()) {
       const d = PAIN_CONV[l.id], sec = document.createElement("section");
       sec.className = "wg vidro conv-wg"; sec.dataset.wg = l.id; sec.style.setProperty("--c", d.cor);
@@ -773,7 +780,7 @@ function prosConversas(el) {
     }
     G.resolver(null); G.aplicar();
     $$("[data-wmax]", el).forEach((b) => (b.onclick = () => G.max(b.dataset.wmax)));
-    $("#cvLayout", el).onclick = () => { ls.set(LAYOUT_CONV, "[]"); S.gradeConv = null; prosConversas(el); };
+    $("#cvLayout", el).onclick = () => { salvarLayoutConv([]); S.gradeConv = null; prosConversas(el); };
     $("#cvConv", el)?.addEventListener("click", () => convidarClienteAntiga(el));
   }
   const pLista = el.querySelector('[data-wg="lista"]'), pChat = el.querySelector('[data-wg="chat"]');
@@ -1535,7 +1542,7 @@ function confirmarComando(fala) {
 
 /* ══════ INÍCIO ══════ */
 carregar(1);
-addEventListener("focus", () => { if (S.e && Date.now() / 1000 - S.e.lido_em > 120 && !document.querySelector(".aur-modal-fundo.aberto")) carregar(1); });
+addEventListener("focus", () => { if (S.e && Date.now() / 1000 - S.e.lido_em > 600 && !document.querySelector(".aur-modal-fundo.aberto")) carregar(1); });
 })();
 </script>
 </body>

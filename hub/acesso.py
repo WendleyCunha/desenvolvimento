@@ -486,6 +486,17 @@ async def salvar_preferencias(request: Request):
     if u.get("fabrica") or not banco.configurado():
         return {"ok": True, "salvo": "navegador"}
     prefs = {**(u.get("preferencias") or {}), **{k: v for k, v in corpo.items() if k in ("tema",)}}
+    if isinstance(corpo.get("layouts"), dict):      # tamanho/posição dos cards por tela — fica na conta, vale em qualquer aparelho
+        lay = dict(prefs.get("layouts") or {})
+        for chave, itens in list(corpo["layouts"].items())[:20]:
+            if not isinstance(itens, list) or len(str(chave)) > 60:
+                continue
+            try:
+                lay[str(chave)] = [{c: int(i[c]) if c != "id" else str(i[c])[:30] for c in ("id", "x", "y", "w", "h")}
+                                   for i in itens[:20] if isinstance(i, dict) and all(c in i for c in ("id", "x", "y", "w", "h"))]
+            except (TypeError, ValueError):
+                continue
+        prefs["layouts"] = lay
     if len(json.dumps(prefs)) > 8000:
         raise HTTPException(400, "Preferências grandes demais.")
     dados = {k: v for k, v in u.items() if k != "login"}
