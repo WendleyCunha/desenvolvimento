@@ -188,9 +188,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 
   <div class="destaques">
     <a class="dest-ig" data-ig href="https://www.instagram.com/lilaclosetatelier/" target="_blank" rel="noopener"><span class="bola ig"><i><img src="/api/lila-publico/logo" alt=""></i></span>Instagram</a>
-    <button type="button" data-d="foto"><span class="bola"><i>📸</i></span>Meu modelo</button>
+    <button type="button" data-d="foto"><span class="bola"><i>✨</i></span>Novo pedido</button>
     <button type="button" data-d="festa"><span class="bola"><i>👗</i></span>Modelos</button>
-    <button type="button" data-d="como"><span class="bola"><i>✂️</i></span>Como funciona</button>
+    <button type="button" data-d="pedidos"><span class="bola"><i>🛍️</i></span>Meus pedidos</button>
     <button type="button" data-d="zap"><span class="bola"><i>💬</i></span>Fale comigo</button>
   </div>
 
@@ -249,7 +249,7 @@ function desenhar() {
   $("#btZap").hidden = !p.whatsapp; $("#btZap").style.display = p.whatsapp ? "" : "none";
   document.querySelector('[data-d="zap"]').style.display = p.whatsapp ? "" : "none";
   document.querySelector('[data-d="foto"]').style.display = o.aceitar_foto ? "" : "none";
-  document.querySelector('[data-d="como"]').style.display = o.como_funciona ? "" : "none";
+  document.querySelector('[data-d="pedidos"]').style.display = o.app ? "" : "none";
   if (!o.banner_app) $("#appBx").hidden = true;
   if (!o.app) $("#navB").style.display = "none"; else if (!o.chat) document.querySelector('#navB [data-v="msg"]').style.display = "none";
   if (o.horario.mostrar) $("#local").innerHTML = `${p.local ? "📍 " + esc(p.local) + "<br>" : ""}${o.horario.aberto ? "🟢 <b>Aberto agora</b>" : "🔴 Fechado agora"} · ${esc(o.horario.texto)}`;
@@ -343,11 +343,15 @@ document.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
   const d = b.dataset.d;
   if (d === "foto") return formulario(null);
   if (d === "festa") return $("#grade").scrollIntoView({ behavior: "smooth" });
+  if (d === "pedidos") return ir("area");
   if (d === "zap") { if (V.perfil.whatsapp) location.href = $("#btZap").href; return; }
+  comoFunciona();
+}));
+function comoFunciona() {
   folha(`${cab("Como funciona")}<div class="corpo" style="padding:14px 16px 20px;line-height:1.6;white-space:pre-line">${esc(OP().como_funciona)}
     ${OP().horario.mostrar ? `\n🕘 Atendimento: ${esc(OP().horario.texto)}` : ""}<br><br>
     ${V.perfil.desconto_pct ? `🎁 Pedindo por este link você ganha <b>${V.perfil.desconto_pct}% de desconto</b>.` : ""}${igRodape()}</div>`);
-}));
+}
 /* ═══ claro / escuro (fica salvo no aparelho) ═══ */
 const SOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>';
 const LUA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>';
@@ -357,7 +361,7 @@ function pintarTema() { const e = escuroAgora(); $("#btTema").innerHTML = e ? SO
 $("#btTema").onclick = () => { const t = escuroAgora() ? "claro" : "escuro"; document.documentElement.setAttribute("data-tema", t); gravarTema(t); pintarTema(); };
 function gravarTema(t) { try { localStorage.setItem("lila.tema", t); } catch (_) {} }
 pintarTema();
-$("#btMenu").onclick = () => document.querySelector('[data-d="como"]').click();
+$("#btMenu").onclick = comoFunciona;
 $("#btPedir").onclick = () => V.modelos.length ? $("#grade").scrollIntoView({ behavior: "smooth" }) : formulario(null);
 
 /* ═══ app instalável ═══ */
@@ -391,6 +395,7 @@ const dataBR = (s) => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : "";
 async function carregarEu(silencioso) {
   try { EU = await api("/api/lila-cliente/eu"); } catch (e) { EU = null; }
   $("#bMsg").hidden = !(EU && EU.nao_lidas && vAtual !== "msg");
+  conferirAvisos();
   if (!silencioso) desenharView();
   return EU;
 }
@@ -456,18 +461,45 @@ function desenharArea() {
   $("#arPush", alvo)?.addEventListener("click", ativarPush);
   $("#arSair", alvo).onclick = async (e) => { e.preventDefault(); await api("/api/lila-cliente/sair", { method: "POST" }).catch(() => {}); EU = null; desenharArea(); };
 }
+/* avisos no celular: pergunta UMA vez (popup) e depois fica ligado — a cada abertura confere em silêncio */
+const podePush = () => "PushManager" in window && "Notification" in window && "serviceWorker" in navigator && !(ios && !instalado);
+async function inscrever(pedir) {
+  const k = await api("/api/lila-publico/push-chave"); if (!k.ligado) return "desligado";
+  if (pedir && Notification.permission === "default" && (await Notification.requestPermission()) !== "granted") return "negado";
+  if (Notification.permission !== "granted") return "negado";
+  const reg = await navigator.serviceWorker.ready;
+  const chave = Uint8Array.from(atob(k.publica.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.publica.length + 3) % 4)), (ch) => ch.charCodeAt(0));
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave }));
+  const marca = (EU && EU.codigo || ler("zap")) + "|" + sub.endpoint;
+  if (pedir || ler("pushOk") !== marca) { await api("/api/lila-cliente/push", { method: "POST", body: { sub: sub.toJSON() } }); gravar("pushOk", marca); }
+  return "ok";
+}
 async function ativarPush() {
   const bt = $("#arPush");
   try {
     if (ios && !instalado) { alert("No iPhone, os avisos funcionam com o app instalado: Compartilhar ⬆ → Adicionar à Tela de Início, e abra pelo ícone."); return; }
-    const k = await api("/api/lila-publico/push-chave"); if (!k.ligado) { bt.textContent = "Avisos desligados pelo atelier"; return; }
-    if ((await Notification.requestPermission()) !== "granted") { bt.textContent = "Permissão negada no celular"; return; }
-    const reg = await navigator.serviceWorker.ready;
-    const chave = Uint8Array.from(atob(k.publica.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.publica.length + 3) % 4)), (ch) => ch.charCodeAt(0));
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave });
-    await api("/api/lila-cliente/push", { method: "POST", body: { sub: sub.toJSON() } });
-    bt.textContent = "🔔 Avisos ligados ✓";
+    const r = await inscrever(true);
+    bt.textContent = { ok: "🔔 Avisos ligados ✓", desligado: "Avisos desligados pelo atelier", negado: "Permissão negada no celular" }[r];
   } catch (e) { bt.textContent = "Não consegui ligar os avisos"; }
+}
+let avisoVisto = false;
+function conferirAvisos() {
+  if (avisoVisto || !EU || !(EU.opcoes && EU.opcoes.push) || !podePush()) return;
+  avisoVisto = true;
+  if (Notification.permission === "granted") { inscrever(false).catch(() => {}); return; }      // já aceitou: mantém ligado
+  if (Notification.permission !== "default" || ler("avisoPerguntado")) return;                // já perguntamos uma vez
+  const mostrar = () => {
+    if (document.querySelector(".veu")) return setTimeout(mostrar, 2000);                     // espera fechar outra janela
+    gravar("avisoPerguntado", "1");
+    const f = folha(`<div class="ok"><div class="check" style="background:var(--grad)"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+      <h3>Quer ser avisada quando a Lila responder?</h3><p>Você recebe um aviso no celular quando chegar resposta ou seu pedido andar. É só permitir uma vez.</p>
+      <button type="button" class="azul" id="avSim">🔔 Sim, me avise</button><button type="button" class="azul" data-x style="margin-top:8px;background:var(--cinza);color:var(--txt)">Agora não</button></div>`);
+    f.el.querySelector("#avSim").onclick = async (e) => { e.target.disabled = true; e.target.textContent = "Ligando…";
+      let r = "erro"; try { r = await inscrever(true); } catch (_) {}
+      e.target.textContent = { ok: "Avisos ligados ✓", negado: "Permissão negada — dá para ligar em Minha área", desligado: "Avisos indisponíveis no momento" }[r] || "Não consegui ligar agora";
+      setTimeout(f.fechar, 1400); };
+  };
+  setTimeout(mostrar, 1200);
 }
 /* link de acompanhamento (sem login): /lila/?a=TOKEN */
 const tkA = new URLSearchParams(location.search).get("a");
