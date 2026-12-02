@@ -89,7 +89,63 @@ def _cliente():
                 info = ler_credenciais(bruto)
                 cred = service_account.Credentials.from_service_account_info(info)
                 _db = firestore.Client(credentials=cred, project=info["project_id"])
+                _vigiar()
     return _db
+
+
+# ── VIGIA: se a conexão gRPC pendurar (acontece às vezes depois de reiniciar), recria sozinha ──
+# Sem isso o banco "some" e TODA tela fica carregando até alguém reiniciar o Render.
+_vigia = {"ligado": False, "falhas": 0, "recriado": 0, "ultimo": ""}
+
+
+def _testar(cli) -> bool:
+    import concurrent.futures as cf
+    ex = cf.ThreadPoolExecutor(max_workers=1)
+    fut = ex.submit(lambda: cli.collection("config").document("_vigia").get(timeout=8, retry=None))
+    try:
+        fut.result(timeout=10)
+        _vigia["ultimo"] = "ok"
+        return True
+    except Exception as e:  # noqa: BLE001
+        _vigia["ultimo"] = f"{type(e).__name__}: {str(e)[:160]}"
+        # cota estourada não se resolve recriando a conexão
+        return "ResourceExhausted" in type(e).__name__ or "429" in str(e)[:40]
+    finally:
+        ex.shutdown(wait=False)
+
+
+def _vigiar():
+    if _vigia["ligado"]:
+        return
+    _vigia["ligado"] = True
+
+    def laco():
+        import time
+        global _db
+        time.sleep(90)
+        while True:
+            cli = _db
+            if cli is not None and not _testar(cli):
+                _vigia["falhas"] += 1
+                if _vigia["falhas"] >= 2:          # 2 testes seguidos sem resposta → conexão nova
+                    with _trava:
+                        if _db is cli:
+                            _db = None
+                    _vigia["falhas"] = 0
+                    _vigia["recriado"] += 1
+                    try:
+                        _cliente()
+                    except Exception:  # noqa: BLE001
+                        pass
+            else:
+                _vigia["falhas"] = 0
+            time.sleep(120 if _vigia["falhas"] == 0 else 20)
+
+    threading.Thread(target=laco, name="vigia-firestore", daemon=True).start()
+
+
+def estado_vigia() -> dict:
+    return dict(_vigia)
 
 
 # ══════════════════════════════════════════════════════════════════════════════

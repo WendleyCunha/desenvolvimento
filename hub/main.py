@@ -625,8 +625,10 @@ def diag(request: Request):
         try:
             fut.result(timeout=8)
             resultado["firestore"] = "ok"
+            resultado["vigia"] = banco.estado_vigia()
         except FutTimeout:
             resultado["firestore"] = "timeout (8s)"
+            resultado["vigia"] = banco.estado_vigia()
         except Exception as e:  # noqa: BLE001
             resultado["firestore"] = f"erro: {type(e).__name__}: {e}"
         finally:
