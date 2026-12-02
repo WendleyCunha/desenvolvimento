@@ -142,32 +142,43 @@ html[data-claro] .aviso.ok{color:#065f46} html[data-claro] .aviso.mal{color:#9f1
 @media (max-width:620px){.g2,.g3,.g4{grid-template-columns:1fr}.topo{position:relative;top:0}.cal{gap:3px}.cal .dia{padding:3px;min-height:52px}.cal .tg{display:none}.cal .dia .qt{display:block}}
 .cal .dia .qt{display:none;font-size:.6rem;color:var(--rosa)}
 
-/* conversas (estilo CX) */
-.conv{display:grid;grid-template-columns:320px 1fr;gap:12px;min-height:560px;margin-top:10px}
-.conv-lista{display:flex;flex-direction:column;min-height:0}
-.conv-itens{display:flex;flex-direction:column;gap:4px;overflow:auto;max-height:640px}
-.conv-it{display:flex;gap:10px;align-items:center;text-align:left;padding:9px 10px;border-radius:14px;border:1px solid transparent;background:none;color:inherit;cursor:pointer}
+/* conversas (painéis ajustáveis, estilo CX) */
+.conv-wg .wg-corpo{display:flex;flex-direction:column}
+.cvl-fil{display:flex;gap:4px;margin-bottom:8px}
+.cvl-fil button{flex:1;padding:6px 4px;border-radius:10px;border:1px solid var(--vidro-borda);background:rgba(255,255,255,.03);color:var(--txt2);font:600 .76rem var(--corpo,inherit);cursor:pointer;white-space:nowrap}
+.cvl-fil button.on{background:rgba(var(--ouro-rgb),.16);border-color:rgba(var(--ouro-rgb),.5);color:var(--txt)}
+.cvl-busca{width:100%;margin-bottom:8px}
+.conv-itens{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:0 -6px}
+.conv-it{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 8px;border-radius:14px;border:1px solid transparent;background:none;color:inherit;cursor:pointer}
 .conv-it:hover{background:rgba(255,255,255,.04)}
 .conv-it.sel{background:rgba(var(--ouro-rgb),.1);border-color:rgba(var(--ouro-rgb),.35)}
-.av{width:44px;height:44px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;font-weight:700;background:linear-gradient(135deg,#feda75,#d62976,#4f5bd5);color:#fff}
+.av{width:42px;height:42px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;font-weight:700;background:linear-gradient(135deg,#feda75,#d62976,#4f5bd5);color:#fff}
 .av img{width:100%;height:100%;object-fit:cover}
-.conv-it .tx{flex:1;min-width:0}.conv-it .tx b{display:block;font-size:.9rem}
-.conv-it .tx small{display:block;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.78rem}
+.conv-it .tx{flex:1;min-width:0}.conv-it .tx b{display:block;font-size:.88rem}
+.conv-it .tx small{display:block;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.76rem}
 .conv-it .mt{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:.7rem;color:var(--txt3)}
 .pto{width:9px;height:9px;border-radius:50%;background:#3797f0;display:block}
-.conv-chat{display:flex;flex-direction:column;border:1px solid var(--vidro-borda);border-radius:18px;min-height:560px;overflow:hidden;background:rgba(255,255,255,.02)}
-.cv-cab{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--vidro-borda)}
-.cv-cab small{display:block;color:var(--txt2);font-size:.74rem}
-.cv-volta{display:none}
-.cv-acoes{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px 0}
-.cv-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px;max-height:520px}
-.cv-bal{max-width:72%;align-self:flex-start;padding:8px 12px;border-radius:18px;border-bottom-left-radius:6px;background:rgba(255,255,255,.07);font-size:.88rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.cv-corpo{padding:0!important}
+.cv-topo{padding:8px 12px 10px;border-bottom:1px solid var(--vidro-borda);display:grid;gap:8px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent)}
+.cv-id{display:flex;align-items:center;gap:10px;min-width:0}
+.cv-foto{width:46px;height:46px;border-radius:50%;flex:none;overflow:hidden;padding:0;border:2px solid transparent;background:linear-gradient(var(--fundo,#0b0c14),var(--fundo,#0b0c14)) padding-box,linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5) border-box;color:#fff;font-weight:700;cursor:pointer;display:grid;place-items:center}
+.cv-foto img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.cv-nome{flex:1;min-width:0}.cv-nome b{display:block;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-nome small{display:block;color:var(--txt2);font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv-cod{flex:none;padding:5px 10px;border-radius:999px;border:1px dashed rgba(var(--ouro-rgb),.6);background:rgba(var(--ouro-rgb),.08);color:var(--ouro2);font:500 .78rem ui-monospace,monospace;cursor:pointer;letter-spacing:.06em}
+.cv-etp{flex:none;padding:5px 8px;border-radius:10px;border:1px solid var(--vidro-borda);background:rgba(0,0,0,.25);color:var(--txt);font-size:.78rem}
+.cv-bt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cv-bt .btn-ic{font-size:15px;text-decoration:none}
+.cv-ped{margin-left:2px}
+.cv-chips{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.cv-chips span{font-size:.72rem;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--txt2);white-space:nowrap}
+.cv-msgs{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.cv-bal{max-width:74%;align-self:flex-start;padding:8px 12px;border-radius:18px;border-bottom-left-radius:6px;background:rgba(255,255,255,.07);font-size:.88rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .cv-bal.eu{align-self:flex-end;background:linear-gradient(135deg,#7b2ff7,#3797f0);color:#fff;border-radius:18px;border-bottom-right-radius:6px}
 .cv-bal img{display:block;max-width:220px;border-radius:12px;margin-bottom:4px}
 .cv-meta{display:block;font-size:.66rem;opacity:.7;margin-top:2px;text-align:right}
 .cv-dia{align-self:center;font-size:.7rem;color:var(--txt3);margin:6px 0}
 .cv-in{display:flex;gap:6px;align-items:center;padding:10px 12px;border-top:1px solid var(--vidro-borda)}
-@media (max-width:820px){.conv{grid-template-columns:1fr}.conv.aberta .conv-lista{display:none}.conv:not(.aberta) .conv-chat{display:none}.cv-volta{display:inline-grid}}
 
 /* ajustes do app */
 .aj-salvo{font-size:.82rem;padding:6px 12px;border-radius:999px;border:1px solid var(--vidro-borda);color:var(--verde);white-space:nowrap}
@@ -717,6 +728,16 @@ function telaProspects(m) {
 const CANAL = { instagram: ["📩", "Instagram"], app: ["📱", "App"], bio: ["🔗", "Bio"] };
 const ultimaMsg = (p) => (p.mensagens || []).slice(-1)[0];
 const quandoC = (iso) => { if (!iso) return ""; const d = new Date(iso), h = new Date(); return d.toDateString() === h.toDateString() ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }); };
+/* painéis ajustáveis (igual ao CX): mover pelo cabeçalho, redimensionar pelo canto, expandir */
+const LAYOUT_CONV = "wd.lila.layoutConv.v1";
+const PAIN_CONV = {
+  lista: { titulo: "Conversas", icone: "mensagem", cor: "#d62976", x: 0, y: 0, w: 4, h: 15, minW: 3, minH: 6 },
+  chat: { titulo: "Conversa", icone: "estrela", cor: "#3797f0", x: 4, y: 0, w: 8, h: 15, minW: 4, minH: 8 },
+};
+function layoutConv() {
+  let salvo = []; try { salvo = JSON.parse(ls.get(LAYOUT_CONV, "[]")) || []; } catch (_) {}
+  return Object.entries(PAIN_CONV).map(([id, d]) => ({ id, ...d, ...(salvo.find((l) => l.id === id) || {}) }));
+}
 function prosConversas(el) {
   S.convFiltro = S.convFiltro || "todas";
   const base = S.e.prospects.filter((p) => (p.mensagens || []).length || p.codigo || p.origem === "bio");
@@ -724,37 +745,64 @@ function prosConversas(el) {
   const lista = base.filter(filt[S.convFiltro] || filt.todas).filter((p) => !S.convBusca || norm(`${p.nome} ${p.instagram} ${p.telefone}`).includes(norm(S.convBusca)))
     .sort((a, b) => String(b.ultima_msg_em || b.atualizado_em || "").localeCompare(String(a.ultima_msg_em || a.atualizado_em || "")));
   if (S.convSel && !base.some((p) => p.id === S.convSel)) S.convSel = null;
-  el.innerHTML = `<div class="conv ${S.convSel ? "aberta" : ""}">
-    <aside class="conv-lista">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${[["todas", "Todas"], ["naolidas", "Não lidas"], ["instagram", "📩 Instagram"], ["app", "📱 App"], ["bio", "🔗 Bio"]].map(([k, r]) => `<button type="button" class="btn ${S.convFiltro === k ? "" : "v"} p" data-cf="${k}">${r}${k === "naolidas" ? ` · ${base.filter((p) => !p.lido).length}` : ""}</button>`).join("")}</div>
-      <input class="entrada" id="cvBusca" placeholder="Buscar…" value="${esc(S.convBusca || "")}" style="width:100%;margin-bottom:8px">
-      ${pode("pedidos") ? `<button type="button" class="btn v p" id="cvConv" style="width:100%;margin-bottom:8px">📲 Convidar cliente antiga para o app</button>` : ""}
-      <div class="conv-itens">${lista.map((p) => { const u = ultimaMsg(p), foto = fotoP(p.foto_id);
-        return `<button type="button" class="conv-it ${p.id === S.convSel ? "sel" : ""}" data-cv="${p.id}">
-          <span class="av">${foto ? `<img src="${foto}" alt="" loading="lazy">` : esc((p.nome || "?").trim()[0] || "?")}</span>
-          <span class="tx"><b>${esc(p.nome)}</b><small>${u ? `${u.de === "lila" ? "Você: " : ""}${esc((u.texto || "📷 foto").slice(0, 60))}` : esc(p.modelo_titulo || "pedido pela bio")}</small></span>
-          <span class="mt"><small>${quandoC(p.ultima_msg_em || p.atualizado_em)}</small><span>${p.ig_id ? "📩" : ""}${p.codigo ? "📱" : ""}${p.origem === "bio" ? "🔗" : ""}</span>${!p.lido ? `<i class="pto"></i>` : ""}</span></button>`; }).join("")
-        || `<div class="vazio" style="padding:20px">Nenhuma conversa ainda.<br><small>Pedidos da bio, DMs do Instagram e mensagens do app aparecem aqui.</small></div>`}</div>
-    </aside>
-    <section class="conv-chat" id="cvChat">${S.convSel ? "" : `<div class="vazio" style="margin:auto">${A.orbe("estrela", "#d62976")}<b>Escolha uma conversa</b>Instagram, app e bio no mesmo lugar.</div>`}</section></div>`;
-  $$("[data-cf]", el).forEach((b) => (b.onclick = () => { S.convFiltro = b.dataset.cf; prosConversas(el); }));
-  $("#cvBusca").oninput = (e) => { S.convBusca = e.target.value; clearTimeout(S._tcv); S._tcv = setTimeout(() => { prosConversas(el); const i = $("#cvBusca"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
-  $$("[data-cv]", el).forEach((b) => (b.onclick = () => { S.convSel = b.dataset.cv; prosConversas(el); }));
-  $("#cvConv")?.addEventListener("click", () => convidarClienteAntiga(el));
-  if (S.convSel) chatConversa($("#cvChat"), S.e.prospects.find((p) => p.id === S.convSel), el);
+  const p = S.convSel ? S.e.prospects.find((x) => x.id === S.convSel) : null;
+  const corpoLista = `<div class="cvl-fil">${[["todas", "Todas"], ["naolidas", "Não lidas"], ["instagram", "📩"], ["app", "📱"], ["bio", "🔗"]].map(([k, r]) => `<button type="button" class="${S.convFiltro === k ? "on" : ""}" data-cf="${k}" title="${{ todas: "Todas", naolidas: "Não lidas", instagram: "Instagram", app: "App", bio: "Link da bio" }[k]}">${r}${k === "naolidas" ? ` ${base.filter((x) => !x.lido).length}` : ""}</button>`).join("")}</div>
+    <input class="entrada cvl-busca" id="cvBusca" placeholder="Buscar nome, @, telefone…" value="${esc(S.convBusca || "")}">
+    <div class="conv-itens">${lista.map((x) => { const u = ultimaMsg(x), foto = fotoP(x.foto_id);
+      return `<button type="button" class="conv-it ${x.id === S.convSel ? "sel" : ""}" data-cv="${x.id}">
+        <span class="av">${foto ? `<img src="${foto}" alt="" loading="lazy">` : esc((x.nome || "?").trim()[0] || "?")}</span>
+        <span class="tx"><b>${esc(x.nome)}</b><small>${u ? `${u.de === "lila" ? "Você: " : ""}${esc((u.texto || "📷 foto").slice(0, 60))}` : esc(x.modelo_titulo || "pedido pela bio")}</small></span>
+        <span class="mt"><small>${quandoC(x.ultima_msg_em || x.atualizado_em)}</small><span>${x.ig_id ? "📩" : ""}${x.codigo ? "📱" : ""}${x.origem === "bio" ? "🔗" : ""}</span>${!x.lido ? `<i class="pto"></i>` : ""}</span></button>`; }).join("")
+      || `<div class="vazio" style="padding:20px">Nenhuma conversa.<br><small>Pedidos da bio, DMs do Instagram e mensagens do app aparecem aqui.</small></div>`}</div>`;
+  const corpoChat = p ? htmlChat(p) : `<div class="vazio" style="margin:auto">${A.orbe("estrela", "#d62976")}<b>Escolha uma conversa</b>Instagram, app e bio no mesmo lugar.</div>`;
+  const tituloChat = p ? `Conversa${p.ig_id ? " · 📩" : ""}${p.codigo ? " · 📱" : ""}` : "Conversa";
+  const ativo = document.activeElement && document.activeElement.id, caret = ativo === "cvBusca" ? document.activeElement.selectionStart : null;
+  let G = S.gradeConv;
+  if (!G || !el.contains(G.area)) {
+    el.innerHTML = `<div id="gradeConv"></div>`;
+    G = S.gradeConv = new A.Grade($("#gradeConv", el), { colunas: 12, linha: 40, espaco: 12, aoMudar: (l) => ls.set(LAYOUT_CONV, JSON.stringify(l)) });
+    for (const l of layoutConv()) {
+      const d = PAIN_CONV[l.id], sec = document.createElement("section");
+      sec.className = "wg vidro conv-wg"; sec.dataset.wg = l.id; sec.style.setProperty("--c", d.cor);
+      sec.innerHTML = `<header class="wg-cab" title="Arraste para mover">${A.orbe(d.icone, d.cor, "p")}<h3></h3><span class="acs">
+          ${l.id === "lista" && pode("pedidos") ? `<button type="button" class="btn-ic p" id="cvConv" title="Convidar cliente antiga para o app">${svg("mais")}</button>` : ""}
+          ${l.id === "lista" ? `<button type="button" class="btn-ic p" id="cvLayout" title="Voltar os painéis ao tamanho padrão">↺</button>` : ""}
+          <button type="button" class="btn-ic p" data-wmax="${l.id}" title="Expandir">${svg("maximizar")}</button></span></header>
+        <div class="wg-corpo${l.id === "chat" ? " cv-corpo" : ""}"></div><span class="wg-redim" title="Arraste para redimensionar"></span>`;
+      G.adicionar({ id: l.id, x: l.x, y: l.y, w: l.w, h: l.h, minW: d.minW, minH: d.minH, el: sec });
+    }
+    G.resolver(null); G.aplicar();
+    $$("[data-wmax]", el).forEach((b) => (b.onclick = () => G.max(b.dataset.wmax)));
+    $("#cvLayout", el).onclick = () => { ls.set(LAYOUT_CONV, "[]"); S.gradeConv = null; prosConversas(el); };
+    $("#cvConv", el)?.addEventListener("click", () => convidarClienteAntiga(el));
+  }
+  const pLista = el.querySelector('[data-wg="lista"]'), pChat = el.querySelector('[data-wg="chat"]');
+  const cL = pLista.querySelector(".conv-itens"), posL = cL ? cL.scrollTop : 0;
+  const cM = pChat.querySelector("#cvMsgs"), fimM = !cM || cM.scrollHeight - cM.scrollTop - cM.clientHeight < 40, posM = cM ? cM.scrollTop : 0;
+  const mesmo = pChat.dataset.pid === (S.convSel || "");
+  const rascunho = mesmo && $("#cvTxt", pChat) ? $("#cvTxt", pChat).value : "";
+  pLista.querySelector(".wg-cab h3").innerHTML = `Conversas <span class="cont">${base.filter((x) => !x.lido).length || lista.length}</span>`;
+  pLista.querySelector(".wg-corpo").innerHTML = corpoLista;
+  pChat.querySelector(".wg-cab h3").innerHTML = tituloChat;
+  pChat.querySelector(".wg-corpo").innerHTML = corpoChat;
+  pChat.dataset.pid = S.convSel || "";
+  const cL2 = pLista.querySelector(".conv-itens"); if (cL2) cL2.scrollTop = posL;
+  const cM2 = pChat.querySelector("#cvMsgs"); if (cM2) cM2.scrollTop = mesmo && !fimM ? posM : cM2.scrollHeight;
+  if (rascunho && $("#cvTxt", pChat)) $("#cvTxt", pChat).value = rascunho;
+  if (ativo === "cvBusca") { const i = $("#cvBusca", pLista); i.focus(); i.setSelectionRange(caret, caret); }
+  if (ativo === "cvTxt" && $("#cvTxt", pChat)) $("#cvTxt", pChat).focus();
+  // lista
+  $$("[data-cf]", pLista).forEach((b) => (b.onclick = () => { S.convFiltro = b.dataset.cf; prosConversas(el); }));
+  $("#cvBusca", pLista).oninput = (e) => { S.convBusca = e.target.value; clearTimeout(S._tcv); S._tcv = setTimeout(() => prosConversas(el), 250); };
+  $$("[data-cv]", pLista).forEach((b) => (b.onclick = () => { S.convSel = b.dataset.cv; prosConversas(el); if (G.uma) pChat.scrollIntoView({ behavior: "smooth" }); }));
+  if (p) ligarChat(pChat, p, el);
+  // atualiza sozinho, sem perder o que está digitando
   clearInterval(S._pollConv);
   S._pollConv = setInterval(async () => { if (S.sec !== "prospects" || S.prosSub !== "conversas" || !document.body.contains(el)) { clearInterval(S._pollConv); return; }
-    if (document.activeElement && document.activeElement.id === "cvTxt" && document.activeElement.value) return;
     try { const novo = await A.api(API + "/estado"); if (novo.versao === S.e.versao) return;
-      S.e = novo; S.e.encById = Object.fromEntries(S.e.encomendas.map((x) => [x.id, x]));
-      const M = $("#cvMsgs"), noFim = !M || M.scrollHeight - M.scrollTop - M.clientHeight < 40, pos = M ? M.scrollTop : 0;
-      const L = $(".conv-itens"), posL = L ? L.scrollTop : 0;
-      prosConversas(el);
-      const M2 = $("#cvMsgs"); if (M2 && !noFim) M2.scrollTop = pos; const L2 = $(".conv-itens"); if (L2) L2.scrollTop = posL; } catch (_) {} }, 15000);
+      S.e = novo; S.e.encById = Object.fromEntries(S.e.encomendas.map((x) => [x.id, x])); prosConversas(el); } catch (_) {} }, 15000);
 }
-function chatConversa(box, p, lista) {
-  if (!p) return;
-  if (!p.lido && pode("pedidos")) api(`/prospects/${p.id}`, { method: "PUT", body: { lido: true } }, "").then(() => { p.lido = true; }).catch(() => {});
+function htmlChat(p) {
   const o = ORIG[p.origem] || (p.origem === "app" ? ["📱 App", "#0095f6"] : ORIG.manual), e = etapaP(p);
   const ultIg = (p.mensagens || []).filter((m) => (m.canal || "instagram") === "instagram" && m.de === "cliente").slice(-1)[0];
   const igAberto = ultIg && (Date.now() - new Date(ultIg.em)) < 24 * 3600e3;
@@ -763,28 +811,46 @@ function chatConversa(box, p, lista) {
   const msgs = (p.mensagens || []).map((m) => { const d = new Date(m.em), dd = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }); const sep = dd !== dia ? `<div class="cv-dia">${dd}</div>` : ""; dia = dd;
     const c = CANAL[m.canal || "instagram"] || CANAL.instagram;
     return sep + `<div class="cv-bal ${m.de === "lila" ? "eu" : ""}">${(m.fotos_ids || []).map((f) => `<a href="${fotoP(f)}" target="_blank" rel="noopener"><img src="${fotoP(f)}" alt=""></a>`).join("")}${!(m.fotos_ids || []).length && (m.fotos || []).length ? `<small class="dica">📷 foto (veja no Instagram)</small><br>` : ""}${esc(m.texto || "")}
-      <small class="cv-meta">${c[0]} ${m.auto ? "automática · " : ""}${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small></div>`; }).join("");
-  box.innerHTML = `<header class="cv-cab"><button type="button" class="btn-ic p cv-volta" id="cvVolta" title="Voltar">←</button>
-      <span class="av">${p.foto_id ? `<img src="${fotoP(p.foto_id)}" alt="">` : esc((p.nome || "?")[0])}</span>
-      <div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><small>${mini(o[0], o[1])} ${p.instagram ? "@" + esc(p.instagram) : ""} ${p.telefone ? "· " + esc(p.telefone) : ""}${p.codigo ? ` · 📱 código <b>${esc(p.codigo)}</b>` : ""}</small></div>
-      ${pode("pedidos") ? `<select class="entrada" id="cvEtp" style="min-width:auto;flex:none;padding:6px 8px">${ETP.map(([k, r]) => `<option value="${k}"${k === e ? " selected" : ""}>${r}</option>`).join("")}</select>` : ""}</header>
-    <div class="cv-acoes">${zapP(p.telefone) ? `<a class="btn v p" href="${zapP(p.telefone)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ""}${p.instagram ? `<a class="btn v p" href="https://ig.me/m/${encodeURIComponent(p.instagram)}" target="_blank" rel="noopener">📩 Instagram</a>` : ""}
-      ${pode("pedidos") ? `<button type="button" class="btn v p" id="cvApp">📲 ${p.codigo ? "Reenviar acesso ao app" : "Convidar para o app"}</button><button type="button" class="btn v p" id="cvFicha">📝 Ficha</button>${e !== "ganho" ? `<button type="button" class="btn p" id="cvPed">🪡 Virar pedido</button>` : ""}` : ""}</div>
-    ${p.modelo_titulo || (p.origem === "bio" && p.foto_id) ? `<div class="aviso ouro" style="margin:8px 12px 0">${p.modelo_titulo ? `👗 Quer o modelo <b>${esc(p.modelo_titulo)}</b>${num(p.modelo_preco) ? ` (a partir de ${brl(p.modelo_preco)})` : ""}` : "📸 Mandou a foto do modelo"}${num(p.desconto_pct) ? ` · <b>-${num(p.desconto_pct)}%</b> pela bio` : ""}${p.data_evento ? ` · evento ${dbr(p.data_evento)}` : ""}</div>` : ""}
-    <div class="cv-msgs" id="cvMsgs">${msgs || `<div class="vazio" style="margin:auto">Sem mensagens ainda.${p.codigo ? "" : "<br><small>Convide para o app e converse por aqui.</small>"}</div>`}</div>
-    ${pode("pedidos") ? `<form class="cv-in" id="cvForm">
-      <div class="seg" style="flex:none">${p.ig_id ? `<button type="button" data-cc="instagram" class="${S.convCanal === "instagram" ? "ativo" : ""}" title="${igAberto ? "Janela de 24 h aberta" : "Mais de 24 h sem mensagem dela — o Instagram pode recusar"}">📩${igAberto ? "" : "⏳"}</button>` : ""}<button type="button" data-cc="app" class="${S.convCanal === "app" ? "ativo" : ""}" title="Aparece no app da cliente">📱</button></div>
-      <label class="btn-ic" title="Foto (só pelo app)" style="cursor:pointer">${svg("camadas")}<input type="file" id="cvFoto" accept="image/*" hidden></label>
+      <small class="cv-meta">${c[0]} ${m.auto ? "robô · " : ""}${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small></div>`; }).join("");
+  const chips = [p.modelo_titulo ? `👗 ${esc(p.modelo_titulo)}${num(p.modelo_preco) ? ` · ${brl(p.modelo_preco)}` : ""}` : p.origem === "bio" && p.foto_id ? "📸 mandou a foto do modelo" : "",
+    num(p.desconto_pct) ? `🎁 -${num(p.desconto_pct)}%${p.cupom ? " · " + esc(p.cupom) : ""}` : "", p.data_evento ? `🎉 ${dbr(p.data_evento)}` : ""].filter(Boolean);
+  const ed = pode("pedidos");
+  return `<div class="cv-topo">
+      <div class="cv-id">
+        <button type="button" class="cv-foto" id="cvFotoGr" title="${p.foto_id ? "Ver a foto" : ""}">${p.foto_id ? `<img src="${fotoP(p.foto_id)}" alt="">` : esc((p.nome || "?")[0])}</button>
+        <div class="cv-nome"><b>${esc(p.nome)}</b><small>${mini(o[0], o[1])}${p.instagram ? ` @${esc(p.instagram)}` : ""}${p.telefone ? ` · ${esc(p.telefone)}` : ""}</small></div>
+        ${p.codigo ? `<button type="button" class="cv-cod" id="cvCod" title="Código de acesso ao app — clique para copiar">📱 <b>${esc(p.codigo)}</b></button>` : ""}
+        ${ed ? `<select class="cv-etp" id="cvEtp" title="Etapa do funil">${ETP.map(([k, r]) => `<option value="${k}"${k === e ? " selected" : ""}>${r}</option>`).join("")}</select>` : ""}
+      </div>
+      <div class="cv-bt">
+        ${zapP(p.telefone) ? `<a class="btn-ic p" href="${zapP(p.telefone)}" target="_blank" rel="noopener" title="Chamar no WhatsApp">💬</a>` : ""}
+        ${p.instagram ? `<a class="btn-ic p" href="https://ig.me/m/${encodeURIComponent(p.instagram)}" target="_blank" rel="noopener" title="Abrir no Instagram">📩</a>` : ""}
+        ${ed ? `<button type="button" class="btn-ic p" id="cvApp" title="${p.codigo ? "Reenviar acesso ao app (código + mensagem pronta)" : "Convidar para o app"}">📲</button>
+        <button type="button" class="btn-ic p" id="cvFicha" title="Ficha: nome, contato, data do evento, anotações">📝</button>
+        ${e !== "ganho" ? `<button type="button" class="btn p cv-ped" id="cvPed" title="Criar o pedido com os dados dela">🪡 Virar pedido</button>` : p.pedido_id && S.e.encById[p.pedido_id] ? `<button type="button" class="btn v p cv-ped" id="cvVerPed">Ver pedido</button>` : ""}` : ""}
+        ${chips.length ? `<span class="cv-chips">${chips.map((c) => `<span>${c}</span>`).join("")}</span>` : ""}
+      </div>
+    </div>
+    <div class="cv-msgs" id="cvMsgs">${msgs || `<div class="vazio" style="margin:auto">Sem mensagens ainda.${p.codigo ? "" : "<br><small>Convide para o app (📲) e converse por aqui.</small>"}</div>`}</div>
+    ${ed ? `<form class="cv-in" id="cvForm">
+      <div class="seg" style="flex:none">${p.ig_id ? `<button type="button" data-cc="instagram" class="${S.convCanal === "instagram" ? "ativo" : ""}" title="${igAberto ? "Responder no Instagram (janela de 24 h aberta)" : "Mais de 24 h sem mensagem dela — o Instagram pode recusar"}">📩${igAberto ? "" : "⏳"}</button>` : ""}<button type="button" data-cc="app" class="${S.convCanal === "app" ? "ativo" : ""}" title="Responder no app da cliente">📱</button></div>
+      <label class="btn-ic" title="Enviar foto (pelo app)" style="cursor:pointer">${svg("camadas")}<input type="file" id="cvFoto" accept="image/*" hidden></label>
       <input class="entrada" id="cvTxt" placeholder="${S.convCanal === "instagram" ? "Responder no Instagram…" : "Mensagem no app da cliente…"}" autocomplete="off" style="flex:1">
       <button type="submit" class="btn">${svg("check")}</button></form>` : ""}`;
-  const M = $("#cvMsgs", box); M.scrollTop = M.scrollHeight;
-  $("#cvVolta", box).onclick = () => { S.convSel = null; prosConversas(lista); };
-  $("#cvEtp", box)?.addEventListener("change", async (ev) => { try { await api(`/prospects/${p.id}`, { method: "PUT", body: { etapa: ev.target.value } }); await carregar(); } catch (er) { falha(er); } });
+}
+function ligarChat(box, p, lista) {
+  if (!p.lido && pode("pedidos")) api(`/prospects/${p.id}`, { method: "PUT", body: { lido: true } }, "").then(() => { p.lido = true; }).catch(() => {});
+  $("#cvCod", box)?.addEventListener("click", () => copiarTxt(p.codigo));
+  $("#cvFotoGr", box)?.addEventListener("click", () => { if (p.foto_id) window.open(fotoP(p.foto_id), "_blank", "noopener"); });
+  $("#cvEtp", box)?.addEventListener("change", async (ev) => { try { await api(`/prospects/${p.id}`, { method: "PUT", body: { etapa: ev.target.value } }); p.etapa = ev.target.value; } catch (er) { falha(er); } });
   $("#cvFicha", box)?.addEventListener("click", () => abrirProspect(p.id));
   $("#cvPed", box)?.addEventListener("click", () => converterProspect(p.id));
+  $("#cvVerPed", box)?.addEventListener("click", () => abrirPedido(p.pedido_id));
   $("#cvApp", box)?.addEventListener("click", () => mostrarConvite(`/prospects/${p.id}/convite`, p.id));
   $$("[data-cc]", box).forEach((b) => (b.onclick = () => { S.convCanal = b.dataset.cc; $$("[data-cc]", box).forEach((x) => x.classList.toggle("ativo", x === b)); $("#cvTxt", box).placeholder = S.convCanal === "instagram" ? "Responder no Instagram…" : "Mensagem no app da cliente…"; }));
-  const enviar = async (body) => { try { await api(`/prospects/${p.id}/mensagem`, { method: "POST", body: { canal: S.convCanal, ...body } }); await carregar(); prosConversas(lista); setTimeout(() => $("#cvTxt")?.focus(), 50); } catch (er) { falha(er); } };
+  const enviar = async (body) => { try { await api(`/prospects/${p.id}/mensagem`, { method: "POST", body: { canal: S.convCanal, ...body } });
+      const novo = await A.api(API + "/estado"); S.e = novo; S.e.encById = Object.fromEntries(S.e.encomendas.map((x) => [x.id, x]));
+      const t = $("#cvTxt", box); if (t) t.value = ""; prosConversas(lista); setTimeout(() => $("#cvTxt")?.focus(), 30); } catch (er) { falha(er); } };
   $("#cvForm", box)?.addEventListener("submit", (ev) => { ev.preventDefault(); const t = $("#cvTxt", box).value.trim(); if (!t) return; enviar({ texto: t }); });
   $("#cvFoto", box)?.addEventListener("change", async (ev) => { const a = ev.target.files[0]; if (!a) return; if (S.convCanal !== "app") { A.toast("Foto só pelo app — troque para 📱."); return; } try { enviar({ texto: "", foto: await comprimirFoto(a) }); } catch (er) { falha(er); } });
 }
