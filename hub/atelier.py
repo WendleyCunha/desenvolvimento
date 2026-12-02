@@ -18,6 +18,8 @@
 """
 from __future__ import annotations
 
+import re
+
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -647,7 +649,7 @@ def _fin():
 
 
 @router.get("/financeiro")
-def financeiro(request: Request, mes: str = ""):
+def financeiro(request: Request, mes: str = "", periodo: str = "ano"):
     _ctx(request, "financeiro", "ver o financeiro")
     encs, rec, gas, fec = _fin()
     h = hoje()
@@ -667,7 +669,8 @@ def financeiro(request: Request, mes: str = ""):
         pedidos.append({"id": e["id"], "cliente": e.get("cliente"), "peca": e.get("peca"), "total": R.f(e.get("valor_total")),
                         "recebido": rc, "saldo": R.saldo_pendente(e), "custo": custo, "margem": (lucro / rc * 100) if rc > 0 else 0,
                         "entrega": e.get("data_entrega"), "etapa": R.i(e.get("etapa"), 1)})
-    return {"visao": R.visao_geral(encs, rec, gas, fec, BASE.cfg, h),
+    periodo = periodo if periodo in ("ano", "semestre", "tudo") else "ano"
+    return {"visao": R.visao_geral(encs, rec, gas, fec, BASE.cfg, h, periodo),
             "projecoes": [R.projecao(encs, gas, fec, rec, h, m) for m in meses_proj],
             "atrasados_receber": [{"id": e["id"], "cliente": e.get("cliente"), "peca": e.get("peca"), "saldo": e["_saldo"], "entrega": e.get("data_entrega")}
                                   for e in sorted(R.a_receber_atrasado(encs, h), key=lambda x: str(x.get("data_entrega")))],
@@ -685,6 +688,55 @@ def _ajustar_recebido(eid: str, delta: float):
         BASE.upd("encomendas", eid, {"valor_recebido": novo})
 
 
+# ══ Inadimplência: baixas que NÃO lançam dinheiro (o caixa não muda) ══
+#   ja_lancado → o pagamento já foi lançado à mão, solto: soma no recebido do pedido;
+#   perdoada   → pedido entregue, dívida perdoada: vai para valor_abatido.
+#   (Pedido sem prova feita é cancelado pela rota de cancelar.) Fica o histórico em baixas_manuais, com desfazer.
+@router.post("/inadimplencia/{eid}/baixa")
+async def inad_baixa(eid: str, request: Request):
+    u, _ = _ctx(request, "financeiro", "dar baixa em dívidas")
+    c = await request.json()
+    tipo = str(c.get("tipo") or "")
+    if tipo not in ("ja_lancado", "perdoada"):
+        raise HTTPException(400, "Tipo de baixa inválido.")
+    e = _enc(eid)
+    if R.i(e.get("cancelado")):
+        raise HTTPException(409, "Pedido cancelado.")
+    valor = round(R.saldo_pendente(e), 2)
+    if valor <= 0.01:
+        raise HTTPException(409, "Este pedido não tem saldo em aberto.")
+    if tipo == "perdoada" and R.i(e.get("etapa"), 1) < 3 and not c.get("forcar"):
+        raise HTTPException(409, "Pedido sem prova feita: cancele o pedido em vez de perdoar a dívida.")
+    quem = u.get("nome") or u.get("login") or ""
+    hist = list(e.get("baixas_manuais") or []) + [{"tipo": tipo, "valor": valor, "data": hoje().isoformat(), "por": quem,
+                                                    "obs": _txt(c.get("obs"), 300)}]
+    mud = {"baixas_manuais": hist, "atualizado_em": agora()}
+    if tipo == "ja_lancado":
+        mud["valor_recebido"] = round(R.f(e.get("valor_recebido")) + valor, 2)
+    else:
+        mud["valor_abatido"] = round(R.f(e.get("valor_abatido")) + valor, 2)
+    BASE.upd("encomendas", eid, mud)
+    return {"ok": True, "valor": valor}
+
+
+@router.post("/inadimplencia/{eid}/desfazer")
+def inad_desfazer(eid: str, request: Request):
+    _ctx(request, "financeiro", "desfazer baixas")
+    e = _enc(eid)
+    hist = list(e.get("baixas_manuais") or [])
+    if not hist:
+        raise HTTPException(409, "Nada para desfazer.")
+    b = hist.pop()
+    v = R.f(b.get("valor"))
+    mud = {"baixas_manuais": hist, "atualizado_em": agora()}
+    if b.get("tipo") == "ja_lancado":
+        mud["valor_recebido"] = round(max(R.f(e.get("valor_recebido")) - v, 0.0), 2)
+    else:
+        mud["valor_abatido"] = round(max(R.f(e.get("valor_abatido")) - v, 0.0), 2)
+    BASE.upd("encomendas", eid, mud)
+    return {"ok": True}
+
+
 @router.post("/recebimentos")
 async def lancar_recebimento(request: Request):
     _ctx(request, "financeiro", "lançar entradas")
@@ -692,6 +744,9 @@ async def lancar_recebimento(request: Request):
     valor = _money(c.get("valor"))
     if valor <= 0:
         raise HTTPException(400, "Informe o valor.")
+    if re.search(r"saldo\s+(do\s+)?m[eê]s\s+anterior|saldo\s+anterior|saldo\s+inicial", str(c.get("descricao") or ""), re.I):
+        raise HTTPException(400, "Não lance o saldo do mês anterior como entrada: ele já vem do fechamento do mês "
+                                 "(lançar de novo conta o dinheiro duas vezes).")
     dia = _iso(c.get("data")) or hoje().isoformat()
     if _mes_fechado(dia[:7]):
         raise HTTPException(409, f"O mês {dia[:7]} está fechado — reabra para lançar nele.")

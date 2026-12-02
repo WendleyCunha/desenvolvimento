@@ -58,3 +58,31 @@ def test_trocar_de_pedido_tira_do_antigo(cli):
     assert b.d["encomendas"]["p1"]["valor_recebido"] == 0 and b.d["encomendas"]["p2"]["valor_recebido"] == 200
     c.put("/api/atelier/recebimentos/r2", json={"encomenda_id": None})
     assert b.d["encomendas"]["p2"]["valor_recebido"] == 0
+
+
+# ══ Inadimplência ══
+def test_ja_lancado_soma_no_recebido_e_desfaz(cli):
+    c, b = cli
+    assert c.post("/api/atelier/inadimplencia/p1/baixa", json={"tipo": "ja_lancado"}).json()["valor"] == 540
+    e = b.d["encomendas"]["p1"]
+    assert e["valor_recebido"] == 540 and e["baixas_manuais"][0]["tipo"] == "ja_lancado"
+    c.post("/api/atelier/inadimplencia/p1/desfazer")
+    assert b.d["encomendas"]["p1"]["valor_recebido"] == 0 and b.d["encomendas"]["p1"]["baixas_manuais"] == []
+
+
+def test_perdoar_so_entregue_ou_forcado(cli):
+    c, b = cli
+    b.d["encomendas"]["p1"]["etapa"] = 2
+    assert c.post("/api/atelier/inadimplencia/p1/baixa", json={"tipo": "perdoada"}).status_code == 409
+    b.d["encomendas"]["p1"]["etapa"] = 4
+    assert c.post("/api/atelier/inadimplencia/p1/baixa", json={"tipo": "perdoada"}).status_code == 200
+    e = b.d["encomendas"]["p1"]
+    assert e["valor_abatido"] == 540 and e["valor_recebido"] == 0
+    assert atelier.R.saldo_pendente(e) == 0
+    assert c.post("/api/atelier/inadimplencia/p1/baixa", json={"tipo": "perdoada"}).status_code == 409   # nada mais a perdoar
+
+
+def test_bloqueia_saldo_mes_anterior_como_entrada(cli):
+    c, _ = cli
+    r = c.post("/api/atelier/recebimentos", json={"valor": 375.91, "descricao": "Saldo mês anterior", "data": "2026-12-01"})
+    assert r.status_code == 400 and "fechamento" in r.json()["detail"]

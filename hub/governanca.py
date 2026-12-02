@@ -191,7 +191,8 @@ ABAS: dict[str, dict] = {
             "financeiro": {"rotulo": "Financeiro", "campos": {}, "rotas": [
                 _r("GET", "/api/atelier/financeiro"), _r("*", "/api/atelier/recebimentos*"), _r("*", "/api/atelier/gastos*"),
                 _r("POST", "/api/atelier/fechamento/*/reabrir", "excluir"), _r("POST", "/api/atelier/fechamento/*/fechar", "editar"),
-                _r("GET", "/api/atelier/fechamento/*")]},
+                _r("GET", "/api/atelier/fechamento/*"),
+                _r("POST", "/api/atelier/inadimplencia/*/baixa", "editar"), _r("POST", "/api/atelier/inadimplencia/*/desfazer", "editar")]},
             "ajustes": {"rotulo": "Ajustes", "campos": {}, "rotas": [_r("PUT", "/api/atelier/config", "editar")]},
         },
     },

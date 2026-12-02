@@ -196,7 +196,25 @@ def tarefas_do_pedido(enc_id: str, cliente: str, peca: str, precisa_tecido: bool
 # FINANCEIRO
 # ══════════════════════════════════════════════════════════════════════════════
 def saldo_pendente(e: dict) -> float:
-    return max(f(e.get("valor_total")) - f(e.get("valor_recebido")), 0.0)
+    """total − recebido − abatido (dívida perdoada na aba Inadimplência)."""
+    return max(f(e.get("valor_total")) - f(e.get("valor_recebido")) - f(e.get("valor_abatido")), 0.0)
+
+
+def inicio_periodo(periodo: str, hoje: date) -> str:
+    """'ano' → 1º de janeiro; 'semestre' → 1º de janeiro ou 1º de julho; 'tudo' → ''."""
+    if periodo == "ano":
+        return f"{hoje.year}-01-01"
+    if periodo == "semestre":
+        return f"{hoje.year}-{'01' if hoje.month <= 6 else '07'}-01"
+    return ""
+
+
+def rotulo_periodo(periodo: str, hoje: date) -> str:
+    if periodo == "ano":
+        return f"Ano de {hoje.year}"
+    if periodo == "semestre":
+        return f"{'1º' if hoje.month <= 6 else '2º'} semestre de {hoje.year}"
+    return "Desde o início"
 
 
 def ultimo_fechado(fechs: list[dict]) -> dict | None:
@@ -234,10 +252,12 @@ def grandes_previstas(gastos) -> list[dict]:
     return [g for g in gastos if not i(g.get("pago")) and i(g.get("grande_despesa_prevista"))]
 
 
-def visao_geral(encs, receb, gastos, fechs, cfg: dict, hoje: date) -> dict:
+def visao_geral(encs, receb, gastos, fechs, cfg: dict, hoje: date, periodo: str = "tudo") -> dict:
     mes = hoje.strftime("%Y-%m")
-    receita_total = sum(f(r.get("valor")) for r in receb)
-    pagos = [g for g in gastos if i(g.get("pago"))]
+    de = inicio_periodo(periodo, hoje)       # o histórico (receita, gastos, lucro, saúde) respeita o período;
+    receb_p = [r for r in receb if str(r.get("data") or "") >= de]   # saldo em caixa e a receber não (são de hoje)
+    receita_total = sum(f(r.get("valor")) for r in receb_p)
+    pagos = [g for g in gastos if i(g.get("pago")) and str(g.get("data") or "") >= de]
     gastos_pagos = sum(f(g.get("valor")) for g in pagos)
     lucro_real = receita_total - gastos_pagos
     caixa, corte, herd = saldo_em_caixa(receb, gastos, fechs)
@@ -254,6 +274,7 @@ def visao_geral(encs, receb, gastos, fechs, cfg: dict, hoje: date) -> dict:
     reserva = gastos_pagos * reserva_meses / 12 if gastos_pagos > 0 else abertos_total * reserva_meses
     base_teto = receita_total + receber_total
     return {
+        "periodo": periodo, "periodo_rotulo": rotulo_periodo(periodo, hoje), "periodo_de": de,
         "mes": mes, "receita_total": receita_total, "gastos_pagos": gastos_pagos, "lucro_real": lucro_real,
         "saldo_caixa": caixa, "mes_corte": corte, "saldo_herdado": herd,
         "receber_mes": rec_mes, "pagar_mes": pag_mes, "lucro_previsto_mes": lucro_real + rec_mes,
@@ -268,18 +289,33 @@ def visao_geral(encs, receb, gastos, fechs, cfg: dict, hoje: date) -> dict:
 
 
 def projecao(encs, gastos, fechs, receb, hoje: date, mes_alvo: str) -> dict:
+    """Tudo o que pode entrar, separado em:
+       · andamento    — saldo de pedidos com entrega no mês (a partir de hoje, no mês atual);
+       · inadimplência — saldo de pedidos com entrega já vencida (entra na conta do mês atual, uma vez só)."""
     caixa, _, _ = saldo_em_caixa(receb, gastos, fechs)
-    cursor, base = hoje.strftime("%Y-%m"), caixa
+    m0 = hoje.strftime("%Y-%m")
+    atras = a_receber_atrasado(encs, hoje)
+    t_inad = sum(e["_saldo"] for e in atras)
+
+    def andamento(mes):
+        return [e for e in a_receber_do_mes(encs, mes) if mes != m0 or (d(e.get("data_entrega")) and d(e.get("data_entrega")) >= hoje)]
+
+    cursor, base = m0, caixa
     for _ in range(36):
         if cursor >= mes_alvo:
             break
-        base += sum(e["_saldo"] for e in a_receber_do_mes(encs, cursor)) - sum(f(g.get("valor")) for g in despesas_abertas_do_mes(gastos, cursor))
+        base += sum(e["_saldo"] for e in andamento(cursor)) + (t_inad if cursor == m0 else 0) \
+            - sum(f(g.get("valor")) for g in despesas_abertas_do_mes(gastos, cursor))
         cursor = mes_seguinte(cursor)
-    rec = a_receber_do_mes(encs, mes_alvo)
+    rec = andamento(mes_alvo)
+    inad = atras if mes_alvo == m0 else []
     pag = despesas_abertas_do_mes(gastos, mes_alvo)
-    tr, tp = sum(e["_saldo"] for e in rec), sum(f(g.get("valor")) for g in pag)
-    return {"mes": mes_alvo, "receber": tr, "pagar": tp, "lucro": tr - tp, "saldo_fim": base + tr - tp,
+    tr, ti, tp = sum(e["_saldo"] for e in rec), sum(e["_saldo"] for e in inad), sum(f(g.get("valor")) for g in pag)
+    return {"mes": mes_alvo, "receber": tr + ti, "receber_andamento": tr, "receber_inadimplencia": ti, "inadimplencia_total": t_inad,
+            "pagar": tp, "lucro": tr + ti - tp, "saldo_fim": base + tr + ti - tp,
             "pedidos": [{"id": e["id"], "cliente": e.get("cliente"), "peca": e.get("peca"), "saldo": e["_saldo"], "entrega": e.get("data_entrega")} for e in rec],
+            "inadimplentes": [{"id": e["id"], "cliente": e.get("cliente"), "peca": e.get("peca"), "saldo": e["_saldo"], "entrega": e.get("data_entrega")}
+                              for e in sorted(inad, key=lambda x: str(x.get("data_entrega")))],
             "despesas": [{"id": g["id"], "descricao": g.get("descricao"), "categoria": g.get("categoria"), "valor": f(g.get("valor")), "data": g.get("data")} for g in pag]}
 
 
