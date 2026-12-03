@@ -34,7 +34,7 @@ import os
 import re
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
@@ -181,7 +181,7 @@ def service_worker():
 
 @router.get("/lila/app/{nome}", include_in_schema=False)
 def icone_app(nome: str):
-    if nome not in ("icone-180.png", "icone-192.png", "icone-512.png"):
+    if nome not in ("icone-180.png", "icone-192.png", "icone-512.png", "icone-m-180.png", "icone-m-192.png", "icone-m-512.png"):
         raise HTTPException(404, "Arquivo não encontrado.")
     return FileResponse(PASTA / "app" / nome, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
@@ -605,3 +605,90 @@ async def prospect_responder(pid: str, request: Request):
     atelier.BASE.upd("prospects", pid, {"mensagens": hist, "atualizado_em": _agora_iso(),
                                          "etapa": "conversa" if p.get("etapa") in (None, "", "novo") else p.get("etapa")})
     return {"ok": True}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ACESSOS ao link /lila (e ao app instalado) — contador econômico
+#   o app manda 1 "visita" por abertura; junta na memória e grava 1 vez a cada 10 min
+#   (coleção lila_acessos, 1 documento por mês: {"dias": {"AAAA-MM-DD": {visitas, unicos, app, link, instagram, whatsapp, direto, outro}}})
+# ══════════════════════════════════════════════════════════════════════════════
+COL_ACESSOS = "lila_acessos"
+_acc = {"meses": {}, "sujo": set(), "t": 0.0, "lock": threading.Lock()}
+CAMPOS_ACESSO = ("visitas", "unicos", "app", "link", "instagram", "whatsapp", "direto", "outro")
+
+
+def _mes_acessos(mes: str) -> dict:
+    if mes not in _acc["meses"]:
+        try:
+            s = banco.db_lila().collection(COL_ACESSOS).document(mes).get(timeout=banco.TIMEOUT)
+            _acc["meses"][mes] = (s.to_dict() or {}).get("dias", {}) if s.exists else {}
+        except Exception:  # noqa: BLE001
+            _acc["meses"][mes] = {}
+    return _acc["meses"][mes]
+
+
+def _gravar_acessos(forcar: bool = False):
+    if not _acc["sujo"] or (not forcar and time.time() - _acc["t"] < 600):
+        return
+    with _acc["lock"]:
+        sujos, _acc["sujo"] = set(_acc["sujo"]), set()
+        _acc["t"] = time.time()
+    for mes in sujos:
+        try:
+            banco.db_lila().collection(COL_ACESSOS).document(mes).set({"dias": _acc["meses"].get(mes, {})}, timeout=banco.TIMEOUT)
+        except Exception:  # noqa: BLE001
+            _acc["sujo"].add(mes)
+
+
+def _origem(ref: str) -> str:
+    r = (ref or "").lower()
+    if "instagram" in r or r == "ig":
+        return "instagram"
+    if "whatsapp" in r or "wa.me" in r:
+        return "whatsapp"
+    return "direto" if not r else "outro"
+
+
+@router.post("/api/lila-publico/visita", include_in_schema=False)
+async def visita(request: Request):
+    try:
+        c = await request.json()
+    except Exception:  # noqa: BLE001
+        c = {}
+    import lila_ajustes as AJ
+    hoje = AJ.agora_local().date().isoformat()
+    with _acc["lock"]:
+        dia = _mes_acessos(hoje[:7]).setdefault(hoje, {k: 0 for k in CAMPOS_ACESSO})
+        dia["visitas"] = dia.get("visitas", 0) + 1
+        if c.get("novo"):
+            dia["unicos"] = dia.get("unicos", 0) + 1
+        via = "app" if c.get("via") == "app" else "link"
+        dia[via] = dia.get(via, 0) + 1
+        o = _origem(str(c.get("ref") or ""))
+        dia[o] = dia.get(o, 0) + 1
+        _acc["sujo"].add(hoje[:7])
+    threading.Thread(target=_gravar_acessos, daemon=True).start()
+    return {"ok": True}
+
+
+@router.get("/api/atelier/acessos")
+def acessos(request: Request):
+    import lila_ajustes as AJ
+    atelier._ctx(request)
+    hoje = AJ.agora_local().date()
+    meses = sorted({(hoje - timedelta(days=i)).isoformat()[:7] for i in range(60)})
+    dias = {}
+    for m in meses:
+        dias.update(_mes_acessos(m))
+    serie = []
+    for i in range(29, -1, -1):
+        d = (hoje - timedelta(days=i)).isoformat()
+        serie.append({"dia": d, **{k: (dias.get(d) or {}).get(k, 0) for k in CAMPOS_ACESSO}})
+
+    def soma(n):
+        out = {k: 0 for k in CAMPOS_ACESSO}
+        for i in range(n):
+            for k in CAMPOS_ACESSO:
+                out[k] += (dias.get((hoje - timedelta(days=i)).isoformat()) or {}).get(k, 0)
+        return out
+    return {"hoje": soma(1), "d7": soma(7), "d30": soma(30), "serie": serie}

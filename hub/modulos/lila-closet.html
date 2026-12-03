@@ -717,11 +717,11 @@ const copiarTxt = async (t) => { try { await navigator.clipboard.writeText(t); o
 function telaProspects(m) {
   S.prosSub = S.prosSub || "conversas";
   const naoLidos = S.e.prospects.filter((p) => !p.lido && (p.origem || (p.mensagens || []).length)).length;
-  m.innerHTML = `<section class="painel vidro ig-painel"><div class="subnav">${[["conversas", `💬 Conversas${naoLidos ? ` (${naoLidos})` : ""}`], ["caixa", "Funil"], ["catalogo", "Catálogo da bio"]].map(([k, r]) => `<button type="button" data-ps="${k}" class="${S.prosSub === k ? "ativo" : ""}">${r}</button>`).join("")}</div>
+  m.innerHTML = `<section class="painel vidro ig-painel"><div class="subnav">${[["conversas", `💬 Conversas${naoLidos ? ` (${naoLidos})` : ""}`], ["caixa", "Funil"], ["catalogo", "Catálogo da bio"], ["acessos", "📈 Acessos"]].map(([k, r]) => `<button type="button" data-ps="${k}" class="${S.prosSub === k ? "ativo" : ""}">${r}</button>`).join("")}</div>
     <div id="prosCorpo"></div></section>`;
   $$("[data-ps]", m).forEach((b) => (b.onclick = () => { S.prosSub = b.dataset.ps; telaProspects(m); }));
   const c = $("#prosCorpo");
-  ({ conversas: prosConversas, caixa: prosCaixa, catalogo: prosCatalogo }[S.prosSub] || prosConversas)(c, m);
+  ({ conversas: prosConversas, caixa: prosCaixa, catalogo: prosCatalogo, acessos: prosAcessos }[S.prosSub] || prosConversas)(c, m);
 }
 /* ══════ CONVERSAS — Instagram Direct + app da cliente + pedidos da bio, numa caixa só (estilo CX) ══════ */
 const CANAL = { instagram: ["📩", "Instagram"], app: ["📱", "App"], bio: ["🔗", "Bio"] };
@@ -745,6 +745,23 @@ function layoutConv() {
   if (!salvo.length) try { salvo = JSON.parse(ls.get(LAYOUT_CONV, "[]")) || []; } catch (_) {}
   return Object.entries(PAIN_CONV).map(([id, d]) => ({ id, ...d, ...(salvo.find((l) => l.id === id) || {}) }));
 }
+/* Acessos ao link /lila e ao app instalado (contados pelo próprio app, 1 por abertura) */
+async function prosAcessos(c) {
+  c.innerHTML = `<div class="vazio">Carregando acessos…</div>`;
+  let r;
+  try { r = await A.api(API + "/acessos"); } catch (e) { c.innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
+  const k = (rot, v, cor, sub) => `<div class="kpi" style="--c:${cor}"><small>${rot}</small><b>${v}</b>${sub ? `<span style="font-size:.72rem;color:var(--txt3)">${sub}</span>` : ""}</div>`;
+  const max = Math.max(1, ...r.serie.map((d) => d.visitas));
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "—");
+  c.innerHTML = `<div class="kpis" style="margin-bottom:14px">${k("Hoje", r.hoje.visitas, "#d62976", `${r.hoje.unicos} pessoa(s)`)}${k("7 dias", r.d7.visitas, "#8b5cf6", `${r.d7.unicos} pessoa(s)`)}${k("30 dias", r.d30.visitas, "#3797f0", `${r.d30.unicos} pessoa(s)`)}${k("Pelo app instalado", pct(r.d30.app, r.d30.visitas), "#16a34a", "dos acessos em 30 dias")}</div>
+    <div class="cartao" style="padding:14px"><h3 style="margin:0 0 10px;font-size:.95rem">Últimos 30 dias</h3>
+      <div style="display:flex;align-items:flex-end;gap:3px;height:140px">${r.serie.map((d) => `<div title="${d.dia.split("-").reverse().join("/")}: ${d.visitas} acesso(s), ${d.unicos} pessoa(s)" style="flex:1;min-width:4px;height:${Math.max(2, (d.visitas / max) * 100)}%;border-radius:4px 4px 0 0;background:linear-gradient(180deg,#d62976,#8b5cf6)"></div>`).join("")}</div>
+      <div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--txt3);margin-top:4px"><span>${r.serie[0].dia.split("-").reverse().slice(0, 2).join("/")}</span><span>hoje</span></div></div>
+    <div class="cartao" style="padding:14px;margin-top:12px"><h3 style="margin:0 0 8px;font-size:.95rem">De onde vieram (30 dias)</h3>
+      <table class="tabela"><tbody>${[["Instagram (link da bio)", r.d30.instagram], ["WhatsApp", r.d30.whatsapp], ["Direto / app", r.d30.direto], ["Outros sites", r.d30.outro]].map(([n, v]) => `<tr><td>${n}</td><td style="text-align:right"><b>${v}</b> <small style="color:var(--txt3)">${pct(v, r.d30.visitas)}</small></td></tr>`).join("")}</tbody></table>
+      <p class="dica" style="margin-bottom:0">Acessos = vezes que o link ou o app foi aberto. Pessoas = aparelhos diferentes no dia. Os números são gravados a cada 10 minutos.</p></div>`;
+}
+
 function prosConversas(el) {
   S.convFiltro = S.convFiltro || "todas";
   const base = S.e.prospects.filter((p) => (p.mensagens || []).length || p.codigo || p.origem === "bio");

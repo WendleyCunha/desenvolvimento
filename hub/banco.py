@@ -288,9 +288,23 @@ def lila_no_banco_novo() -> bool:
     return lila_tem_banco() and os.environ.get("LILA_BANCO", "").strip().lower() == "novo"
 
 
+_lila = {"pronto": False, "gancho": None, "trava": threading.Lock()}
+
+
 def db_lila():
-    """Banco da Lila: o próprio (depois de copiado e ligado) ou o de sempre."""
-    return _Banco(_cliente_extra("FIRESTORE_CREDS_LILA")) if lila_no_banco_novo() else db()
+    """Banco da Lila: o próprio (depois de copiado e ligado) ou o de sempre.
+    Na PRIMEIRA vez que o banco próprio é usado (logo depois de ligar LILA_BANCO=novo), o gancho copia tudo
+    do banco de sempre para o novo ANTES de qualquer leitura/gravação — assim nada escrito até a troca se perde.
+    Se a cópia falhar, a Lila não usa o banco novo vazio: responde 503 e tenta de novo na próxima vez."""
+    if not lila_no_banco_novo():
+        return db()
+    if not _lila["pronto"]:
+        with _lila["trava"]:
+            if not _lila["pronto"]:
+                if _lila["gancho"]:
+                    _lila["gancho"]()
+                _lila["pronto"] = True
+    return _Banco(_cliente_extra("FIRESTORE_CREDS_LILA"))
 
 
 def db_lila_novo():

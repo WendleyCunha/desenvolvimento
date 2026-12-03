@@ -1,7 +1,7 @@
 /* sw.js — deixa o hub instalável como app (celular e computador).
    Não guarda tela nem dado de ninguém: só o ícone, para mostrar um aviso
    quando abrir sem sinal. Servido em /lila/sw.js (só o app da Lila). */
-const CACHE = "lila-app-v2";
+const CACHE = "lila-app-v3";
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["/lila/app/icone-192.png"])).then(() => self.skipWaiting()));
 });

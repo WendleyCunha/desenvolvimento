@@ -52,3 +52,30 @@ def test_copia_tudo_sem_apagar(monkeypatch):
     assert M.ESTADO["colecoes"]["lila_config"]["fase"] == "já estava completa"
     assert M.ESTADO["colecoes"]["lila_encomendas"]["fase"] == "ok"
     assert len(orig["lila_encomendas"]) == 950                          # origem intacta
+
+
+def test_copia_na_troca_uma_vez(monkeypatch):
+    import banco
+    import lila_migracao as M
+    orig = {"lila_encomendas": {"e1": {"v": 1}}, "lila_prospects": {"p1": {"nome": "Ana"}}}
+    novo = {}
+
+    class _Doc:
+        def __init__(self, st, c, i): self.st, self.c, self.i = st, c, i
+        def get(self, timeout=None):
+            class R: pass
+            r = R(); r.exists = self.i in self.st.get(self.c, {}); return r
+        def set(self, d, timeout=None): self.st.setdefault(self.c, {})[self.i] = d
+
+    class _Col2(_Col):
+        def document(self, i): return _Doc(self.s, self.n, i) if self.n == "_migracao" else (self.n, i)
+
+    class _Cli2(_Cli):
+        def collection(self, n): return _Col2(self.s, n)
+    monkeypatch.setattr(banco, "db", lambda: _Cli2(orig))
+    monkeypatch.setattr(banco, "db_lila_novo", lambda: _Cli2(novo))
+    M.migrar_na_troca()
+    assert novo["lila_encomendas"] == orig["lila_encomendas"] and "lila" in novo["_migracao"], "copiou tudo e marcou"
+    orig["lila_encomendas"]["e2"] = {"v": 2}
+    M.migrar_na_troca()
+    assert "e2" not in novo["lila_encomendas"], "depois de marcado, não copia de novo (o banco novo é o que vale)"

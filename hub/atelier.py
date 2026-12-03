@@ -260,7 +260,7 @@ def estado(request: Request, fresco: int = 0):
     out = {"perm": p, "eu": {"login": u.get("login"), "nome": u.get("nome") or u.get("login"), "admin": bool(u.get("admin")),
                   "layouts": (u.get("preferencias") or {}).get("layouts") or {}},
            "hoje": hoje().isoformat(), "versao": BASE.versao, "leituras": BASE.leituras, "lido_em": BASE.em,
-           "cfg": BASE.cfg, "clientes": BASE.lista("clientes"), "encomendas": encs, "prospects": BASE.lista("prospects"),
+           "cfg": BASE.cfg, "clientes": BASE.lista("clientes"), "encomendas": encs, "prospects": [x for x in BASE.lista("prospects") if not x.get("visitante")],   # visitante do app que só abriu a conversa não aparece até escrever
            "cronograma": [t for t in BASE.lista("cronograma") if t.get("tipo_agenda", "Trabalho") != "Pessoal" or a.get("pessoal")],
            "const": {"etapas": R.ETAPAS, "medidas": R.DIC_MEDIDAS, "cat_gastos": R.CAT_GASTOS, "cat_receitas": R.CAT_RECEITAS,
                      "formas": R.FORMAS_PAGAMENTO, "formas_pedido": R.FORMAS_PEDIDO, "cat_pessoal": R.CAT_PESSOAL,

@@ -90,3 +90,19 @@ def test_token_de_cliente_nao_vale_no_hub():
     tk = LC.gerar_token("p1", "ABCDEF")
     assert LC.ler_token(tk)["p"] == "p1"
     assert not acesso.ler_token(tk) if hasattr(acesso, "ler_token") else True
+
+
+def test_conversa_direta_sem_codigo(cli, monkeypatch):
+    import lila_ajustes as AJ
+    c, b = cli
+    conf = AJ.cfg(); conf["horario"]["ativo"] = True
+    monkeypatch.setattr(AJ, "aberto_agora", lambda cc=None: False)
+    r = c.post("/api/lila-cliente/iniciar", json={})
+    assert r.status_code == 200 and r.json()["novo"] is True and LC.COOKIE in r.cookies
+    eu = c.get("/api/lila-cliente/eu").json()
+    assert eu["visitante"] is True and eu["mensagens"] and "fora" in [m.get("auto") for m in b.d["prospects"][next(iter(b.d["prospects"]))]["mensagens"]], \
+        "abriu a conversa → já recebe o aviso de fora do horário"
+    assert c.post("/api/lila-cliente/iniciar", json={}).json()["novo"] is False, "abrir de novo não cria outro contato"
+    assert c.post("/api/lila-cliente/mensagem", json={"texto": "Oi, quero um vestido", "req": "v1"}).status_code == 200
+    p = next(iter(b.d["prospects"].values()))
+    assert p["visitante"] is False and p["lido"] is False, "escreveu → aparece nas Conversas do atelier"

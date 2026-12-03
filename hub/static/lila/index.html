@@ -9,7 +9,7 @@
 <script>(function(){try{var t=localStorage.getItem("lila.tema");if(t)document.documentElement.setAttribute("data-tema",t);}catch(e){}})();</script>
 <link rel="icon" href="/lila/app/icone-192.png">
 <link rel="manifest" href="/lila/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/lila/app/icone-180.png">
+<link rel="apple-touch-icon" href="/lila/app/icone-m-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lila Closet">
@@ -371,6 +371,13 @@ const noInsta = /Instagram|FBAN|FBAV|FB_IAB|Line\/|; wv\)|WhatsApp/i.test(ua);
 const androidNaoChrome = /Android/i.test(ua) && !noInsta && (/SamsungBrowser|MiuiBrowser|XiaoMi|OPR\/|EdgA|Firefox|HuaweiBrowser|HeyTapBrowser|YaBrowser|UCBrowser|VivoBrowser|Brave/i.test(ua) || !/Chrome\//.test(ua));
 const naChrome = "intent://" + location.host + "/lila/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.origin + "/lila/") + ";end";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/lila/sw.js", { scope: "/lila/" }).catch(() => {});
+/* conta o acesso (1 por abertura): link ou app instalado, de onde veio e se é a 1ª vez do aparelho hoje */
+(() => { try {
+  const hoje = new Date().toISOString().slice(0, 10), novo = ler("visto_dia") !== hoje; gravar("visto_dia", hoje);
+  const q = new URLSearchParams(location.search), ref = q.get("utm_source") || q.get("ref") || document.referrer || "";
+  fetch("/api/lila-publico/visita", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+    body: JSON.stringify({ via: instalado ? "app" : "link", novo, ref: instalado ? "" : ref }) }).catch(() => {});
+} catch (_) {} })();
 let pedido = null;
 if (!instalado) $("#appBx").hidden = false;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); pedido = e; });
@@ -421,9 +428,19 @@ function telaLogin(alvo, titulo) {
   $("#lgPedir", alvo).onclick = (e) => { e.preventDefault(); ir("vitrine"); formulario(null); };
   $("#lgZap", alvo).onclick = (e) => { e.preventDefault(); if (V.perfil.whatsapp) location.href = `https://wa.me/${V.perfil.whatsapp}?text=${encodeURIComponent("Oi! Quero o código para entrar no app da Lila 💛")}`; };
 }
+let iniciando = false;
 function desenharMsg() {
   const alvo = $("#vMsg");
-  if (!EU) return telaLogin(alvo, "Mensagens");
+  if (!EU) {   // conversa direta: sem celular nem código — abriu, já entra e recebe a saudação / aviso de horário
+    if (OP().chat === false) return telaLogin(alvo, "Mensagens");
+    if (!iniciando) {
+      iniciando = true;
+      alvo.innerHTML = `<div class="area" style="text-align:center;color:var(--txt2);padding:40px 16px">Abrindo a conversa…</div>`;
+      api("/api/lila-cliente/iniciar", { method: "POST", body: {} }).then(() => carregarEu(false))
+        .catch(() => telaLogin(alvo, "Mensagens")).finally(() => { iniciando = false; });
+    }
+    return;
+  }
   let ult = "";
   const linhas = EU.mensagens.map((m) => { const h = fmtH(m.em), dia = h.slice(0, 6); const sep = dia !== ult ? `<div class="hora">${esc(h)}</div>` : ""; ult = dia;
     return sep + `<div class="bal ${m.de === "cliente" ? "eu" : "ela"}">${m.fotos.map((f) => `<img src="${esc(f)}" alt="">`).join("")}${esc(m.texto)}</div>`; }).join("");
@@ -440,7 +457,7 @@ function desenharMsg() {
 const ETP_BIO = { novo: "Recebido — vou te chamar 💛", conversa: "Conversando", orcamento: "Orçamento enviado", ganho: "Virou pedido ✅", perdido: "Encerrado" };
 function desenharArea() {
   const alvo = $("#vArea");
-  if (!EU) return telaLogin(alvo, "Minha área");
+  if (!EU || EU.visitante) return telaLogin(alvo, "Minha área");
   const b = EU.pedido_bio;
   alvo.innerHTML = `<div class="area"><h2>Olá, ${esc(EU.primeiro_nome)} 💛</h2><p class="sub">Seus pedidos com a Lila Closet</p>
     ${EU.pedidos.map((p) => `<div class="cartao"><h3>${esc(p.peca)}</h3><div style="color:var(--txt2);font-size:13px">${esc(p.etapa_txt)}</div>

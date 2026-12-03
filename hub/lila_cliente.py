@@ -210,6 +210,45 @@ async def entrar(request: Request):
     return resp
 
 
+def saudacao(c: dict | None = None) -> list[tuple[str, str]]:
+    """O que a cliente recebe no instante em que abre a conversa (sem precisar escrever nada)."""
+    c = c or AJ.cfg()
+    out = []
+    if c["bot"]["boas_vindas_ativo"] and c["bot"]["boas_vindas"].strip():
+        out.append(("boas_vindas", c["bot"]["boas_vindas"].replace("{nome}", "tudo bem").replace(", tudo bem!", "!")))
+    if c["horario"]["ativo"] and not AJ.aberto_agora(c):
+        out.append(("fora", c["horario"]["msg_fora"].replace("{horario}", AJ.texto_horario(c))))
+    if not out:   # robô desligado: ainda assim a cliente sabe que pode escrever e quando costuma ter resposta
+        h = AJ.texto_horario(c) if c["horario"]["ativo"] else ""
+        out.append(("boas_vindas", "Oi! 💛 Escreva sua mensagem aqui que a Lila responde" + (f" — atendimento {h}." if h else " assim que puder.")))
+    return out
+
+
+@router.post("/api/lila-cliente/iniciar")
+def iniciar(request: Request):
+    """Conversa direta, sem celular nem código: abriu a aba Mensagens → já entra e recebe a saudação
+    (ou o aviso de fora do horário). Quem já tem sessão só continua."""
+    c = AJ.cfg()
+    if not c["app"]["ativo"] or not c["app"]["chat"]:
+        raise HTTPException(403, "As mensagens pelo app estão desligadas. Fale com o atelier pelo WhatsApp.")
+    V._base_pronta()
+    d = ler_token(request.cookies.get(COOKIE))
+    if d:
+        p = atelier.BASE.get("prospects", str(d["p"]))
+        if p and str(p.get("codigo") or "") == d.get("k"):
+            return {"ok": True, "novo": False}
+    _limitar(request, maximo=6, janela=3600)
+    agora = _agora()
+    msgs = [{"de": "lila", "canal": "app", "texto": t, "em": agora, "auto": tipo} for tipo, t in saudacao(c)]
+    cod = novo_codigo()
+    pid = atelier.BASE.add("prospects", {"nome": "Visitante do app", "telefone": "", "instagram": "", "origem": "app", "visitante": True,
+                                         "etapa": "novo", "lido": True, "codigo": cod, "mensagens": msgs, "criado_em": atelier.agora(),
+                                         "_criado_em": atelier._now_iso(), "atualizado_em": agora, "ultima_msg_em": agora})
+    resp = JSONResponse({"ok": True, "novo": True})
+    abrir_sessao(resp, request, pid, cod)
+    return resp
+
+
 @router.post("/api/lila-cliente/sair")
 def sair():
     resp = JSONResponse({"ok": True})
@@ -226,7 +265,8 @@ def eu(request: Request):
     return {"opcoes": {"chat": c["app"]["chat"], "fotos": c["app"]["fotos_no_chat"], "mostrar_pedidos": c["app"]["mostrar_pedidos"],
                        "push": c["notificacoes"]["push_cliente"], "horario": {"mostrar": c["horario"]["ativo"] and c["horario"]["mostrar_status"],
                                                                               "aberto": AJ.aberto_agora(c), "texto": AJ.texto_horario(c)}},
-            "nome": p.get("nome"), "primeiro_nome": str(p.get("nome") or "").split(" ")[0], "codigo": p.get("codigo") if c["app"]["mostrar_codigo"] else "",
+            "visitante": p.get("nome") == "Visitante do app" and not p.get("telefone"),   # conversa sem login: pedidos pedem o código
+            "nome": p.get("nome"), "primeiro_nome": "" if p.get("nome") == "Visitante do app" else str(p.get("nome") or "").split(" ")[0], "codigo": p.get("codigo") if c["app"]["mostrar_codigo"] else "",
             "telefone": p.get("telefone"), "pedido_bio": {"modelo": p.get("modelo_titulo") or "", "desconto_pct": p.get("desconto_pct") or 0,
                                                           "etapa": p.get("etapa") or "novo", "foto": f"/api/lila-cliente/foto/{p['foto_id']}" if p.get("foto_id") else ""},
             "pedidos": pedidos_do_contato(p) if c["app"]["mostrar_pedidos"] else [], "mensagens": msgs,
@@ -263,7 +303,7 @@ async def mensagem_cliente(request: Request):
     lista = list(p.get("mensagens") or []) + [m]
     for tipo, txt in AJ.respostas_robo({**p, "mensagens": lista}, texto, "app"):     # boas-vindas / fora do horário / perguntas frequentes
         lista.append({"de": "lila", "canal": "app", "texto": txt, "em": _agora(), "auto": tipo})
-    mud = {"mensagens": lista[-200:], "lido": False, "ultima_msg_em": m["em"], "atualizado_em": m["em"]}
+    mud = {"mensagens": lista[-200:], "lido": False, "ultima_msg_em": m["em"], "atualizado_em": m["em"], "visitante": False}
     if not p.get("foto_id") and fotos:
         mud["foto_id"] = fotos[0]
     atelier.BASE.upd("prospects", p["id"], mud)

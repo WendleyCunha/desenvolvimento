@@ -26,7 +26,7 @@ import banco
 
 router = APIRouter()
 
-EXTRAS = ["lila_config", "lila_fotos", "lila_instagram_eventos"]
+EXTRAS = ["lila_config", "lila_fotos", "lila_instagram_eventos", "lila_acessos"]
 _trava = threading.Lock()
 ESTADO: dict = {"rodando": False, "fase": "parado", "inicio": "", "fim": "", "erro": "", "colecoes": {}, "contagem": {}}
 
@@ -95,6 +95,28 @@ def _rodar(forcar: bool):
         ESTADO["fim"] = _agora()
 
 
+MARCA = ("_migracao", "lila")
+
+
+def migrar_na_troca():
+    """Chamado por banco.db_lila() na 1ª vez com LILA_BANCO=novo: se o banco novo ainda não recebeu a cópia
+    final, copia TUDO agora (sobrescrevendo pelo mesmo id) e marca como feito. O banco de sempre fica intacto."""
+    novo = banco.db_lila_novo()
+    if novo.collection(MARCA[0]).document(MARCA[1]).get(timeout=30).exists:
+        return
+    ESTADO.update(rodando=True, fase="cópia final na troca de banco", inicio=_agora(), fim="", erro="", colecoes={})
+    _rodar(True)
+    if ESTADO.get("erro"):
+        raise banco.SemBanco("A Lila está mudando de banco e a cópia não terminou (" + ESTADO["erro"][:120] + "). Tente em alguns minutos.")
+    falhas = [c for c, i in ESTADO["colecoes"].items() if str(i.get("fase", "")).startswith("DIFERENTE")]
+    if falhas:
+        raise banco.SemBanco("A cópia da Lila não conferiu em: " + ", ".join(falhas) + ". Nada foi trocado de verdade — avise o administrador.")
+    novo.collection(MARCA[0]).document(MARCA[1]).set({"feito_em": _agora(), "colecoes": ESTADO["colecoes"]}, timeout=60)
+
+
+banco._lila["gancho"] = migrar_na_troca
+
+
 def _exigir(request: Request):
     acesso.exigir_admin(request)
     if not banco.lila_tem_banco():
@@ -105,7 +127,16 @@ def _exigir(request: Request):
 def situacao(request: Request):
     acesso.exigir_admin(request)
     return {"banco_novo_configurado": banco.lila_tem_banco(), "projeto_novo": banco.projeto_extra("FIRESTORE_CREDS_LILA"),
-            "lila_usando_banco_novo": banco.lila_no_banco_novo(), "colecoes": colecoes(), **ESTADO}
+            "lila_usando_banco_novo": banco.lila_no_banco_novo(), **ESTADO, "lista_colecoes": colecoes(), "chave": _diag_chave()}
+
+
+def _diag_chave() -> dict:
+    """Só o formato da chave colada no Render (nunca o conteúdo): ajuda a achar erro de colagem."""
+    import os
+    b = os.environ.get("FIRESTORE_CREDS_LILA", "").strip()
+    return {"tamanho": len(b), "comeca_com_chave": b[:1] == "{", "termina_com_chave": b[-1:] == "}",
+            "parece_nome_de_arquivo": b.lower().endswith(".json") and len(b) < 200, "tem_private_key": "private_key" in b,
+            "valida": bool(banco.projeto_extra("FIRESTORE_CREDS_LILA"))}
 
 
 @router.post("/api/admin/lila-banco/contar")
