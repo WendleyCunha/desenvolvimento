@@ -26,9 +26,16 @@
 html,body{min-height:100%}
 body{margin:0;background:var(--noite,#f6f1e6);color:var(--txt);font-family:var(--corpo,'Inter',system-ui,sans-serif);-webkit-tap-highlight-color:transparent}
 /* [v2] cara de APP: barra fixa no topo, tudo cabe na tela sem rolar */
-.pag{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:0 14px calc(14px + env(safe-area-inset-bottom))}
-.barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;margin:0 -14px 8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
-  background:linear-gradient(180deg,var(--noite) 70%,transparent)}
+.pag{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:0 14px calc(6px + env(safe-area-inset-bottom))}
+#obs{min-height:46px;height:46px}
+@media (max-height:680px){.topo h1{font-size:1.08rem}.topo p{font-size:.9rem}.topo p b{font-size:.98rem}.topo{padding-bottom:6px}
+  .abas{margin-bottom:6px}.abas button{padding:7px 8px}.cartao{padding:10px 12px}.cartao .campo,.linha2{margin-bottom:7px}.linha2 .num{padding:7px}
+  .linha2 .num .r small{display:none}.enviar{padding:12px}.ic-bt{width:34px;height:34px}}
+.barra{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 0 0}
+.topo{text-align:center;padding:2px 0 10px}
+.topo h1{font:700 1.3rem/1.2 var(--titulo);margin:0 0 4px;letter-spacing:.04em;text-transform:uppercase}
+.topo p{margin:0;color:var(--txt2);font-size:1.02rem}
+.topo p b{color:var(--ouro2);font-weight:700;font-size:1.12rem}
 .barra .tit{flex:1;min-width:0;line-height:1.15}
 .barra .tit b{display:block;font:700 1.02rem var(--titulo);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .barra .tit small{font-size:.74rem;color:var(--txt2)}
@@ -73,7 +80,9 @@ body{margin:0;background:var(--noite,#f6f1e6);color:var(--txt);font-family:var(-
 .linha2 .num{flex-direction:column;align-items:stretch;gap:6px;margin:0;padding:10px}
 .linha2 .num .r{text-align:center}
 .linha2 .passo{justify-content:center}
-.linha2 .passo input{width:50px}
+.linha2 .passo input{width:46px;height:36px}
+.linha2 .passo button{width:36px;height:36px}
+.linha2 .num .r small{font-size:.7rem}
 .mes{display:flex;flex-direction:column;justify-content:center;gap:0;padding:8px 12px;border-radius:14px;margin:0;
   background:rgba(var(--ouro-rgb),.08);border:1px solid rgba(var(--ouro-rgb),.3)}
 .linha2 .part{margin:0;padding:8px 10px;gap:8px}
@@ -205,10 +214,13 @@ html:not([data-claro]) .erro{color:#ff9aac}
 <body>
 <div class="pag">
   <header class="barra">
-    <div class="tit"><b>Relatório de Serviço de Campo</b><small>Congregação <b>Parque Aliança</b> · 72249</small></div>
     <button type="button" class="ic-bt" id="btTema" aria-label="Claro ou escuro"></button>
     <button type="button" class="ic-bt" id="btMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="ponto" id="menuPonto" hidden></span></button>
   </header>
+  <div class="topo">
+    <h1>Relatório de Serviço de Campo</h1>
+    <p>Congregação <b>Parque Aliança</b> · 72249</p>
+  </div>
 
   <nav class="abas vidro" id="abas">
     <button type="button" data-aba="rel" class="ativo"></button>
@@ -232,8 +244,7 @@ html:not([data-claro]) .erro{color:#ff9aac}
         <div class="num"><div class="r"><b>Horas</b><small>pioneiros e missionários</small></div>
           <div class="passo"><button type="button" data-d="-1" data-c="horas">−</button><input id="horas" inputmode="numeric" value="0"><button type="button" data-d="1" data-c="horas">+</button></div></div>
       </div>
-      <button type="button" class="obs-bt" id="obsBt">＋ Observação para o secretário (opcional)</button>
-      <label class="campo oculto" id="obsCampo">Observações<textarea id="obs" rows="2" maxlength="600" placeholder="Algo que o secretário precisa saber"></textarea></label>
+      <label class="campo" id="obsCampo">Observações (opcional)<textarea id="obs" rows="2" maxlength="600" placeholder="Algo que o secretário precisa saber"></textarea></label>
       <button type="submit" class="btn enviar" id="btEnviar">Enviar relatório</button>
       <div class="erro" id="erro"></div>
     </form>
@@ -316,7 +327,7 @@ function abrirMenu() {
   ls.set("wd.rel.menuVisto", "1"); pontoMenu();
   const nome = ls.get("wd.rel.nome", "");
   const F = folha(`<div class="fcab"><b>Menu</b><button type="button" data-x aria-label="Fechar">×</button></div>
-    <div class="desig"><small>Em breve</small><b>Minha designação</b><span>${nome ? `Quando o seu relatório for identificado (${esc(nome.split(" ")[0])}), suas designações da reunião aparecem aqui.` : "Envie o relatório com o seu nome: quando ele for identificado, suas designações da reunião aparecem aqui."}</span></div>
+    <div class="desig"><small>Em breve</small><b>Minha designação</b><span>${nome ? `Quando o seu relatório for identificado (${esc(nome.split(" ")[0])}), suas designações da reunião aparecem aqui — e você confirma que recebeu.` : "Envie o relatório com o seu nome: quando ele for identificado, suas designações da reunião aparecem aqui — e você confirma que recebeu."}</span></div>
     <div id="menuInstalar"></div>
     <button type="button" class="item-menu" id="mLemb">${svg("sino")} Lembrete do relatório todo mês</button>
     <button type="button" class="item-menu" id="mAn">${svg("documento")} Ver anúncios</button>
@@ -394,7 +405,6 @@ const part = $("#part");
 const setPart = (v) => { part.classList.toggle("on", v); part.setAttribute("aria-checked", v); };
 part.onclick = () => setPart(!part.classList.contains("on"));
 setPart(true);   // padrão: já vem marcado
-$("#obsBt").onclick = () => { $("#obsCampo").classList.remove("oculto"); $("#obsBt").hidden = true; $("#obs").focus(); };
 part.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); part.onclick(); } };
 document.querySelectorAll(".passo button").forEach((b) => (b.onclick = () => {
   const i = $("#" + b.dataset.c), max = b.dataset.c === "horas" ? 400 : 99;
@@ -578,7 +588,6 @@ function pedirFaltando(pd, primeiro) {
 function voltar() {
   $("#ok").classList.add("oculto"); $("#form").classList.remove("oculto");
   $("#form").reset(); setPart(true); $("#estudos").value = 0; $("#horas").value = 0;
-  $("#obsCampo").classList.add("oculto"); $("#obsBt").hidden = false;
   $("#nome").value = ls.get("wd.rel.nome", ""); erro("");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
