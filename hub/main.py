@@ -351,7 +351,7 @@ async def _erro_inesperado(request: Request, exc: Exception):
         return JSONResponse({"detail": str(exc)}, status_code=503)
     if banco.eh_cota(exc):
         p = request.url.path
-        if not (banco.lila_no_banco_novo() and p.startswith(("/lila", "/api/lila-publico", "/api/lila-cliente", "/api/atelier"))):
+        if not _livre_sem_cota(p):
             banco.marcar_sem_cota()      # a cota que acabou é a do banco de sempre
         return JSONResponse({"detail": banco.MSG_COTA}, status_code=503)
     nome = type(exc).__name__
@@ -366,12 +366,23 @@ async def _erro_inesperado(request: Request, exc: Exception):
     return JSONResponse({"detail": f"Erro no servidor: {nome}: {msg}{dica}"}, status_code=500)
 # Serviço da ORIGEM SEPARADA do módulo Web (WEB_PROXY_ORIGEM): ali só o modo hub
 # responde. Nada do hub (telas, API, login) existe nesse endereço.
+LILA_ROTAS = ("/lila", "/api/lila-publico", "/api/lila-cliente", "/api/atelier", "/m/lila-closet")
+# núcleo no banco próprio: entrar, o menu, a marca e as próprias configurações não dependem do banco de sempre
+NUCLEO_ROTAS = ("/login", "/api/auth", "/api/eu", "/api/modulos", "/api/marca", "/api/diag", "/favicon", "/manifest", "/sw.js")
+
+
+def _livre_sem_cota(p: str) -> bool:
+    """Endereços que NÃO usam o banco de sempre (continuam funcionando quando a cota dele acaba)."""
+    if banco.lila_no_banco_novo() and p.startswith(LILA_ROTAS):
+        return bool(banco.nucleo_proprio()) or p.startswith(("/lila", "/api/lila-publico", "/api/lila-cliente"))
+    return banco.nucleo_proprio() and (p == "/" or p.startswith(NUCLEO_ROTAS))
+
+
 @app.middleware("http")
 async def _banco_sem_cota(request: Request, call_next):
     """Cota do Firestore estourada: responde na hora (sem prender o servidor esperando o Google)."""
     p = request.url.path
-    lila_livre = banco.lila_no_banco_novo() and p.startswith(("/lila", "/api/lila-publico", "/api/lila-cliente", "/api/atelier"))
-    if banco.sem_cota() and not lila_livre and not p.startswith("/static/") and p not in ("/api/diag", "/healthz", "/_stcore/health"):
+    if banco.sem_cota() and not _livre_sem_cota(p) and not p.startswith("/static/") and p not in ("/api/diag", "/healthz", "/_stcore/health"):
         if p.startswith("/api/") or "json" in (request.headers.get("accept") or ""):
             return JSONResponse({"detail": banco.MSG_COTA}, status_code=503)
         return HTMLResponse(_PAGINA_COTA, status_code=503, headers={"Retry-After": "1800"})
@@ -663,7 +674,7 @@ def arquivo_do_modulo(slug: str, caminho: str, request: Request):
 
 @app.get("/api/diag")
 def diag(request: Request):
-    u = None if banco.sem_cota() else acesso.usuario_da_requisicao(request)
+    u = None if (banco.sem_cota() and not banco.nucleo_proprio()) else acesso.usuario_da_requisicao(request)
     resultado = {
         "versao": VERSAO,
         "no_ar_ha_seg": int(time.time() - _inicio),
@@ -675,6 +686,7 @@ def diag(request: Request):
     if u and u.get("admin"):
         resultado["modulos_internos"] = [m["id"] for m in modulos_internos()]
         resultado["sistemas_externos"] = [s["id"] for s in sistemas_externos()]
+    resultado["nucleo"] = banco.estado_nucleo()
     if banco.sem_cota():
         resultado["firestore"] = "cota diária estourada (429) — volta ~5h de Brasília"
         resultado["vigia"] = banco.estado_vigia()

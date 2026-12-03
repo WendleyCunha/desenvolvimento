@@ -312,9 +312,71 @@ def db_lila_novo():
     return _Banco(_cliente_extra("FIRESTORE_CREDS_LILA"))
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# NÚCLEO (tela inicial): login, usuários e empresas — o que o hub precisa para ABRIR.
+# Com NUCLEO_BANCO=lila (usa a chave da Lila) ou NUCLEO_BANCO=novo (FIRESTORE_CREDS_NUCLEO), o núcleo sai do banco
+# de sempre: se a cota dele acabar, ainda dá para entrar, ver o menu e usar a Lila. Na 1ª vez, copia
+# hub_usuarios e hub_empresas do banco de sempre (mesmos ids) e marca _migracao/nucleo; se a cópia falhar, nada troca.
+# ══════════════════════════════════════════════════════════════════════════════
+COLECOES_NUCLEO = ("hub_usuarios", "hub_empresas")
+_nucleo = {"pronto": False, "trava": threading.Lock(), "erro": ""}
+
+
+def nucleo_modo() -> str:
+    m = os.environ.get("NUCLEO_BANCO", "").strip().lower()
+    if m == "lila" and lila_tem_banco():
+        return "lila"
+    if m == "novo" and os.environ.get("FIRESTORE_CREDS_NUCLEO", "").strip():
+        return "novo"
+    return ""
+
+
+def nucleo_proprio() -> bool:
+    return bool(nucleo_modo())
+
+
+def _nucleo_cliente():
+    return _cliente_extra("FIRESTORE_CREDS_LILA" if nucleo_modo() == "lila" else "FIRESTORE_CREDS_NUCLEO")
+
+
+def _migrar_nucleo():
+    novo, velho = _nucleo_cliente(), _cliente()
+    marca = novo.collection("_migracao").document("nucleo")
+    if marca.get(timeout=30).exists:
+        return
+    contas = {}
+    for col in COLECOES_NUCLEO:
+        n = 0
+        for d in velho.collection(col).stream(timeout=120):
+            novo.collection(col).document(d.id).set(d.to_dict() or {}, timeout=60)
+            n += 1
+        contas[col] = n
+    for col, n in contas.items():
+        if n and sum(1 for _ in novo.collection(col).stream(timeout=120)) < n:
+            raise SemBanco(f"A cópia do núcleo não conferiu em {col}. Nada foi trocado.")
+    import datetime as dt
+    marca.set({"feito_em": dt.datetime.now(dt.timezone.utc).isoformat(), "colecoes": contas}, timeout=30)
+
+
 def db_global():
-    """Firestore sem prefixo — só para o que é do hub inteiro (usuários e empresas)."""
-    return _cliente()
+    """Firestore sem prefixo — só para o que é do hub inteiro (usuários e empresas): o NÚCLEO."""
+    if not nucleo_proprio():
+        return _cliente()
+    if not _nucleo["pronto"]:
+        with _nucleo["trava"]:
+            if not _nucleo["pronto"]:
+                try:
+                    _migrar_nucleo()
+                except Exception as e:  # noqa: BLE001
+                    _nucleo["erro"] = f"{type(e).__name__}: {str(e)[:200]}"
+                    raise SemBanco("O núcleo do hub está mudando de banco e a cópia não terminou. Tente em alguns minutos.") from e
+                _nucleo["pronto"] = True
+                _nucleo["erro"] = ""
+    return _nucleo_cliente()
+
+
+def estado_nucleo() -> dict:
+    return {"modo": nucleo_modo() or "banco de sempre", "pronto": _nucleo["pronto"], "erro": _nucleo["erro"]}
 
 
 class _PorEmpresa:
