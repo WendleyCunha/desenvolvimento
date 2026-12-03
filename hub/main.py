@@ -505,6 +505,8 @@ app.include_router(erp.router)
 app.include_router(cargas_plano.router)   # ERP · planejamento de cargas (puxar pedidos, sugerir cargas)
 app.include_router(wlogistica.router)   # WLOGISTICA — armazém (montagem, doca, retorno, apontamentos)
 app.include_router(secretaria.router)
+import secretaria_partes   # [dez/2026] Secretário › Partes: designações automáticas
+secretaria_partes.ligar(app)
 app.include_router(tickets.router)
 app.include_router(promocoes.router)
 app.include_router(web_proxy.router)

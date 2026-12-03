@@ -66,6 +66,10 @@ ABAS: dict[str, dict] = {
                 _r("GET", f"{S}/lixeira", "ver"), _r("POST", f"{S}/lixeira/*/restaurar", "editar"), _r("DELETE", f"{S}/lixeira/*", "excluir"), _r("DELETE", f"{S}/lixeira", "excluir"),
                 _r("GET", f"{S}/pdf/s21/*", "ver"), _r("POST", f"{S}/importar-s21/ler", "ver"), _r("POST", f"{S}/importar-s21/aplicar", "editar")]},
             "anuncios": {"rotulo": "Anúncios", "campos": {}, "rotas": [_r("*", f"{S}/anuncios*")]},
+            "partes": {"rotulo": "Partes (designações automáticas)", "campos": {
+                "faz_parte": "Selo FAZ PARTE", "partes_nao": "Partes que a pessoa não faz", "designacoes": "Trocar pessoa de uma designação"},
+                "rotas": [_r("GET", f"{S}/partes", "ver"), _r("PUT", f"{S}/partes/config", "editar"),
+                          _r("POST", f"{S}/partes/*/gerar", "editar"), _r("PUT", f"{S}/partes/*/designacao", "editar")]},
             "fechamentos": {"rotulo": "Fechamentos", "campos": {}, "rotas": [
                 _r("POST", f"{S}/fechamentos/*", "editar"), _r("DELETE", f"{S}/fechamentos/*", "excluir"), _r("POST", f"{S}/visita/zip", "ver"),
                 _r("GET", f"{S}/anexos-visita*", "ver"), _r("POST", f"{S}/anexos-visita", "incluir"), _r("DELETE", f"{S}/anexos-visita*", "excluir")]},
