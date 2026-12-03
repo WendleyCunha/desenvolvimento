@@ -160,7 +160,7 @@ html[data-claro] .aviso.ok{color:#065f46} html[data-claro] .aviso.mal{color:#9f1
 .pto{width:9px;height:9px;border-radius:50%;background:#3797f0;display:block}
 .conv-it{position:relative}
 .cv-arq{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;color:var(--txt3);opacity:.55;cursor:pointer}
-.cv-arq svg{width:16px;height:16px}
+.cv-arq svg,#cvArqs svg{width:14px;height:14px;flex:none}
 .conv-it:hover .cv-arq,.cv-arq:focus{opacity:1}
 .cv-arq:hover{background:rgba(var(--ouro-rgb),.14);color:var(--txt)}
 #cvArqs.on{background:rgba(var(--ouro-rgb),.18);border-color:rgba(var(--ouro-rgb),.5)}
@@ -769,7 +769,7 @@ async function prosAcessos(c) {
       <p class="dica" style="margin-bottom:0">Acessos = vezes que o link ou o app foi aberto. Pessoas = aparelhos diferentes no dia. Os números são gravados a cada 10 minutos.</p></div>`;
 }
 
-const ARQ = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>`;
+const ARQ = `<svg class="i" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>`;
 async function arquivarConv(pid, arq, el) {
   const p = S.e.prospects.find((x) => x.id === pid); if (!p) return;
   try { await api(`/prospects/${pid}`, { method: "PUT", body: { arquivada: arq } }, "");
@@ -789,7 +789,7 @@ function prosConversas(el) {
   if (S.convSel && !base.some((p) => p.id === S.convSel)) S.convSel = null;
   const p = S.convSel ? S.e.prospects.find((x) => x.id === S.convSel) : null;
   const corpoLista = `<div class="cvl-fil">${[["todas", "Todas"], ["naolidas", "Não lidas"], ["instagram", "📩"], ["app", "📱"], ["bio", "🔗"]].map(([k, r]) => `<button type="button" class="${S.convFiltro === k ? "on" : ""}" data-cf="${k}" title="${{ todas: "Todas", naolidas: "Não lidas", instagram: "Instagram", app: "App", bio: "Link da bio" }[k]}">${r}${k === "naolidas" ? ` ${base.filter((x) => !x.lido).length}` : ""}</button>`).join("")}</div>
-    ${S.convArq ? `<div class="cvl-arqtit">${ARQ.replace("<svg", '<svg width="16" height="16"')} <b>Arquivadas</b> · ${nArq}</div>` : ""}
+    ${S.convArq ? `<div class="cvl-arqtit">${ARQ} <b>Arquivadas</b> · ${nArq}</div>` : ""}
     <input class="entrada cvl-busca" id="cvBusca" placeholder="Buscar nome, @, telefone…" value="${esc(S.convBusca || "")}">
     <div class="conv-itens">${lista.map((x) => { const u = ultimaMsg(x), foto = fotoP(x.foto_id);
       return `<button type="button" class="conv-it ${x.id === S.convSel ? "sel" : ""}" data-cv="${x.id}">
