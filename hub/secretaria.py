@@ -75,7 +75,20 @@ CONFIG_PADRAO = {"limite_aux": R.LIMITE_AUX_PADRAO, "corte_dia": R.CORTE_DIA_PAD
                  "dia_meio": -1, "dia_fim": -1, "meta_regular": 600,
                  "its": ITS_PADRAO, "territorios_total": 0, "territorios_nao_trabalhados": 0, "visita_ultima": "",
                  "pedir_dados_publicador": True, "lembretes_ligado": True, "lembrete_hora": 9,
-                 "campos_publicador": ["data_nascimento", "data_batismo", "telefone_emergencia", "genero", "grupo"]}
+                 "campos_publicador": ["data_nascimento", "data_batismo", "telefone_emergencia", "genero", "grupo"],
+                 # notificação "relatório recebido" no aparelho de quem enviou (link ou app) — editável em Ajustes
+                 "aviso_recebido": {"ligado": True, "titulo": "Relatório recebido ✅",
+                                    "texto": "Obrigado, {primeiro_nome}! Seu relatório de {mes} chegou ao secretário.",
+                                    "segundos": 3}}
+
+
+def aviso_recebido(nome: str, mes: str, protocolo: str) -> dict:
+    """Mensagem da notificação de recebido, já com {nome}, {primeiro_nome}, {mes} e {protocolo} trocados."""
+    a = {**CONFIG_PADRAO["aviso_recebido"], **(BASE.config().get("aviso_recebido") or {})}
+    troca = {"nome": nome, "primeiro_nome": (nome.split() or [""])[0], "mes": mes, "protocolo": protocolo}
+    fmt = lambda t: re.sub(r"\{(\w+)\}", lambda m: troca.get(m.group(1), m.group(0)), str(t or ""))   # noqa: E731
+    return {"ligado": bool(a.get("ligado", True)), "titulo": fmt(a.get("titulo"))[:80] or "Relatório recebido",
+            "texto": fmt(a.get("texto"))[:300], "segundos": max(0, min(60, int(a.get("segundos") or 0)))}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1440,6 +1453,12 @@ async def salvar_config(request: Request):
         novo["lembretes_ligado"] = bool(c["lembretes_ligado"])
     if "lembrete_hora" in c:
         novo["lembrete_hora"] = _int(c["lembrete_hora"], 6, 21)
+    if isinstance(c.get("aviso_recebido"), dict):
+        a = c["aviso_recebido"]
+        novo["aviso_recebido"] = {"ligado": bool(a.get("ligado", True)),
+                                  "titulo": " ".join(str(a.get("titulo") or "").split())[:80] or CONFIG_PADRAO["aviso_recebido"]["titulo"],
+                                  "texto": str(a.get("texto") or "").strip()[:300] or CONFIG_PADRAO["aviso_recebido"]["texto"],
+                                  "segundos": _int(a.get("segundos", 3), 0, 60)}
     if "carta_cabecalho" in c:
         novo["carta_cabecalho"] = [str(x)[:120] for x in (c["carta_cabecalho"] or []) if str(x).strip()][:5]
     if "carta_assinaturas" in c:   # imagem PNG/JPG das assinaturas (base64), fica só no banco — nunca no código

@@ -331,13 +331,35 @@ $("#form").onsubmit = async (ev) => {
   if (nome.length < 3) { erro("Escreva seu nome completo."); $("#nome").focus(); return; }
   const corpo = { nome, participou: part.classList.contains("on"), estudos: +$("#estudos").value || 0, horas: +$("#horas").value || 0, observacoes: $("#obs").value.trim(), via: instalado ? "app" : "link" };
   const bt = $("#btEnviar"); bt.disabled = true; bt.textContent = "Enviando…";
+  // permissão de notificação pedida no próprio clique (o navegador só deixa perguntar com o toque da pessoa)
+  if ((!INFO || INFO.aviso_recebido !== false) && "Notification" in window && Notification.permission === "default") {
+    try { await Promise.race([Notification.requestPermission(), new Promise((ok) => setTimeout(ok, 15000))]); } catch (_) {}
+  }
   try {
     const r = await api("/api/relatorios-publico/enviar", { method: "POST", body: corpo });
     ls.set("wd.rel.nome", nome);   // sempre lembra o nome neste aparelho
     mostrarOk(r, corpo);
+    avisoRecebido(r.aviso, r.protocolo);
   } catch (e) { erro(e.message); }
   finally { bt.disabled = false; bt.textContent = "Enviar relatório"; }
 };
+
+/** Notificação "relatório recebido" (texto e tempo vêm de Secretário › Ajustes). Link ou app: notificação do
+    sistema quando permitida; sem permissão (ou iPhone fora do app), aparece um aviso na própria tela. */
+function avisoRecebido(a, protocolo) {
+  if (!a || !a.ligado) return;
+  setTimeout(async () => {
+    try {
+      if ("Notification" in window && Notification.permission === "granted" && "serviceWorker" in navigator) {
+        const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, n) => setTimeout(() => n(new Error("sw")), 4000))]);
+        await reg.showNotification(a.titulo || "Relatório recebido", { body: a.texto || "", tag: "recebido-" + (protocolo || ""),
+          icon: "/static/app/icone-192.png?v=2", badge: "/static/app/icone-192.png?v=2", data: { url: location.href } });
+        return;
+      }
+    } catch (_) { /* cai para o aviso na tela */ }
+    A.toast((a.titulo ? a.titulo + " — " : "") + (a.texto || ""), [], { cor: "var(--verde)" });
+  }, Math.max(0, +a.segundos || 0) * 1000);
+}
 
 function mostrarOk(r, c) {
   const ok = $("#ok"), primeiro = r.nome.split(" ")[0];

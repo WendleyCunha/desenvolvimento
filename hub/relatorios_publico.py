@@ -108,7 +108,11 @@ def _int(v, lo, hi) -> int:
 def info():
     ch = _mes_chave()
     idt = secretaria.identidade()
-    return {"mes_chave": ch, "mes": R.rotulo(ch), "congregacao": idt["nome"], "numero": idt["numero"]}
+    try:
+        aviso = bool(({**secretaria.CONFIG_PADRAO["aviso_recebido"], **(secretaria.BASE.config().get("aviso_recebido") or {})}).get("ligado", True))
+    except Exception:  # noqa: BLE001
+        aviso = True
+    return {"mes_chave": ch, "mes": R.rotulo(ch), "congregacao": idt["nome"], "numero": idt["numero"], "aviso_recebido": aviso}
 
 
 def _com_nome(txt: str) -> str:
@@ -164,8 +168,12 @@ async def enviar(request: Request):
         lembrete = {"passe": L.passe(mid), "nome": mid} if mid else None
     except Exception:  # noqa: BLE001
         lembrete = None
+    try:   # notificação "relatório recebido" (texto e tempo editáveis em Secretário › Ajustes)
+        aviso = secretaria.aviso_recebido(nome, R.rotulo(ch), ref.id[:6].upper())
+    except Exception:  # noqa: BLE001
+        aviso = None
     return {"ok": True, "nome": nome, "mes": R.rotulo(ch), "protocolo": ref.id[:6].upper(), "completar": completar,
-            "lembrete": lembrete}
+            "lembrete": lembrete, "aviso": aviso}
 
 
 @router.post("/api/relatorios-publico/completar")
