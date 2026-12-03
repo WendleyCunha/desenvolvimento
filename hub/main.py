@@ -63,6 +63,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import unicodedata
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 from html.parser import HTMLParser
@@ -597,6 +598,34 @@ def api_modulos(request: Request):
         itens = [{**x, "grupo": nome} if x.get("grupo") == GRUPO_PRINCIPAL else x for x in itens]
     return JSONResponse({"versao": VERSAO, "itens": itens, "usuario": acesso.publico(u),
                          "empresa": {"id": banco.empresa_atual(), "nome": e.get("nome") or banco.empresa_atual()}}, headers=SEM_CACHE)
+
+
+# LOGO DA EMPRESA: iniciais + estilo (Configurações → Aparência). O desenho é feito na tela (Aurora.marca).
+ESTILOS_LOGO = {"vidro", "grafite", "ouro", "aurora", "oceano", "esmeralda", "coral", "neon"}
+
+
+@app.get("/api/marca")
+def api_marca(request: Request):
+    acesso.exigir_usuario(request)
+    m = (acesso.EMPRESAS.obter(banco.empresa_atual()) or {}).get("marca") or {}
+    return JSONResponse({"iniciais": m.get("iniciais") or "", "estilo": m.get("estilo") or "vidro"}, headers=SEM_CACHE)
+
+
+@app.put("/api/marca")
+async def api_marca_salvar(request: Request):
+    acesso.exigir_admin(request)
+    c = await request.json()
+    ini = re.sub(r"[^A-Z0-9&]", "", unicodedata.normalize("NFD", str(c.get("iniciais") or "")).encode("ascii", "ignore").decode().upper())[:3]
+    est = c.get("estilo") if c.get("estilo") in ESTILOS_LOGO else "vidro"
+    eid = banco.empresa_atual()
+    e = dict(acesso.EMPRESAS.obter(eid) or {})
+    e["marca"] = {"iniciais": ini, "estilo": est} if ini else {}
+    if eid == banco.PRINCIPAL:
+        e.pop("modulos", None)   # a principal sempre tem todos (não grava o None calculado)
+        if e.get("nome") == "Empresa principal":
+            e.pop("nome", None)
+    acesso.EMPRESAS.salvar(eid, e)
+    return {"iniciais": ini, "estilo": est}
 
 
 @app.get("/m/{slug}")

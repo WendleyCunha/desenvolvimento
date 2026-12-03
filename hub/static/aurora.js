@@ -241,8 +241,56 @@
   /* Marca W "vidro claro": ladrilho branco, W lilás → azul, sombra suave (igual em todo o sistema). */
   const MARCA_SVG = (id) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Wendley Desenvolvimento"><defs><linearGradient id="IDt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9ecf5"/></linearGradient><linearGradient id="IDe" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#6d28d9"/></linearGradient><linearGradient id="IDd" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset=".5" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient><linearGradient id="IDb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><radialGradient id="IDh" cx=".5" cy=".95" r=".55"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".28"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></radialGradient><filter id="IDs" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#4c3fb0" flood-opacity=".22"/></filter><filter id="IDf" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#312e81" flood-opacity=".28"/></filter></defs><ellipse cx="60" cy="110" rx="40" ry="7" fill="url(#IDh)"/><rect x="10" y="8" width="100" height="100" rx="28" fill="url(#IDt)" filter="url(#IDs)"/><rect x="10.75" y="8.75" width="98.5" height="98.5" rx="27.3" fill="none" stroke="#fff" stroke-width="1.5"/><g filter="url(#IDf)" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M31 37 L45.5 79 L60 49" stroke="url(#IDe)" stroke-width="13"/><path d="M60 49 L74.5 79 L89 37" stroke="url(#IDd)" stroke-width="13"/></g><path d="M33 38 L44 70" stroke="url(#IDb)" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".9"/><path d="M62 50 L72 70" stroke="url(#IDb)" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".8"/><circle cx="89" cy="37" r="3.2" fill="#e0f2fe"/></svg>`.replace(/ID/g, id);
   let _marcaN = 0;
-  const atomo = (px = 44) => `<span class="atomo marca" style="--s:${px}px" aria-hidden="true">${MARCA_SVG("wm" + (++_marcaN))}</span>`;
-  const ATOMO_SVG = "data:image/svg+xml," + encodeURIComponent(MARCA_SVG("f"));
+  /* ══════ LOGO DA EMPRESA GERADO PELAS INICIAIS (Configurações → Aparência) ══════
+     Cada empresa escolhe 1–3 letras e um estilo; o sistema desenha o logo (vidro, brilho, sombra) e ele
+     substitui o W em todo o hub (menu, cabeçalhos, login, ícone da aba). Fica guardado na empresa. */
+  const ESTILOS_LOGO = {
+    vidro:     { nome: "Vidro",      fundo: ["#ffffff", "#e9ecf5"], letra: ["#8b5cf6", "#3b82f6"], borda: "#fff", sombra: "#4c3fb0" },
+    grafite:   { nome: "Grafite",    fundo: ["#3b414e", "#14171e"], letra: ["#ffffff", "#c9cfda"], borda: "rgba(255,255,255,.35)", sombra: "#000" },
+    ouro:      { nome: "Ouro",       fundo: ["#1f1a10", "#0b0a07"], letra: ["#f7e3a3", "#c48a12"], borda: "rgba(245,210,122,.55)", sombra: "#6b4a06" },
+    aurora:    { nome: "Aurora",     fundo: ["#8b5cf6", "#22d3ee"], letra: ["#ffffff", "#eef6ff"], borda: "rgba(255,255,255,.55)", sombra: "#4c3fb0" },
+    oceano:    { nome: "Oceano",     fundo: ["#3b82f6", "#1e3a8a"], letra: ["#ffffff", "#dbeafe"], borda: "rgba(255,255,255,.45)", sombra: "#1e3a8a" },
+    esmeralda: { nome: "Esmeralda",  fundo: ["#34d399", "#047857"], letra: ["#ffffff", "#ecfdf5"], borda: "rgba(255,255,255,.45)", sombra: "#065f46" },
+    coral:     { nome: "Coral",      fundo: ["#fb7185", "#f59e0b"], letra: ["#ffffff", "#fff7ed"], borda: "rgba(255,255,255,.5)", sombra: "#9a3412" },
+    neon:      { nome: "Neon",       fundo: ["#0b1020", "#05060a"], letra: ["#67e8f9", "#a78bfa"], borda: "rgba(103,232,249,.6)", sombra: "#22d3ee", brilho: true },
+  };
+  const limparIniciais = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9&]/g, "").toUpperCase().slice(0, 3);
+  function LOGO_SVG(iniciais, estilo, id) {
+    const e = ESTILOS_LOGO[estilo] || ESTILOS_LOGO.vidro, L = limparIniciais(iniciais) || "W";
+    const fs = L.length === 1 ? 62 : L.length === 2 ? 48 : 36, ls = L.length === 3 ? -1 : 0;
+    const glow = e.brilho ? `<filter id="IDg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` : "";
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="${esc(L)}"><defs>
+<linearGradient id="IDt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${e.fundo[0]}"/><stop offset="1" stop-color="${e.fundo[1]}"/></linearGradient>
+<linearGradient id="IDl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${e.letra[0]}"/><stop offset="1" stop-color="${e.letra[1]}"/></linearGradient>
+<linearGradient id="IDb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="IDh" cx=".5" cy=".95" r=".55"><stop offset="0" stop-color="${e.sombra}" stop-opacity=".3"/><stop offset="1" stop-color="${e.sombra}" stop-opacity="0"/></radialGradient>
+<filter id="IDs" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="${e.sombra}" flood-opacity=".25"/></filter>
+<filter id="IDf" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#000" flood-opacity=".25"/></filter>${glow}</defs>
+<ellipse cx="60" cy="110" rx="40" ry="7" fill="url(#IDh)"/>
+<rect x="10" y="8" width="100" height="100" rx="28" fill="url(#IDt)" filter="url(#IDs)"/>
+<path d="M38 9.5h44a27 27 0 0 1 27 27v4c-14-8-34-12-49-12S25 32.5 11 40.5v-4a27 27 0 0 1 27-27z" fill="url(#IDb)"/>
+<rect x="10.75" y="8.75" width="98.5" height="98.5" rx="27.3" fill="none" stroke="${e.borda}" stroke-width="1.5"/>
+<text x="60" y="${58 + fs * 0.36}" text-anchor="middle" font-family="'Space Grotesk','Inter',system-ui,sans-serif" font-weight="700" font-size="${fs}" letter-spacing="${ls}" fill="url(#IDl)" filter="url(#${e.brilho ? "IDg" : "IDf"})">${esc(L)}</text></svg>`.replace(/ID/g, id);
+  }
+  const lerMarca = () => { try { const m = JSON.parse(localStorage.getItem("wd.marca") || "null"); return m && m.iniciais ? m : null; } catch (_) { return null; } };
+  const svgDaMarca = (id) => { const m = lerMarca(); return m ? LOGO_SVG(m.iniciais, m.estilo, id) : MARCA_SVG(id); };
+  const atomo = (px = 44) => `<span class="atomo marca" style="--s:${px}px" aria-hidden="true">${svgDaMarca("wm" + (++_marcaN))}</span>`;
+  let ATOMO_SVG = "data:image/svg+xml," + encodeURIComponent(svgDaMarca("f"));
+  /** troca o W pelo logo da empresa em tudo o que já está na tela (e no ícone da aba) */
+  function aplicarMarca(m, gravar = true) {
+    if (gravar) { try { if (m && m.iniciais) localStorage.setItem("wd.marca", JSON.stringify({ iniciais: m.iniciais, estilo: m.estilo || "vidro" })); else localStorage.removeItem("wd.marca"); } catch (_) {} }
+    ATOMO_SVG = "data:image/svg+xml," + encodeURIComponent(svgDaMarca("f"));
+    if (window.Aurora) window.Aurora.ATOMO_SVG = ATOMO_SVG;
+    document.querySelectorAll(".atomo.marca").forEach((el) => { el.innerHTML = svgDaMarca("wm" + (++_marcaN)); });
+    document.querySelectorAll("img[data-marca]").forEach((im) => { im.src = ATOMO_SVG; });
+    const ic = document.querySelector('link[rel="icon"]'); if (ic && (/marca\.svg/.test(ic.href) || ic.href.startsWith("data:image/svg"))) ic.href = ATOMO_SVG;
+    dispatchEvent(new CustomEvent("wd-marca", { detail: m || null }));
+  }
+  const marca = { ESTILOS: ESTILOS_LOGO, svg: LOGO_SVG, limpar: limparIniciais, ler: lerMarca, aplicar: aplicarMarca,
+    async carregar() { try { const r = await fetch("/api/marca", { credentials: "same-origin", cache: "no-store" }); if (!r.ok) return; const m = await r.json();
+      const atual = lerMarca(); if (JSON.stringify(atual) !== JSON.stringify(m && m.iniciais ? { iniciais: m.iniciais, estilo: m.estilo || "vidro" } : null)) aplicarMarca(m); } catch (_) {} } };
+  if (!/\/(cliente|motorista|relatorios|entrega|atendimento|pesquisa)(\/|$)/.test(location.pathname)) setTimeout(() => marca.carregar(), 0);
+  addEventListener("storage", (e) => { if (e.key === "wd.marca") aplicarMarca(lerMarca(), false); });   // outra aba/janela do hub trocou o logo
 
   /* ══════ FUNDO ══════ */
   function fundo() {
@@ -645,5 +693,5 @@
       });
     },
   };
-  window.Aurora = { embutido, esc, api, tema, permissoes, iniciais, ICONES, svg, orbe, atomo, ATOMO_SVG, fundo, modal, modalAberto, confirmar, toast, som, notificar, avisarHub, Grade };
+  window.Aurora = { embutido, esc, api, tema, permissoes, iniciais, ICONES, svg, orbe, atomo, ATOMO_SVG, marca, fundo, modal, modalAberto, confirmar, toast, som, notificar, avisarHub, Grade };
 })();

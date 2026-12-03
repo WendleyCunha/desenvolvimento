@@ -288,6 +288,8 @@ kbd{font:600 .64rem var(--sans);color:var(--txt3);border:1px solid var(--vidro-b
 
 /* marca W (vidro claro) — dez/2026 */
 .marca-img{width:46px;height:46px;flex:none;display:block}
+.sb-logo{width:44px;height:44px;flex:none;display:block}.sb-logo[hidden]{display:none}.sb-logo svg{width:100%;height:100%;display:block}
+.app.mini .sb-logo{width:40px;height:40px}
 .app.mini .marca-img{width:40px;height:40px}
 .holo .holo-marca{position:absolute;inset:12%;width:76%;height:76%;animation:flutua 6s ease-in-out infinite;filter:drop-shadow(0 18px 30px rgba(109,79,245,.22))}
 /* orbe holográfico do hero */
@@ -463,6 +465,7 @@ kbd{font:600 .64rem var(--sans);color:var(--txt3);border:1px solid var(--vidro-b
   <aside class="sb vidro" id="sb" aria-label="Menu de módulos">
     <div class="sb-topo">
       <button class="marca" id="btnMarca" title="Início">
+        <span class="sb-logo" id="sbLogo" hidden></span>
         <span class="marca-txt"><b>Wend<i>ley</i></b><small>Desenvolvimento</small></span>
       </button>
       <button class="btn-mini" id="btnMini" title="Recolher / expandir menu" aria-label="Recolher menu">
@@ -537,7 +540,7 @@ kbd{font:600 .64rem var(--sans);color:var(--txt3);border:1px solid var(--vidro-b
             </div>
             <div class="holo" aria-hidden="true">
               <div class="halo"></div>
-              <img class="holo-marca" src="/static/app/marca.svg" alt="">
+              <img class="holo-marca" src="/static/app/marca.svg" alt="" data-marca-hub>
             </div>
           </section>
 
@@ -574,6 +577,20 @@ kbd{font:600 .64rem var(--sans);color:var(--txt3);border:1px solid var(--vidro-b
 <div class="aviso vidro" id="aviso" role="status" aria-live="polite"></div>
 
 <script src="/static/aurora.js?v=8"></script>
+<script>
+/* logo da empresa (iniciais, Configurações → Aparência): menu lateral, destaque do início, bolinha e ícone da aba */
+(function () {
+  function pintarMarca() {
+    var M = window.Aurora && Aurora.marca, m = M && M.ler(), lg = document.getElementById("sbLogo");
+    if (lg) { lg.hidden = !m; lg.innerHTML = m ? M.svg(m.iniciais, m.estilo, "sbl" + Date.now()) : ""; }
+    var h = document.querySelector("[data-marca-hub]"); if (h) h.src = m ? Aurora.ATOMO_SVG : "/static/app/marca.svg";
+    var b = document.querySelector("#edkBolinha span"); if (b) b.textContent = m ? m.iniciais : "W";
+    var ic = document.querySelector('link[rel="icon"]'); if (ic && m) ic.href = Aurora.ATOMO_SVG;
+  }
+  addEventListener("wd-marca", pintarMarca);
+  pintarMarca();
+})();
+</script>
 <script src="/static/agente.js?v=5" defer></script>
 <script src="/static/ajuda.js?v=3" defer></script>
 <script src="/static/presenca.js?v=3" defer></script>

@@ -182,6 +182,19 @@ select.nv-sel{border-radius:8px;padding:3px 6px;font-size:.74rem;background:tran
 .leve-tx b{display:block;font:700 14px var(--titulo)}
 .leve-tx small{color:var(--txt2);font-size:.82rem;line-height:1.4}
 .secao.leve-on .presets,.secao.leve-on .ambientes,.secao.leve-on .reguas{opacity:.5;transition:opacity .3s}
+/* logo da empresa gerado pelas iniciais */
+.logo-gera{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:start;margin:6px 0 18px}
+.lg-prev{width:150px;height:150px}
+.lg-prev svg{width:100%;height:100%;display:block}
+.lg-lab{display:block;font-size:.82rem;color:var(--txt2);max-width:220px}
+.lg-lab input{margin-top:6px}
+.lg-estilos{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.lg-e{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 6px 5px;border-radius:14px;border:1px solid var(--vidro-borda);background:transparent;color:var(--txt2);cursor:pointer;font-size:.7rem}
+.lg-e svg{width:46px;height:46px}
+.lg-e.ativo{border-color:var(--ouro);color:var(--txt);box-shadow:0 0 0 2px rgba(var(--ouro-rgb),.25)}
+.lg-bts{display:flex;gap:8px;flex-wrap:wrap}
+.lg-dica{display:block;color:var(--txt3);font-size:.74rem;margin-top:8px}
+@media (max-width:600px){.logo-gera{grid-template-columns:1fr}.lg-prev{width:110px;height:110px}}
 </style>
 </head>
 <body>
@@ -266,6 +279,15 @@ function rAparencia() {
     <p class="desc">Escolha o mar e calibre a luz. Muda ao vivo no hub inteiro — menu, abas e todos os módulos — e fica salvo ${EU.fabrica || !BASE_OK() ? "neste navegador" : "na sua conta (vale em qualquer computador)"}.</p>
     <label class="leve-sw"><input type="checkbox" id="apLeve" ${t.leve ? "checked" : ""}><span class="leve-ball"></span>
       <span class="leve-tx"><b>Modo leve · Superfície</b><small>Vem à tona: desliga o desfoque do vidro, o fundo animado e as partículas. Mais rápido no celular e em PC fraco — as cores do tema continuam.</small></span></label>
+    ${EU.admin ? `<div class="sub-t">Logo da empresa</div>
+    <div class="logo-gera">
+      <div class="lg-prev" id="lgPrev"></div>
+      <div class="lg-form">
+        <label class="lg-lab">Iniciais (até 3 letras)<input class="entrada" id="lgIni" maxlength="3" autocomplete="off" placeholder="Ex.: WD" style="text-transform:uppercase;font:700 1.1rem var(--titulo);letter-spacing:.12em"></label>
+        <div class="lg-estilos" id="lgEst"></div>
+        <div class="lg-bts"><button type="button" class="btn p" id="lgAtu">${svg("check")}Atualizar logo</button><button type="button" class="btn v" id="lgW">Voltar ao W</button></div>
+        <small class="lg-dica">O logo aparece no menu, nos cabeçalhos dos módulos, no login e no ícone da aba — para todos desta empresa.</small>
+      </div></div>` : ""}
     <div class="sub-t">Mares</div>
     <div class="presets">${Object.entries(P).map(([k, p]) => `<button type="button" class="preset${t.preset === k ? " ativo" : ""}" data-p="${k}" style="--c:${p.ouro[0]}">
         <span class="ok">${svg("check")}</span><div class="ver" style="${previaPreset(p)}"></div><div class="txt"><b>${p.nome}</b><small>${p.desc}</small></div></button>`).join("")}</div>
@@ -295,8 +317,34 @@ function rAparencia() {
   if (apLeve) apLeve.onchange = (e) => { A.tema.salvar({ ...A.tema.carregar(), leve: e.target.checked }); elC.querySelector(".secao")?.classList.toggle("leve-on", e.target.checked); A.toast(e.target.checked ? "Modo leve ligado — menos efeitos, mais fluidez." : "Modo leve desligado — efeitos de volta.", [], { cor: "var(--ciano)", duracao: 2600 }); };
   elC.querySelector("#apRest").onclick = () => { A.tema.salvar({ ...A.tema.PADRAO }); pinta(); };
   pinta();
+  if (EU.admin) logoEmpresa();
 }
 const BASE_OK = () => BANCO;
+/* Logo da empresa: as iniciais viram logo (Aurora.marca), com prévia ao vivo e "Atualizar" */
+async function logoEmpresa() {
+  const M = A.marca, ini = elC.querySelector("#lgIni"), est = elC.querySelector("#lgEst"), prev = elC.querySelector("#lgPrev");
+  let atual = { iniciais: "", estilo: "vidro" };
+  try { atual = await api("/api/marca"); } catch (_) {}
+  ini.value = atual.iniciais || "";
+  let estilo = atual.estilo || "vidro", n = 0;
+  const pintar = () => {
+    const L = M.limpar(ini.value) || "W";
+    prev.innerHTML = M.svg(L, estilo, "lgp" + (++n));
+    est.innerHTML = Object.entries(M.ESTILOS).map(([k, e]) => `<button type="button" class="lg-e${k === estilo ? " ativo" : ""}" data-e="${k}" title="${e.nome}">${M.svg(L, k, "lge" + k + (++n))}<span>${e.nome}</span></button>`).join("");
+    est.querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => { estilo = b.dataset.e; pintar(); }));
+  };
+  ini.oninput = () => { ini.value = M.limpar(ini.value); pintar(); };
+  pintar();
+  elC.querySelector("#lgAtu").onclick = async () => {
+    if (!M.limpar(ini.value)) { A.toast("Escreva as iniciais da empresa.", [], { cor: "var(--rosa)" }); ini.focus(); return; }
+    try { const r = await api("/api/marca", { method: "PUT", body: { iniciais: ini.value, estilo } }); M.aplicar(r); A.toast("Logo atualizado ✓ — já vale no hub todo.", [], { cor: "var(--verde)" }); }
+    catch (e) { A.toast(e.message, [], { cor: "var(--rosa)" }); }
+  };
+  elC.querySelector("#lgW").onclick = async () => {
+    try { await api("/api/marca", { method: "PUT", body: { iniciais: "", estilo: "vidro" } }); M.aplicar(null); ini.value = ""; pintar(); A.toast("Voltou ao W.", [], { cor: "var(--ciano)" }); }
+    catch (e) { A.toast(e.message, [], { cor: "var(--rosa)" }); }
+  };
+}
 
 /* ═════════ USUÁRIOS ═════════ */
 async function carregarAdmin() {
