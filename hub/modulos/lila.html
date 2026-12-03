@@ -63,6 +63,7 @@ body{padding:14px;min-height:100vh}
 /* ── topo ── */
 .topo{position:sticky;top:10px;z-index:40;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:10px 12px 10px 14px;border-radius:20px}
 .marca{display:flex;align-items:center;gap:12px;min-width:0}
+.logo-tarefas{display:inline-grid;place-items:center;flex:none;filter:drop-shadow(0 3px 8px rgba(20,26,38,.14))}
 .marca b{display:block;font:700 1.08rem var(--titulo);letter-spacing:-.01em}
 .marca small{display:block;font-size:.6rem;letter-spacing:2.4px;text-transform:uppercase;font-weight:700;background:var(--grad-ouro);-webkit-background-clip:text;background-clip:text;color:transparent}
 .captura{position:relative;max-width:640px;width:100%;justify-self:center}
@@ -276,7 +277,17 @@ main{margin-top:16px}
 const A = Aurora, { svg, esc } = A;
 document.querySelector('link[rel="icon"]').href = A.ATOMO_SVG;
 A.fundo();
-document.getElementById("logo").outerHTML = A.atomo(42);
+/* símbolo próprio das Tarefas (no lugar do W): ladrilho de vidro com a lista e o check */
+document.getElementById("logo").outerHTML = `<span class="logo-tarefas" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44">
+  <defs><linearGradient id="ltF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef0f5"/></linearGradient>
+    <linearGradient id="ltO" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5d27a"/><stop offset="1" stop-color="#c48a12"/></linearGradient>
+    <linearGradient id="ltB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+  <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#ltF)" stroke="rgba(20,26,38,.12)"/>
+  <rect x="3" y="3" width="42" height="21" rx="12" fill="url(#ltB)"/>
+  <circle cx="16" cy="17" r="5.5" fill="url(#ltO)"/><path d="M13.6 17.1l1.7 1.7 3.2-3.4" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="25" y="14.6" width="13" height="4.4" rx="2.2" fill="#2b3240"/>
+  <circle cx="16" cy="31" r="5" fill="none" stroke="#9aa3b2" stroke-width="1.8"/>
+  <rect x="25" y="28.8" width="10" height="4.4" rx="2.2" fill="#b6bdca"/></svg></span>`;
 
 /* ══════════════ CONSTANTES ══════════════ */
 const PRIO = { P1: { nome: "Urgente", cor: "#fb7185" }, P2: { nome: "Alta", cor: "#60a5fa" }, P3: { nome: "Média", cor: "#e8b33d" }, P4: { nome: "Baixa", cor: "#a78bfa" } };
