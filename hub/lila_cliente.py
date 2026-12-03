@@ -303,7 +303,7 @@ async def mensagem_cliente(request: Request):
     lista = list(p.get("mensagens") or []) + [m]
     for tipo, txt in AJ.respostas_robo({**p, "mensagens": lista}, texto, "app"):     # boas-vindas / fora do horário / perguntas frequentes
         lista.append({"de": "lila", "canal": "app", "texto": txt, "em": _agora(), "auto": tipo})
-    mud = {"mensagens": lista[-200:], "lido": False, "ultima_msg_em": m["em"], "atualizado_em": m["em"], "visitante": False}
+    mud = {"mensagens": lista[-200:], "lido": False, "arquivada": False, "ultima_msg_em": m["em"], "atualizado_em": m["em"], "visitante": False}
     if not p.get("foto_id") and fotos:
         mud["foto_id"] = fotos[0]
     atelier.BASE.upd("prospects", p["id"], mud)

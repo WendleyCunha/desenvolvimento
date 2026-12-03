@@ -303,7 +303,7 @@ async def pedido_bio(request: Request):
          "atualizado_em": _agora_iso(), "ultima_msg_em": msg["em"]}
     if ja:     # já é contato (pediu antes / já tem o app): junta na mesma conversa
         pid, cod = ja["id"], ja["codigo"]
-        atelier.BASE.upd("prospects", pid, {"mensagens": (list(ja.get("mensagens") or []) + [msg])[-200:], "lido": False, "ultima_msg_em": msg["em"],
+        atelier.BASE.upd("prospects", pid, {"mensagens": (list(ja.get("mensagens") or []) + [msg])[-200:], "lido": False, "arquivada": False, "ultima_msg_em": msg["em"],
                                              "atualizado_em": msg["em"], "etapa": "novo" if ja.get("etapa") in ("perdido", "ganho") else ja.get("etapa") or "novo",
                                              **({k: p[k] for k in ("modelo_id", "modelo_titulo", "modelo_preco", "desconto_pct", "data_evento") if p.get(k)}),
                                              **({"foto_id": foto_id} if foto_id else {})})
@@ -386,7 +386,7 @@ def registrar_mensagem(m: dict, link: str) -> tuple[str, bool]:
     item = {"de": "cliente", "canal": "instagram", "texto": m["texto"], "fotos": m["fotos"], "em": m["em"], "mid": m["mid"]}
     if p:
         hist = (list(p.get("mensagens") or []) + [item])[-200:]
-        atelier.BASE.upd("prospects", p["id"], {"mensagens": hist, "lido": False, "ultima_msg_em": m["em"], "atualizado_em": _agora_iso(),
+        atelier.BASE.upd("prospects", p["id"], {"mensagens": hist, "lido": False, "arquivada": False, "ultima_msg_em": m["em"], "atualizado_em": _agora_iso(),
                                                  "etapa": "conversa" if p.get("etapa") in (None, "", "perdido") else p.get("etapa")})
         return p["id"], False
     pid = atelier.BASE.add("prospects", {"nome": f"Instagram ···{m['de'][-4:]}", "telefone": "", "instagram": "", "ig_id": m["de"],
@@ -577,6 +577,8 @@ async def prospect_editar(pid: str, request: Request):
         mud["etapa"] = c["etapa"]
     if "lido" in c:
         mud["lido"] = bool(c["lido"])
+    if "arquivada" in c:
+        mud["arquivada"] = bool(c["arquivada"])
     if "data_evento" in c:
         d = str(c["data_evento"] or "")[:10]
         mud["data_evento"] = d if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) else ""

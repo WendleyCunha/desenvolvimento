@@ -158,6 +158,13 @@ html[data-claro] .aviso.ok{color:#065f46} html[data-claro] .aviso.mal{color:#9f1
 .conv-it .tx small{display:block;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.76rem}
 .conv-it .mt{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:.7rem;color:var(--txt3)}
 .pto{width:9px;height:9px;border-radius:50%;background:#3797f0;display:block}
+.conv-it{position:relative}
+.cv-arq{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;color:var(--txt3);opacity:.55;cursor:pointer}
+.cv-arq svg{width:16px;height:16px}
+.conv-it:hover .cv-arq,.cv-arq:focus{opacity:1}
+.cv-arq:hover{background:rgba(var(--ouro-rgb),.14);color:var(--txt)}
+#cvArqs.on{background:rgba(var(--ouro-rgb),.18);border-color:rgba(var(--ouro-rgb),.5)}
+.cvl-arqtit{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--txt2);margin:0 2px 8px}
 .cv-corpo{padding:0!important}
 .cv-topo{padding:8px 12px 10px;border-bottom:1px solid var(--vidro-borda);display:grid;gap:8px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent)}
 .cv-id{display:flex;align-items:center;gap:10px;min-width:0}
@@ -762,22 +769,34 @@ async function prosAcessos(c) {
       <p class="dica" style="margin-bottom:0">Acessos = vezes que o link ou o app foi aberto. Pessoas = aparelhos diferentes no dia. Os números são gravados a cada 10 minutos.</p></div>`;
 }
 
+const ARQ = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>`;
+async function arquivarConv(pid, arq, el) {
+  const p = S.e.prospects.find((x) => x.id === pid); if (!p) return;
+  try { await api(`/prospects/${pid}`, { method: "PUT", body: { arquivada: arq } }, "");
+    p.arquivada = arq; if (S.convSel === pid) S.convSel = null; prosConversas(el);
+    A.toast(arq ? "Conversa arquivada." : "Conversa de volta às conversas.");
+  } catch (e) { falha(e); }
+}
 function prosConversas(el) {
   S.convFiltro = S.convFiltro || "todas";
-  const base = S.e.prospects.filter((p) => (p.mensagens || []).length || p.codigo || p.origem === "bio");
+  const todasConv = S.e.prospects.filter((p) => (p.mensagens || []).length || p.codigo || p.origem === "bio");
+  const nArq = todasConv.filter((p) => p.arquivada).length;
+  if (S.convArq && !nArq) S.convArq = false;
+  const base = todasConv.filter((p) => !!p.arquivada === !!S.convArq);
   const filt = { todas: () => true, naolidas: (p) => !p.lido, instagram: (p) => !!p.ig_id, app: (p) => !!p.codigo, bio: (p) => p.origem === "bio" };
   const lista = base.filter(filt[S.convFiltro] || filt.todas).filter((p) => !S.convBusca || norm(`${p.nome} ${p.instagram} ${p.telefone}`).includes(norm(S.convBusca)))
     .sort((a, b) => String(b.ultima_msg_em || b.atualizado_em || "").localeCompare(String(a.ultima_msg_em || a.atualizado_em || "")));
   if (S.convSel && !base.some((p) => p.id === S.convSel)) S.convSel = null;
   const p = S.convSel ? S.e.prospects.find((x) => x.id === S.convSel) : null;
   const corpoLista = `<div class="cvl-fil">${[["todas", "Todas"], ["naolidas", "Não lidas"], ["instagram", "📩"], ["app", "📱"], ["bio", "🔗"]].map(([k, r]) => `<button type="button" class="${S.convFiltro === k ? "on" : ""}" data-cf="${k}" title="${{ todas: "Todas", naolidas: "Não lidas", instagram: "Instagram", app: "App", bio: "Link da bio" }[k]}">${r}${k === "naolidas" ? ` ${base.filter((x) => !x.lido).length}` : ""}</button>`).join("")}</div>
+    ${S.convArq ? `<div class="cvl-arqtit">${ARQ.replace("<svg", '<svg width="16" height="16"')} <b>Arquivadas</b> · ${nArq}</div>` : ""}
     <input class="entrada cvl-busca" id="cvBusca" placeholder="Buscar nome, @, telefone…" value="${esc(S.convBusca || "")}">
     <div class="conv-itens">${lista.map((x) => { const u = ultimaMsg(x), foto = fotoP(x.foto_id);
       return `<button type="button" class="conv-it ${x.id === S.convSel ? "sel" : ""}" data-cv="${x.id}">
         <span class="av">${foto ? `<img src="${foto}" alt="" loading="lazy">` : esc((x.nome || "?").trim()[0] || "?")}</span>
         <span class="tx"><b>${esc(x.nome)}</b><small>${u ? `${u.de === "lila" ? "Você: " : ""}${esc((u.texto || "📷 foto").slice(0, 60))}` : esc(x.modelo_titulo || "pedido pela bio")}</small></span>
-        <span class="mt"><small>${quandoC(x.ultima_msg_em || x.atualizado_em)}</small><span>${x.ig_id ? "📩" : ""}${x.codigo ? "📱" : ""}${x.origem === "bio" ? "🔗" : ""}</span>${!x.lido ? `<i class="pto"></i>` : ""}</span></button>`; }).join("")
-      || `<div class="vazio" style="padding:20px">Nenhuma conversa.<br><small>Pedidos da bio, DMs do Instagram e mensagens do app aparecem aqui.</small></div>`}</div>`;
+        <span class="mt"><small>${quandoC(x.ultima_msg_em || x.atualizado_em)}</small>${pode("pedidos") ? `<span class="cv-arq" role="button" tabindex="0" data-arq="${x.id}" title="${S.convArq ? "Desarquivar (voltar para as conversas)" : "Arquivar conversa"}">${ARQ}</span>` : ""}<span>${x.ig_id ? "📩" : ""}${x.codigo ? "📱" : ""}${x.origem === "bio" ? "🔗" : ""}</span>${!x.lido ? `<i class="pto"></i>` : ""}</span></button>`; }).join("")
+      || `<div class="vazio" style="padding:20px">${S.convArq ? "Nenhuma conversa arquivada." : "Nenhuma conversa."}<br><small>Pedidos da bio, DMs do Instagram e mensagens do app aparecem aqui.</small></div>`}</div>`;
   const corpoChat = p ? htmlChat(p) : `<div class="vazio" style="margin:auto">${A.orbe("estrela", "#d62976")}<b>Escolha uma conversa</b>Instagram, app e bio no mesmo lugar.</div>`;
   const tituloChat = p ? `Conversa${p.ig_id ? " · 📩" : ""}${p.codigo ? " · 📱" : ""}` : "Conversa";
   const ativo = document.activeElement && document.activeElement.id, caret = ativo === "cvBusca" ? document.activeElement.selectionStart : null;
@@ -789,6 +808,7 @@ function prosConversas(el) {
       const d = PAIN_CONV[l.id], sec = document.createElement("section");
       sec.className = "wg vidro conv-wg"; sec.dataset.wg = l.id; sec.style.setProperty("--c", d.cor);
       sec.innerHTML = `<header class="wg-cab" title="Arraste para mover">${A.orbe(d.icone, d.cor, "p")}<h3></h3><span class="acs">
+          ${l.id === "lista" ? `<button type="button" class="btn-ic p" id="cvArqs" title="Ver conversas arquivadas">${ARQ}</button>` : ""}
           ${l.id === "lista" && pode("pedidos") ? `<button type="button" class="btn-ic p" id="cvConv" title="Convidar cliente antiga para o app">${svg("mais")}</button>` : ""}
           ${l.id === "lista" ? `<button type="button" class="btn-ic p" id="cvLayout" title="Voltar os painéis ao tamanho padrão">↺</button>` : ""}
           <button type="button" class="btn-ic p" data-wmax="${l.id}" title="Expandir">${svg("maximizar")}</button></span></header>
@@ -799,13 +819,16 @@ function prosConversas(el) {
     $$("[data-wmax]", el).forEach((b) => (b.onclick = () => G.max(b.dataset.wmax)));
     $("#cvLayout", el).onclick = () => { salvarLayoutConv([]); S.gradeConv = null; prosConversas(el); };
     $("#cvConv", el)?.addEventListener("click", () => convidarClienteAntiga(el));
+    $("#cvArqs", el)?.addEventListener("click", () => { S.convArq = !S.convArq; S.convSel = null; prosConversas(el); });
   }
+  const bA = $("#cvArqs", el);
+  if (bA) { bA.classList.toggle("on", !!S.convArq); bA.title = S.convArq ? "Voltar para as conversas" : `Ver conversas arquivadas${nArq ? ` (${nArq})` : ""}`; }
   const pLista = el.querySelector('[data-wg="lista"]'), pChat = el.querySelector('[data-wg="chat"]');
   const cL = pLista.querySelector(".conv-itens"), posL = cL ? cL.scrollTop : 0;
   const cM = pChat.querySelector("#cvMsgs"), fimM = !cM || cM.scrollHeight - cM.scrollTop - cM.clientHeight < 40, posM = cM ? cM.scrollTop : 0;
   const mesmo = pChat.dataset.pid === (S.convSel || "");
   const rascunho = mesmo && $("#cvTxt", pChat) ? $("#cvTxt", pChat).value : "";
-  pLista.querySelector(".wg-cab h3").innerHTML = `Conversas <span class="cont">${base.filter((x) => !x.lido).length || lista.length}</span>`;
+  pLista.querySelector(".wg-cab h3").innerHTML = `${S.convArq ? "Arquivadas" : "Conversas"} <span class="cont">${base.filter((x) => !x.lido).length || lista.length}</span>`;
   pLista.querySelector(".wg-corpo").innerHTML = corpoLista;
   pChat.querySelector(".wg-cab h3").innerHTML = tituloChat;
   pChat.querySelector(".wg-corpo").innerHTML = corpoChat;
@@ -818,6 +841,8 @@ function prosConversas(el) {
   // lista
   $$("[data-cf]", pLista).forEach((b) => (b.onclick = () => { S.convFiltro = b.dataset.cf; prosConversas(el); }));
   $("#cvBusca", pLista).oninput = (e) => { S.convBusca = e.target.value; clearTimeout(S._tcv); S._tcv = setTimeout(() => prosConversas(el), 250); };
+  $$("[data-arq]", pLista).forEach((b) => { const f = (ev) => { ev.stopPropagation(); ev.preventDefault(); arquivarConv(b.dataset.arq, !S.convArq, el); };
+    b.onclick = f; b.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") f(ev); }; });
   $$("[data-cv]", pLista).forEach((b) => (b.onclick = () => { S.convSel = b.dataset.cv; prosConversas(el); if (G.uma) pChat.scrollIntoView({ behavior: "smooth" }); }));
   if (p) ligarChat(pChat, p, el);
   // atualiza sozinho, sem perder o que está digitando
