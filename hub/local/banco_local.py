@@ -415,6 +415,10 @@ def db():
     return _CLIENTE
 
 
+def db_teocracia():
+    return _CLIENTE
+
+
 def db_global():
     return _CLIENTE
 

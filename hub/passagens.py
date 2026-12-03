@@ -56,7 +56,7 @@ REGRAS = {"receber": {"pago", "valor_pago"}, "embarque": {"embarcou"}}
 # util
 # ══════════════════════════════════════════════════════════════════════════════
 def _db():
-    return banco.db()
+    return banco.db_teocracia()
 
 
 def _json_seguro(v):

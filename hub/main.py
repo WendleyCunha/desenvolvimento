@@ -371,8 +371,19 @@ LILA_ROTAS = ("/lila", "/api/lila-publico", "/api/lila-cliente", "/api/atelier",
 NUCLEO_ROTAS = ("/login", "/api/auth", "/api/eu", "/api/modulos", "/api/marca", "/api/diag", "/favicon", "/manifest", "/sw.js")
 
 
+# Passagens + Secretário + app de Relatórios no banco próprio (TEOCRACIA_BANCO=novo)
+TEO_ROTAS = ("/api/passagens", "/api/secretaria", "/m/passagens", "/m/secretaria")
+TEO_PUBLICAS = ("/relatorios", "/api/relatorios-publico")
+
+
 def _livre_sem_cota(p: str) -> bool:
     """Endereços que NÃO usam o banco de sempre (continuam funcionando quando a cota dele acaba)."""
+    if banco.teocracia_proprio() and banco.nucleo_proprio():
+        if p.startswith(TEO_ROTAS + TEO_PUBLICAS):
+            return True
+        partes = p.split("/", 2)          # /<empresa>/relatorios/… e /<empresa>/api/relatorios-publico/…
+        if len(partes) == 3 and ("/" + partes[2]).startswith(TEO_PUBLICAS):
+            return True
     if banco.lila_no_banco_novo() and p.startswith(LILA_ROTAS):
         return bool(banco.nucleo_proprio()) or p.startswith(("/lila", "/api/lila-publico", "/api/lila-cliente"))
     return banco.nucleo_proprio() and (p == "/" or p.startswith(NUCLEO_ROTAS))
@@ -687,6 +698,7 @@ def diag(request: Request):
         resultado["modulos_internos"] = [m["id"] for m in modulos_internos()]
         resultado["sistemas_externos"] = [s["id"] for s in sistemas_externos()]
     resultado["nucleo"] = banco.estado_nucleo()
+    resultado["teocracia"] = banco.estado_teocracia()
     if banco.sem_cota():
         resultado["firestore"] = "cota diária estourada (429) — volta ~5h de Brasília"
         resultado["vigia"] = banco.estado_vigia()

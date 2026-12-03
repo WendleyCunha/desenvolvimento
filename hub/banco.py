@@ -379,6 +379,107 @@ def estado_nucleo() -> dict:
     return {"modo": nucleo_modo() or "banco de sempre", "pronto": _nucleo["pronto"], "erro": _nucleo["erro"]}
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# TEOCRACIA (Passagens + Secretário + app de Relatórios) num projeto Firebase só deles.
+# Render: FIRESTORE_CREDS_TEOCRACIA = chave do projeto · TEOCRACIA_BANCO=novo liga.
+# Na 1ª vez, copia do banco de sempre TODAS as coleções desses módulos (de todas as empresas, com subcoleções,
+# mesmos ids) e marca _migracao/teocracia. Pode parar no meio (cota): na próxima vez continua — coleção que já
+# conferiu é pulada. Enquanto a cópia não termina, esses módulos respondem 503 (não usam banco novo pela metade).
+# O banco de sempre fica intacto (backup). Voltar = apagar TEOCRACIA_BANCO.
+# ══════════════════════════════════════════════════════════════════════════════
+COLECOES_TEOCRACIA = ("membros_v2", "relatorios_parque_alianca", "congregacoes", "anuncios",
+                      "relatorios_lembretes", "relatorios_lembretes_envios",   # Secretário + app de Relatórios
+                      "eventos", "cadastro_geral")                              # Passagens
+_teo = {"pronto": False, "trava": threading.Lock(), "erro": "", "falhou_em": 0.0, "copia": {}}
+
+
+def teocracia_proprio() -> bool:
+    return (bool(os.environ.get("FIRESTORE_CREDS_TEOCRACIA", "").strip())
+            and os.environ.get("TEOCRACIA_BANCO", "").strip().lower() == "novo")
+
+
+def _base_colecao(nome: str) -> str:
+    """'e_loja__membros_v2' → 'membros_v2' (coleções das outras empresas)."""
+    return nome.split("__", 1)[1] if nome.startswith("e_") and "__" in nome else nome
+
+
+def colecoes_teocracia(cli) -> list[str]:
+    return sorted(c.id for c in cli.collections() if _base_colecao(c.id) in COLECOES_TEOCRACIA)
+
+
+def _contar_col(col) -> int:
+    r = col.count().get(timeout=120)
+    return int(r[0][0].value)
+
+
+def _copiar_arvore(velho_col, novo_col, conta: dict):
+    """Copia os documentos de uma coleção e, recursivamente, as subcoleções (em lotes de até 400)."""
+    lote, n = novo_col._client.batch(), 0
+    for d in velho_col.stream(timeout=600):
+        lote.set(novo_col.document(d.id), d.to_dict() or {})
+        n += 1
+        conta["docs"] = conta.get("docs", 0) + 1
+        if n % 400 == 0:
+            lote.commit(timeout=120)
+            lote = novo_col._client.batch()
+    if n % 400:
+        lote.commit(timeout=120)
+    for ref in velho_col.list_documents():          # documento só com subcoleção não aparece no stream
+        for sub in ref.collections():
+            _copiar_arvore(sub, novo_col.document(ref.id).collection(sub.id), conta)
+
+
+def _migrar_teocracia():
+    novo, velho = _cliente_extra("FIRESTORE_CREDS_TEOCRACIA"), _cliente()
+    marca = novo.collection("_migracao").document("teocracia")
+    if marca.get(timeout=30).exists:
+        return
+    import datetime as dt
+    copia = _teo["copia"] = {}
+    for nome in colecoes_teocracia(velho):
+        info = copia[nome] = {}
+        o = _contar_col(velho.collection(nome))
+        info["origem"] = o
+        if o and _contar_col(novo.collection(nome)) >= o and nome != "congregacoes":
+            info["fase"] = "já estava completa"
+            continue
+        info["fase"] = "copiando"
+        _copiar_arvore(velho.collection(nome), novo.collection(nome), info)
+        info["novo"] = _contar_col(novo.collection(nome))
+        if info["novo"] < o:
+            raise SemBanco(f"A cópia não conferiu em {nome} ({info['novo']} de {o}). Nada foi trocado.")
+        info["fase"] = "ok"
+    marca.set({"feito_em": dt.datetime.now(dt.timezone.utc).isoformat(),
+               "colecoes": {k: v.get("origem", 0) for k, v in copia.items()}}, timeout=30)
+
+
+def db_teocracia():
+    """Banco de Passagens, Secretário e Relatórios: o próprio (depois de copiado) ou o de sempre."""
+    if not teocracia_proprio():
+        return db()
+    if not _teo["pronto"]:
+        import time
+        with _teo["trava"]:
+            if not _teo["pronto"]:
+                if _teo["falhou_em"] and time.time() - _teo["falhou_em"] < 120:
+                    raise SemBanco("Passagens e Secretário estão mudando de banco. Tente de novo em 2 minutos.")
+                try:
+                    _migrar_teocracia()
+                except Exception as e:  # noqa: BLE001
+                    _teo["falhou_em"] = time.time()
+                    _teo["erro"] = ("cota do banco de sempre acabou no meio da cópia — continua depois das 5h"
+                                    if eh_cota(e) else f"{type(e).__name__}: {str(e)[:200]}")
+                    raise SemBanco("Passagens e Secretário estão mudando de banco e a cópia não terminou. "
+                                   "Tente em alguns minutos.") from e
+                _teo.update(pronto=True, erro="", falhou_em=0.0)
+    return _Banco(_cliente_extra("FIRESTORE_CREDS_TEOCRACIA"))
+
+
+def estado_teocracia() -> dict:
+    return {"ligado": teocracia_proprio(), "projeto": projeto_extra("FIRESTORE_CREDS_TEOCRACIA"),
+            "pronto": _teo["pronto"], "erro": _teo["erro"], "copia": _teo["copia"]}
+
+
 class _PorEmpresa:
     """Um objeto (cache, fila, estado) por empresa: `BASE = banco.por_empresa(_Base)`.
     Por fora parece o objeto de sempre; por dentro cada empresa tem o seu."""

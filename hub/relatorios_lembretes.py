@@ -47,11 +47,11 @@ MAX_PESSOAS = 10
 
 
 def _col():
-    return banco.db().collection(COL)
+    return banco.db_teocracia().collection(COL)
 
 
 def _col_env():
-    return banco.db().collection(COL_ENV)
+    return banco.db_teocracia().collection(COL_ENV)
 
 
 def _esquecer():

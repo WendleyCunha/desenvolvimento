@@ -155,7 +155,7 @@ async def enviar(request: Request):
         # por onde veio: "app" = aberto pelo ícone instalado; "link" = navegador (desde 01/12/2026)
         "via": "app" if str(d.get("via") or "") == "app" else "link",
     }
-    ref = banco.db().collection(secretaria.COL_REL).document()
+    ref = banco.db_teocracia().collection(secretaria.COL_REL).document()
     secretaria.BASE.gravar_rel(ref.id, dados, merge=False)   # grava e já entra no cache do Secretário
     try:   # ficha incompleta? o "obrigado" já pede o que falta (nunca atrapalha o envio)
         secretaria.BASE.atualizar()
@@ -235,7 +235,7 @@ def listar(limite=30) -> list[dict]:
     with _trava_cache:
         if _cache["lista"] is not None and time.time() - _cache["t"] < CACHE_ANUNCIOS_S:
             return _cache["lista"]
-    docs = list(banco.db().collection(COL_ANUNCIOS).stream(timeout=banco.TIMEOUT))
+    docs = list(banco.db_teocracia().collection(COL_ANUNCIOS).stream(timeout=banco.TIMEOUT))
     lista = [_publico(d.id, d.to_dict() or {}) for d in docs]
     lista.sort(key=lambda x: x["data"], reverse=True)
     lista = lista[:limite]
@@ -361,7 +361,7 @@ async def anuncio_novo(request: Request):
     u = _ctx_editar(request)
     doc = _conteudo(await request.json())
     doc.update(data_postagem=datetime.now(timezone.utc), autor=u.get("nome") or u.get("login") or "", origem="hub")
-    ref = banco.db().collection(COL_ANUNCIOS).document()
+    ref = banco.db_teocracia().collection(COL_ANUNCIOS).document()
     ref.set(doc, timeout=banco.TIMEOUT)
     limpar_cache()
     return {"ok": True, "id": ref.id}
@@ -373,7 +373,7 @@ async def anuncio_editar(aid: str, request: Request):
     u = _ctx_editar(request)
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", aid):
         raise HTTPException(400, "Anúncio inválido.")
-    ref = banco.db().collection(COL_ANUNCIOS).document(aid)
+    ref = banco.db_teocracia().collection(COL_ANUNCIOS).document(aid)
     atual = ref.get(timeout=banco.TIMEOUT)
     if not atual.exists:
         raise HTTPException(404, "Anúncio não encontrado — pode ter sido apagado.")
@@ -392,6 +392,6 @@ def anuncio_apagar(aid: str, request: Request):
     _ctx_editar(request)
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", aid):
         raise HTTPException(400, "Anúncio inválido.")
-    banco.db().collection(COL_ANUNCIOS).document(aid).delete(timeout=banco.TIMEOUT)
+    banco.db_teocracia().collection(COL_ANUNCIOS).document(aid).delete(timeout=banco.TIMEOUT)
     limpar_cache()
     return {"ok": True}

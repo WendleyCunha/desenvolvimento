@@ -95,7 +95,7 @@ def aviso_recebido(nome: str, mes: str, protocolo: str) -> dict:
 # util
 # ══════════════════════════════════════════════════════════════════════════════
 def _db():
-    return banco.db()
+    return banco.db_teocracia()
 
 
 def _cong():
