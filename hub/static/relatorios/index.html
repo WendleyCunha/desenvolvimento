@@ -203,6 +203,11 @@ body{margin:0;background:var(--noite,#f6f1e6);color:var(--txt);font-family:var(-
 .item-menu{display:flex;align-items:center;gap:10px;width:100%;padding:13px 12px;border-radius:14px;border:1px solid var(--vidro-borda);background:rgba(255,255,255,.5);color:var(--txt);font:500 .92rem var(--corpo);margin-bottom:8px;cursor:pointer;text-align:left}
 .item-menu svg{width:18px;height:18px;color:var(--ouro2)}
 .folha .instalar{margin:0 0 12px}
+/* popup "instale o app" ao abrir o link */
+.veu.pop{align-items:center;padding:16px}
+.popi{width:100%;max-width:440px;border-radius:26px;background:var(--noite);box-shadow:0 30px 80px -20px rgba(0,0,0,.6);animation:sobeF .26s ease;max-height:90vh;overflow:auto}
+.popi .instalar{margin:0;padding-top:22px}
+.popi .instalar .fechar{width:34px;height:34px;font-size:20px}
 /* escuro */
 html:not([data-claro]) .ic-bt,html:not([data-claro]) .part,html:not([data-claro]) .num,html:not([data-claro]) .resumo div,html:not([data-claro]) .item-menu{background:rgba(255,255,255,.05)}
 html:not([data-claro]) .passo button,html:not([data-claro]) .passo input{background:rgba(255,255,255,.07);color:var(--txt)}
@@ -307,8 +312,21 @@ if (!instalado) caixa.hidden = false;
 const pontoMenu = () => { $("#menuPonto").hidden = instalado || ls.get("wd.rel.menuVisto", "") === "1"; };
 pontoMenu();
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); pedido = e; if (!instalado) caixa.hidden = false; });
-addEventListener("appinstalled", () => { caixa.hidden = true; $("#menuPonto").hidden = true; A.toast("App Relatórios instalado ✓", [], { cor: "var(--verde)" }); });
-$("#instFechar").onclick = () => { caixa.hidden = true; };
+addEventListener("appinstalled", () => { if (typeof popAberto === "function") popAberto(); caixa.hidden = true; $("#menuPonto").hidden = true; A.toast("App Relatórios instalado ✓", [], { cor: "var(--verde)" }); });
+let popAberto = null;
+$("#instFechar").onclick = () => { if (popAberto) popAberto(); else caixa.hidden = true; };
+/* ao abrir o link no navegador (app ainda não instalado), a sugestão já aparece num popup; o X fecha
+   e a opção continua no menu ☰ */
+function popupInstalar() {
+  if (instalado || caixa.hidden || popAberto || document.querySelector(".veu")) return;
+  const v = document.createElement("div"); v.className = "veu pop";
+  v.innerHTML = '<div class="popi" role="dialog" aria-label="Instalar o app Relatórios"></div>';
+  v.firstChild.appendChild(caixa);
+  popAberto = () => { $("#guardaMenu").appendChild(caixa); v.remove(); document.body.style.overflow = ""; popAberto = null; };
+  v.onclick = (e) => { if (e.target === v) popAberto(); };
+  document.body.appendChild(v); document.body.style.overflow = "hidden";
+}
+if (!instalado) setTimeout(popupInstalar, 900);
 
 /* ═══ menu (☰): folha que sobe de baixo, como na Lila ═══ */
 function folha(html) {
@@ -375,7 +393,7 @@ $("#btInstalar").onclick = async () => {
     try {
       await p.prompt();
       const r = await p.userChoice;
-      if (r && r.outcome === "accepted") { caixa.hidden = true; return; }
+      if (r && r.outcome === "accepted") { if (popAberto) popAberto(); caixa.hidden = true; return; }
     } catch (_) {}
     return passosManuais();   // recusou ou o navegador não abriu a janela: mostra o caminho manual
   }
