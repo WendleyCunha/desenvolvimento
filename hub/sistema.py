@@ -272,6 +272,7 @@ def uso_firestore(info: dict) -> dict:
                               "aggregation.alignmentPeriod": f"{seg}s", "aggregation.perSeriesAligner": "ALIGN_SUM",
                               "aggregation.crossSeriesReducer": "REDUCE_SUM"})
         if r.status_code == 403:
+            _cache["fb_detalhe"] = r.text[:400]
             raise PermissionError("api_desligada" if "SERVICE_DISABLED" in r.text or "has not been used" in r.text else "permissao")
         r.raise_for_status()
         total = 0
@@ -325,6 +326,8 @@ def painel(request: Request, render: int = 1, novo: int = 0):
          "firebase": [], "firebase_pqi": pqi.get("firebase"), "firebase_limites": FB_LIMITES, "render": {"configurado": False}}
     try:
         r["firebase"] = _firebase_painel(bool(novo))
+        if _cache.get("fb_detalhe"):
+            r["firebase_detalhe"] = _cache["fb_detalhe"]
     except Exception as e:  # noqa: BLE001
         r["firebase_erro"] = str(e)[:200]
     if render:
