@@ -618,7 +618,108 @@ async function rSistema() {
       ${item("Administrador de fábrica", DIAG.admin_fabrica_configurado, DIAG.admin_fabrica_configurado ? "Configurado" : "Faltando", "<code>HUB_ADMIN_USUARIO</code> + <code>HUB_ADMIN_SENHA</code> — a chave reserva para nunca ficar trancado de fora.")}
       ${item("Assinatura das sessões", !DIAG.segredo_temporario, DIAG.segredo_temporario ? "Temporária" : "Fixa", "<code>HUB_SEGREDO</code> — sem ela, todo mundo precisa entrar de novo sempre que o servidor reinicia.")}
       ${item("No ar há", true, Math.round((DIAG.no_ar_ha_seg || 0) / 60) + " min", "No plano Free o servidor dorme após ~15 min sem uso e acorda no primeiro acesso.")}
-    </div></section>`;
+    </div></section><div id="sisPainel"></div>`;
+  if (EU && EU.super) rPainelSistema();
+}
+
+/* ── Painel: despertar DEV ↔ PQI, horas do Render, consumo do Firebase, variáveis do Render ── */
+const DIAS_SEM = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+const num = (n) => (n == null ? "—" : Number(n).toLocaleString("pt-BR"));
+const barra = (v, max, cor) => { const pc = Math.min(100, max ? (v / max) * 100 : 0); const c = pc >= 90 ? "#fb7185" : pc >= 70 ? "#e8b33d" : cor;
+  return `<div style="height:8px;border-radius:9px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:6px"><div style="width:${pc.toFixed(1)}%;height:100%;background:${c};border-radius:9px"></div></div>`; };
+const quando = (iso) => { if (!iso) return "—"; const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
+
+async function rPainelSistema(semRender) {
+  const alvo = elC.querySelector("#sisPainel"); if (!alvo) return;
+  if (!alvo.innerHTML) alvo.innerHTML = `<section class="secao vidro" style="margin-top:16px"><div class="vazio">Carregando o painel do sistema (Render e Firebase)…</div></section>`;
+  let d; try { d = await api("/api/super/sistema" + (semRender ? "?render=0" : "")); }
+  catch (e) { alvo.innerHTML = `<section class="secao vidro" style="margin-top:16px"><div class="vazio">Não consegui carregar o painel: ${esc(e.message)}</div></section>`; return; }
+  const de = d.despertar, h = d.horas;
+  const hoje = new Date(), diasMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate(), passou = Math.max(1, hoje.getDate() - 1 + hoje.getHours() / 24);
+  const soma = (h.dev || 0) + (h.pqi || 0), proj = Math.round((soma / passou) * diasMes);
+  const st = !de.ligado ? ["Desligado", "#fb7185", "Ninguém acorda ninguém: cada sistema dorme 15 min depois do último uso."]
+    : de.agora_no_horario ? ["Acordando agora", "#34d399", `Um visita o outro a cada ${de.intervalo} min até as ${esc(de.fim)}.`]
+    : ["Fora do horário", "#e8b33d", `Volta a funcionar às ${esc(de.inicio)} — assim que alguém abrir o DEV ou o PQI.`];
+  const fbLinha = (p) => p.erro ? `<div class="info" style="--c:#fb7185"><small>${esc(p.rotulo)}</small><b style="color:#fda4af">${p.erro === "permissao" ? "Falta permissão" : "Erro"}</b>
+      <p>${p.erro === "permissao" ? `Dê o papel <b>Monitoring Viewer</b> para <code>${esc(p.conta || "a service account")}</code> no projeto <code>${esc(p.projeto)}</code>.` : esc(p.erro)}</p></div>`
+    : `<div class="info"><small>${esc(p.rotulo)}</small><b>${esc(p.projeto)}</b>
+      ${[["leituras", "Leituras", "#38bdf8"], ["gravacoes", "Gravações", "#a78bfa"], ["exclusoes", "Exclusões", "#f472b6"]].map(([k, r, c]) =>
+        `<p style="margin-top:10px"><span style="display:flex;justify-content:space-between"><span>${r}</span><span><b style="display:inline;font:inherit;color:var(--txt)">${num(p[k])}</b> / ${num(d.firebase_limites[k])}</span></span>${barra(p[k] || 0, d.firebase_limites[k], c)}</p>`).join("")}</div>`;
+  const fbs = [...(d.firebase || []), ...(d.firebase_pqi ? [{ rotulo: "PQI", ...d.firebase_pqi }] : [])];
+  const rd = d.render || {};
+  alvo.innerHTML = `
+  <section class="secao vidro vidro-borda-viva" style="margin-top:16px">
+    <div class="cab">${A.orbe("relogio", "#34d399")}<h2>Manter acordado</h2><span class="etq" style="--c:${st[1]}">${st[0]}</span></div>
+    <p class="desc">O <b>DEV</b> (wendleyservice) e o <b>PQI</b> se visitam no horário escolhido, para nenhum dos dois dormir. ${st[2]}
+      ${de.ultimo_ping ? `<br>Última visita ao PQI: <b>${quando(de.ultimo_ping)}</b> — ${de.ultimo_ok ? `<span style="color:#34d399">respondeu</span>` : `<span style="color:#fda4af">não respondeu ${esc(de.ultimo_erro || "")}</span>`}` : ""}</p>
+    <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end">
+      <label class="chave" style="--c:#34d399"><input type="checkbox" id="dLig" ${de.ligado ? "checked" : ""}><span class="trilho"></span><b style="color:var(--txt)">Ligado</b></label>
+      <div><small style="display:block;font-size:.66rem;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:var(--txt3);margin-bottom:6px">Dias</small>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${DIAS_SEM.map((n, i) => `<label class="chave" style="--c:#38bdf8;font-size:.8rem"><input type="checkbox" data-dia="${i}" ${de.dias.includes(i) ? "checked" : ""}><span class="trilho"></span>${n}</label>`).join("")}</div></div>
+      <label class="campo" style="width:110px">Das<input type="time" id="dIni" value="${esc(de.inicio)}"></label>
+      <label class="campo" style="width:110px">Até<input type="time" id="dFim" value="${esc(de.fim)}"></label>
+      <label class="campo" style="width:120px">A cada (min)<input type="number" id="dInt" min="5" max="14" value="${de.intervalo}"></label>
+      <label class="campo" style="flex:1;min-width:220px">Endereço do PQI<input id="dUrl" value="${esc(de.pqi_url || "")}"></label>
+      <button type="button" class="btn" id="dSalvar">${svg("check")}Salvar</button></div>
+    <div class="info-g" style="margin-top:16px">
+      <div class="info"><small>Horas do mês · DEV</small><b>${num(h.dev)} h</b><p>Contadas pelo próprio sistema enquanto está acordado.</p></div>
+      <div class="info"><small>Horas do mês · PQI</small><b>${h.pqi == null ? "—" : num(h.pqi) + " h"}</b><p>${h.pqi_em ? "Informado pelo PQI em " + quando(h.pqi_em) : "O PQI ainda não respondeu neste mês."}</p></div>
+      <div class="info"><small>DEV + PQI · limite grátis ${d.horas.limite} h</small><b>${num(Math.round(soma))} h agora · ~${num(proj)} h no fim do mês</b>${barra(proj, d.horas.limite, "#34d399")}
+        <p>As 750 h grátis são para <b>todos</b> os serviços do Render juntos. Se passar, o Render suspende os gratuitos até o mês virar.</p></div></div>
+  </section>
+
+  <section class="secao vidro" style="margin-top:16px">
+    <div class="cab">${A.orbe("camadas", "#38bdf8")}<h2>Firebase · consumo de hoje</h2><span class="etq">zera ~5h (Brasília)</span></div>
+    <p class="desc">Limite grátis por <b>projeto</b>, por dia. Atualiza a cada 10 min.</p>
+    ${fbs.length ? `<div class="info-g">${fbs.map(fbLinha).join("")}</div>` : `<div class="alerta">${d.firebase_erro ? esc(d.firebase_erro) : "Nenhum projeto com chave configurada."}</div>`}
+    ${d.firebase_pqi ? "" : `<p class="desc" style="margin-top:10px">O PQI manda o consumo dele quando responde a visita (aparece aqui depois do primeiro contato).</p>`}
+  </section>
+
+  <section class="secao vidro" style="margin-top:16px">
+    <div class="cab">${A.orbe("globo", "#a78bfa")}<h2>Render</h2>${rd.configurado && !rd.erro ? `<button type="button" class="btn v p" id="rAtual">${svg("repetir")}Atualizar</button>` : ""}</div>
+    ${!rd.configurado ? `<div class="alerta"><b>Falta a chave do Render.</b> Crie em Render → Account Settings → <b>API Keys</b> e cole como <code>RENDER_API_KEY</code> no Environment do <b>wendleyservice</b>. Depois disso aparecem aqui os serviços, o último deploy e as variáveis.</div>`
+      : rd.erro ? `<div class="alerta">${esc(rd.erro)}</div>`
+      : rd.servicos.map((v) => `<div class="info" style="margin-bottom:12px">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="margin:0">${esc(v.nome)}</b>
+          <span class="etq" style="--c:${v.suspenso === "suspended" ? "#fb7185" : "#34d399"}">${v.suspenso === "suspended" ? "Suspenso" : "Ativo"}</span>
+          ${v.plano ? `<span class="etq">${esc(v.plano)}</span>` : ""}<span style="flex:1"></span>
+          <button type="button" class="btn v p" data-env="${esc(v.id)}">${svg("lapis")}Variáveis (${v.env.length})</button>
+          <button type="button" class="btn v p" data-reini="${esc(v.id)}" data-nm="${esc(v.nome)}">${svg("repetir")}Reiniciar</button></div>
+        <p>${v.url ? `<code>${esc(v.url)}</code> · ` : ""}Último deploy: <b>${esc(v.deploy.status || "—")}</b> em ${quando(v.deploy.fim)}${v.deploy.commit ? ` — ${esc(v.deploy.commit)}` : ""}</p></div>`).join("")}
+  </section>`;
+
+  const $ = (q) => alvo.querySelector(q);
+  $("#dSalvar").onclick = async () => {
+    const corpo = { ligado: $("#dLig").checked, dias: [...alvo.querySelectorAll("[data-dia]:checked")].map((x) => +x.dataset.dia),
+      inicio: $("#dIni").value, fim: $("#dFim").value, intervalo: +$("#dInt").value, pqi_url: $("#dUrl").value };
+    try { await api("/api/super/sistema/despertar", { method: "PUT", body: corpo }); A.toast("✓ Salvo. O PQI fica sabendo agora.", [], { cor: "var(--verde)" }); rPainelSistema(true); }
+    catch (e) { A.toast(esc(e.message), [], { cor: "var(--rosa)" }); }
+  };
+  $("#dLig").onchange = () => $("#dSalvar").click();
+  $("#rAtual")?.addEventListener("click", () => rPainelSistema());
+  alvo.querySelectorAll("[data-reini]").forEach((b) => (b.onclick = async () => {
+    if (!(await A.confirmar(`Reiniciar <b>${esc(b.dataset.nm)}</b>? Ele faz um novo deploy (fica fora do ar 1–3 min) e passa a usar as variáveis novas.`, { titulo: "Reiniciar serviço", rotulo: "Reiniciar" }))) return;
+    try { await api(`/api/super/sistema/render/${encodeURIComponent(b.dataset.reini)}/reiniciar`, { method: "POST" }); A.toast("✓ Deploy pedido ao Render.", [], { cor: "var(--verde)" }); }
+    catch (e) { A.toast(esc(e.message), [], { cor: "var(--rosa)" }); }
+  }));
+  alvo.querySelectorAll("[data-env]").forEach((b) => (b.onclick = () => {
+    const v = rd.servicos.find((x) => x.id === b.dataset.env);
+    A.modal({ titulo: "Variáveis · " + esc(v.nome), icone: "lapis", largura: 720, html: `
+      <p style="margin:0 0 12px;color:var(--txt2);font-size:.84rem">Os valores aparecem escondidos. Para trocar, clique em <b>Trocar</b> e cole o valor novo. Depois use <b>Reiniciar</b> para o serviço usar o valor novo.</p>
+      <div style="display:grid;gap:6px">${v.env.map((e) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.03)">
+        <code style="flex:0 0 40%;overflow:hidden;text-overflow:ellipsis">${esc(e.chave)}</code><span style="flex:1;color:var(--txt3);font-size:.8rem;overflow:hidden;text-overflow:ellipsis">${esc(e.valor)}</span>
+        <button type="button" class="btn v p" data-tk="${esc(e.chave)}">Trocar</button></div>`).join("")}</div>`,
+      botoes: [{ rotulo: "Fechar" }],
+      aoAbrir: (cx) => cx.querySelectorAll("[data-tk]").forEach((t) => (t.onclick = () => trocarEnv(v, t.dataset.tk))) });
+  }));
+}
+function trocarEnv(v, chave) {
+  A.modal({ titulo: "Trocar " + esc(chave), icone: "lapis", largura: 560, html: `<p style="margin:0 0 10px;color:var(--txt2);font-size:.84rem">Serviço <b>${esc(v.nome)}</b>. O valor antigo é substituído. Cuidado com as chaves do banco: valor errado derruba o sistema.</p>
+    <label class="campo">Valor novo<textarea id="tkV" rows="4" spellcheck="false" autocomplete="off"></textarea></label>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Salvar", classe: "btn", icone: "check", principal: true, acao: async (cx) => {
+      try { await api(`/api/super/sistema/render/${encodeURIComponent(v.id)}/env/${encodeURIComponent(chave)}`, { method: "PUT", body: { valor: cx.querySelector("#tkV").value } });
+        A.toast(`✓ ${esc(chave)} trocada. Clique em <b>Reiniciar</b> no ${esc(v.nome)} para valer.`, [], { cor: "var(--verde)" }); }
+      catch (e) { A.toast(esc(e.message), [], { cor: "var(--rosa)" }); return false; } } }] });
 }
 
 /* ═════════ DUPLICAR SISTEMA (empresas) — só o super ADM ═════════ */

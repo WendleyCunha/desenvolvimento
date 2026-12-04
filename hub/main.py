@@ -82,6 +82,7 @@ import cargas_plano
 import wlogistica
 import wrouter
 import secretaria
+import sistema
 import tickets
 import web_proxy
 import atelier
@@ -393,7 +394,7 @@ def _livre_sem_cota(p: str) -> bool:
 async def _banco_sem_cota(request: Request, call_next):
     """Cota do Firestore estourada: responde na hora (sem prender o servidor esperando o Google)."""
     p = request.url.path
-    if banco.sem_cota() and not _livre_sem_cota(p) and not p.startswith("/static/") and p not in ("/api/diag", "/healthz", "/_stcore/health"):
+    if banco.sem_cota() and not _livre_sem_cota(p) and not p.startswith("/static/") and p not in ("/api/diag", "/healthz", "/_stcore/health", "/ping"):
         if p.startswith("/api/") or "json" in (request.headers.get("accept") or ""):
             return JSONResponse({"detail": banco.MSG_COTA}, status_code=503)
         return HTMLResponse(_PAGINA_COTA, status_code=503, headers={"Retry-After": "1800"})
@@ -411,7 +412,7 @@ por volta das <b>5h (horário de Brasília)</b>. Nenhum dado foi perdido.</p></d
 @app.middleware("http")
 async def _so_web_na_origem_separada(request: Request, call_next):
     if web_proxy.HOST_WEB and (request.headers.get("host") or "").split(":")[0].lower() == web_proxy.HOST_WEB:
-        if not (request.url.path in ("/web/p", "/web/r", "/web/c", "/healthz", "/_stcore/health")):
+        if not (request.url.path in ("/web/p", "/web/r", "/web/c", "/healthz", "/_stcore/health", "/ping")):
             return JSONResponse({"detail": "Este endereço só serve o modo hub do módulo Web."}, status_code=404)
     return await call_next(request)
 
@@ -543,6 +544,7 @@ app.include_router(relatorios_lembretes.router)
 app.include_router(wrouter.router)   # WROUTER — /motorista/ (app), /entrega/<código> (cliente) e /api/wrouter/*
 app.include_router(cliente_app.router)   # App do cliente — /cliente/ e /api/cliente/* (públicos, sessão própria)
 app.include_router(regua.router)   # Pesquisas CSAT/NPS — /pesquisa/<token> e /api/pesquisa/* (públicos, link assinado)
+app.include_router(sistema.router)   # /ping (DEV ↔ PQI se acordam) + painel Configurações › Sistema
 app.include_router(weduca.router)   # WEDUCA — feed/aprendizagem; o conteúdo vira base da IA do topo
 agente.FONTES_EXTRAS.append(weduca.base_conhecimento)
 agente.ORIGENS["weduca"] = {"nao_resolveu": weduca.nao_resolveu, "ajustar": weduca.ajustar}
@@ -550,6 +552,11 @@ agente.ligar(app)   # Agente IA do topo — /api/agente/* (static/agente.js)
 # nenhuma empresa pode se chamar como um endereço do hub (/api, /login, /cliente…)
 acesso.RESERVADOS |= {r.path.split("/")[1].split("{")[0] for r in app.routes if getattr(r, "path", "").count("/") >= 1} - {""}
 _inicio = time.time()
+
+
+@app.on_event("startup")
+def _despertar():
+    sistema.iniciar()
 
 
 @app.get("/healthz")
