@@ -4,25 +4,39 @@ import main
 
 
 def test_desligado_usa_o_de_sempre(monkeypatch):
-    monkeypatch.delenv("TEOCRACIA_BANCO", raising=False)
     monkeypatch.setattr(banco, "db", lambda: "sempre")
+    monkeypatch.setattr(banco, "flag_teocracia", lambda forcar=False: {"ligado": False})
+    monkeypatch.setenv("FIRESTORE_CREDS_TEOCRACIA", "{x}")
+    assert not banco.teocracia_proprio()
     assert banco.db_teocracia() == "sempre"
-    monkeypatch.setenv("TEOCRACIA_BANCO", "novo")
-    monkeypatch.setattr(banco, "TEOCRACIA_PAUSADO", False)
+    monkeypatch.setattr(banco, "flag_teocracia", lambda forcar=False: {"ligado": True})
     monkeypatch.delenv("FIRESTORE_CREDS_TEOCRACIA", raising=False)
-    assert not banco.teocracia_proprio()          # sem chave não liga
-    assert banco.db_teocracia() == "sempre"
+    assert not banco.teocracia_proprio()          # sem chave não liga, mesmo com o botão ligado
+
+
+def test_botao_liga(monkeypatch):
+    monkeypatch.setenv("FIRESTORE_CREDS_TEOCRACIA", "{x}")
+    monkeypatch.setattr(banco, "flag_teocracia", lambda forcar=False: {"ligado": True})
+    assert banco.teocracia_proprio()
+
+
+def test_guardas_de_apagar(monkeypatch):
+    import pytest
+    monkeypatch.setenv("FIRESTORE_CREDS_TEOCRACIA", "{x}")
+    monkeypatch.setattr(banco, "flag_teocracia", lambda forcar=False: {"ligado": True})
+    monkeypatch.setitem(banco._teo, "pronto", False)
+    with pytest.raises(banco.SemBanco):
+        banco.apagar_teocracia("antigo", "principal")     # cópia não conferida: não apaga o antigo
+    with pytest.raises(banco.SemBanco):
+        banco.apagar_teocracia("novo", "principal")       # o novo está em uso: não apaga
+    monkeypatch.setattr(banco, "flag_teocracia", lambda forcar=False: {"ligado": False})
+    with pytest.raises(banco.SemBanco):
+        banco.apagar_teocracia("antigo", "principal")     # desligado: o antigo é o que está em uso
 
 
 def test_base_colecao():
     assert banco._base_colecao("e_loja__membros_v2") == "membros_v2"
     assert banco._base_colecao("eventos") == "eventos"
-
-
-def test_pausado(monkeypatch):
-    monkeypatch.setenv("TEOCRACIA_BANCO", "novo")
-    monkeypatch.setenv("FIRESTORE_CREDS_TEOCRACIA", "{x}")
-    assert not banco.teocracia_proprio()
 
 
 def test_rotas_livres(monkeypatch):

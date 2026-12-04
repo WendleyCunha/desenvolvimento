@@ -1746,6 +1746,52 @@ async def dados_apagar_tudo(request: Request):
     return {"ok": True, "apagados": total}
 
 
+# ── [dez/2026] Banco próprio (wteocracia) de Passagens + Secretário + Relatórios: liga/desliga e limpeza ──
+def _so_admin(request: Request):
+    u, p = _contexto(request)
+    _exigir(p, "ajustes", "mexer no banco")
+    if not (u.get("admin") or acesso.eh_super(u)):
+        raise HTTPException(403, "Só administrador mexe no banco.")
+    return u
+
+
+@router.get("/banco")
+def banco_estado(request: Request):
+    _so_admin(request)
+    return banco.estado_teocracia()
+
+
+@router.post("/banco/ligar")
+async def banco_ligar(request: Request):
+    u = _so_admin(request)
+    c = await request.json()
+    ligar = bool(c.get("ligar"))
+    if ligar and not banco.teocracia_tem_chave():
+        raise HTTPException(400, "Falta a chave do banco novo (FIRESTORE_CREDS_TEOCRACIA) no Render.")
+    if not ligar and banco.flag_teocracia(forcar=True).get("antigo_apagado"):
+        raise HTTPException(409, "O banco antigo já foi apagado — desligar deixaria o sistema sem dados.")
+    banco.gravar_flag_teocracia(ligado=ligar, por=str(u.get("nome") or u.get("email") or ""))
+    esquecer_memoria()
+    if ligar:
+        banco.iniciar_copia_teocracia()
+    return banco.estado_teocracia()
+
+
+@router.delete("/banco/{onde}")
+async def banco_apagar(onde: str, request: Request):
+    u = _so_admin(request)
+    c = await request.json()
+    if str(c.get("confirmar") or "").strip().upper() != "APAGAR TUDO":
+        raise HTTPException(400, "Digite APAGAR TUDO para confirmar.")
+    if onde not in ("antigo", "novo"):
+        raise HTTPException(404, "Banco desconhecido.")
+    total = banco.apagar_teocracia(onde, banco.empresa_atual())
+    if onde == "antigo":
+        banco.gravar_flag_teocracia(antigo_apagado=True, antigo_apagado_por=str(u.get("nome") or u.get("email") or ""))
+    esquecer_memoria()
+    return {"ok": True, "apagados": total, "estado": banco.estado_teocracia()}
+
+
 @router.post("/visita/zip")
 async def zip_visita(request: Request):
     u, p = _contexto(request)

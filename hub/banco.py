@@ -393,16 +393,48 @@ COLECOES_TEOCRACIA = ("membros_v2", "relatorios_parque_alianca", "congregacoes",
 _teo = {"pronto": False, "trava": threading.Lock(), "erro": "", "falhou_em": 0.0, "copia": {}}
 
 
-# Desligado até 20/12/2026 (Wendley): o projeto wteocracia ainda não tem o Firestore criado.
-# Para ligar de novo: TEOCRACIA_PAUSADO = False (e TEOCRACIA_BANCO=novo no Render).
-TEOCRACIA_PAUSADO = True
+# [dez/2026] Liga/desliga pelo botão em Secretário › Ajustes (fica gravado no núcleo, hub_sistema/teocracia).
+# Precisa da chave FIRESTORE_CREDS_TEOCRACIA no Render. Antes, valia TEOCRACIA_BANCO=novo — não é mais usado.
+_teo_flag = {"v": None, "em": 0.0, "doc": {}}
+
+
+def teocracia_tem_chave() -> bool:
+    return bool(os.environ.get("FIRESTORE_CREDS_TEOCRACIA", "").strip())
+
+
+def _ref_flag():
+    return db_global().collection("hub_sistema").document("teocracia")
+
+
+def flag_teocracia(forcar: bool = False) -> dict:
+    """O que está gravado (ligado, quem, quando, antigo_apagado). Lido no máximo a cada 30 s."""
+    import time
+    if forcar or _teo_flag["v"] is None or time.time() - _teo_flag["em"] > 30:
+        try:
+            snap = _ref_flag().get(timeout=15)
+            _teo_flag["doc"] = (snap.to_dict() or {}) if snap.exists else {}
+            _teo_flag["v"] = bool(_teo_flag["doc"].get("ligado"))
+        except Exception:  # noqa: BLE001
+            if _teo_flag["v"] is None:
+                _teo_flag["v"] = False
+        _teo_flag["em"] = time.time()
+    return {**_teo_flag["doc"], "ligado": bool(_teo_flag["v"])}
+
+
+def gravar_flag_teocracia(**campos):
+    import datetime as dt
+    atual = flag_teocracia(forcar=True)
+    novo = {**{k: v for k, v in atual.items()}, **campos, "atualizado_em": dt.datetime.now(dt.timezone.utc).isoformat()}
+    _ref_flag().set(novo, timeout=30)
+    import time
+    _teo_flag.update(v=bool(novo.get("ligado")), em=time.time(), doc=novo)
+    if not novo.get("ligado"):
+        _teo.update(pronto=False, falhou_em=0.0)
+    return novo
 
 
 def teocracia_proprio() -> bool:
-    if TEOCRACIA_PAUSADO:
-        return False
-    return (bool(os.environ.get("FIRESTORE_CREDS_TEOCRACIA", "").strip())
-            and os.environ.get("TEOCRACIA_BANCO", "").strip().lower() == "novo")
+    return teocracia_tem_chave() and flag_teocracia()["ligado"]
 
 
 def _base_colecao(nome: str) -> str:
@@ -420,17 +452,21 @@ def _contar_col(col) -> int:
 
 
 def _copiar_arvore(velho_col, novo_col, conta: dict):
-    """Copia os documentos de uma coleção e, recursivamente, as subcoleções (em lotes de até 400)."""
-    lote, n = novo_col._client.batch(), 0
+    """Copia os documentos de uma coleção e, recursivamente, as subcoleções. Lotes por tamanho (até ~4 MB / 200 docs)."""
+    import json as _json
+    lote, n, tam = novo_col._client.batch(), 0, 0
     for d in velho_col.stream(timeout=600):
-        lote.set(novo_col.document(d.id), d.to_dict() or {})
+        dados = d.to_dict() or {}
+        t = len(_json.dumps(dados, default=str, ensure_ascii=False).encode("utf-8")) + 1024
+        if n and (n >= 200 or tam + t > 4_000_000):
+            lote.commit(timeout=180)
+            lote, n, tam = novo_col._client.batch(), 0, 0
+        lote.set(novo_col.document(d.id), dados)
         n += 1
+        tam += t
         conta["docs"] = conta.get("docs", 0) + 1
-        if n % 400 == 0:
-            lote.commit(timeout=120)
-            lote = novo_col._client.batch()
-    if n % 400:
-        lote.commit(timeout=120)
+    if n:
+        lote.commit(timeout=180)
     for ref in velho_col.list_documents():          # documento só com subcoleção não aparece no stream
         for sub in ref.collections():
             _copiar_arvore(sub, novo_col.document(ref.id).collection(sub.id), conta)
@@ -466,10 +502,13 @@ def db_teocracia():
         return db()
     if not _teo["pronto"]:
         import time
-        with _teo["trava"]:
+        if not _teo["trava"].acquire(blocking=False):   # outra requisição está copiando: não prende esta
+            raise SemBanco("Passagens e Secretário estão copiando os dados para o banco novo. Aguarde alguns minutos.")
+        try:
             if not _teo["pronto"]:
                 if _teo["falhou_em"] and time.time() - _teo["falhou_em"] < 120:
                     raise SemBanco("Passagens e Secretário estão mudando de banco. Tente de novo em 2 minutos.")
+                _teo["copiando"] = True
                 try:
                     _migrar_teocracia()
                 except Exception as e:  # noqa: BLE001
@@ -478,13 +517,56 @@ def db_teocracia():
                                     if eh_cota(e) else f"{type(e).__name__}: {str(e)[:200]}")
                     raise SemBanco("Passagens e Secretário estão mudando de banco e a cópia não terminou. "
                                    "Tente em alguns minutos.") from e
+                finally:
+                    _teo["copiando"] = False
                 _teo.update(pronto=True, erro="", falhou_em=0.0)
+        finally:
+            _teo["trava"].release()
     return _Banco(_cliente_extra("FIRESTORE_CREDS_TEOCRACIA"))
 
 
+def iniciar_copia_teocracia():
+    """Liga a cópia em segundo plano (o botão Ligar não fica esperando)."""
+    def _rodar():
+        try:
+            db_teocracia()
+        except Exception:  # noqa: BLE001
+            pass
+    threading.Thread(target=_rodar, name="copia-teocracia", daemon=True).start()
+
+
+def apagar_teocracia(onde: str, eid: str) -> int:
+    """Apaga, de vez, as coleções de Passagens/Secretário/Relatórios DESTA empresa no banco 'antigo' ou 'novo'.
+    Guardas: o antigo só com o novo ligado e copiado; o novo só com ele desligado (nunca o que está em uso)."""
+    if onde == "antigo":
+        if not (teocracia_proprio() and _teo["pronto"]):
+            raise SemBanco("Só dá para apagar o banco antigo com o banco novo ligado e a cópia conferida.")
+        cli = _cliente()
+    elif onde == "novo":
+        if teocracia_proprio():
+            raise SemBanco("O banco novo está em uso. Desligue antes de apagar.")
+        if not teocracia_tem_chave():
+            raise SemBanco("Banco novo não configurado.")
+        cli = _cliente_extra("FIRESTORE_CREDS_TEOCRACIA")
+    else:
+        raise SemBanco("Banco desconhecido.")
+    total = 0
+    for base in COLECOES_TEOCRACIA:
+        total += cli.recursive_delete(cli.collection(nome_colecao(base, eid))) or 0
+    if onde == "novo":   # na próxima vez que ligar, copia tudo de novo do antigo
+        try:
+            cli.collection("_migracao").document("teocracia").delete(timeout=30)
+        except Exception:  # noqa: BLE001
+            pass
+        _teo.update(pronto=False, copia={})
+    return total
+
+
 def estado_teocracia() -> dict:
-    return {"ligado": teocracia_proprio(), "projeto": projeto_extra("FIRESTORE_CREDS_TEOCRACIA"),
-            "pronto": _teo["pronto"], "erro": _teo["erro"], "copia": _teo["copia"]}
+    f = flag_teocracia()
+    return {"tem_chave": teocracia_tem_chave(), "ligado": teocracia_proprio(), "projeto": projeto_extra("FIRESTORE_CREDS_TEOCRACIA"),
+            "pronto": _teo["pronto"], "copiando": bool(_teo.get("copiando")), "erro": _teo["erro"], "copia": _teo["copia"],
+            "antigo_apagado": bool(f.get("antigo_apagado")), "por": f.get("por", ""), "em": f.get("atualizado_em", "")}
 
 
 class _PorEmpresa:
