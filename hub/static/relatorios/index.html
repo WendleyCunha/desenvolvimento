@@ -266,7 +266,7 @@ html:not([data-claro]) .erro{color:#ff9aac}
         <img src="/static/app/icone-192.png?v=2" alt="">
         <div class="tx"><small>Recomendado</small><b>Instale o app Relatórios</b><span>Fica na tela do celular: envie o relatório em segundos e veja os anúncios sem procurar o link.</span></div>
       </div>
-      <button type="button" class="btn bt" id="btInstalar">Instalar o app Relatórios</button>
+      <button type="button" class="btn bt" id="btInstalar">Instalar</button>
       <div class="passos" id="passos" hidden></div>
     </section>
   </div>
@@ -393,7 +393,7 @@ const esperarPedido = (ms) => pedido ? Promise.resolve(pedido) : new Promise((ok
   const t = setTimeout(() => ok(pedido), ms);
   addEventListener("beforeinstallprompt", () => { clearTimeout(t); setTimeout(() => ok(pedido), 0); }, { once: true });
 });
-const instalaDireto = !ios && !embutido && !androidNaoChrome && "BeforeInstallPromptEvent" in window;
+const instalaDireto = !ios && !embutido;   // Chrome, Edge, Samsung Internet e outros do Android/computador: tenta o 1 clique
 $("#btInstalar").onclick = async () => {
   if (instalaDireto) {
     const bt = $("#btInstalar"), txt = bt.textContent;
@@ -419,7 +419,6 @@ if (!instalado) {
   else setTimeout(popupInstalar, 900);
 }
 if (embutido) $("#btInstalar").textContent = "Como instalar o app";
-if (androidNaoChrome) $("#btInstalar").textContent = "Instalar pelo Chrome";
 
 /* ═══ abas ═══ */
 let aba = location.hash === "#anuncios" ? "an" : "rel";
