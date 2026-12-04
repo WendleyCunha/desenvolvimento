@@ -92,3 +92,11 @@ def test_salvar_normaliza(monkeypatch):
     assert c["bio"]["desconto_pct"] == 90 and c["app"]["acesso"] == "codigo" and c["status"][0]["ativo"]
     assert c["horario"]["dias"]["seg"] is None and c["horario"]["dias"]["dom"] == ["08:00", "12:00"]
     assert [x["codigo"] for x in c["cupons"]["lista"]] == ["AB1"] and salvo["desconto_bio_pct"] == "90"
+
+
+def test_patch_so_muda_o_que_foi_mexido():
+    salvo = copy.deepcopy(AJ.PADRAO)
+    salvo["app"]["chat"] = False                       # desligado em outro aparelho
+    out = AJ._aplicar(copy.deepcopy(salvo), {"app": {"mostrar_valores": False}, "horario": {"dias": {"dom": ["10:00", "12:00"]}}})
+    assert out["app"]["chat"] is False and out["app"]["mostrar_valores"] is False
+    assert out["horario"]["dias"]["dom"] == ["10:00", "12:00"] and out["horario"]["dias"]["seg"] == ["09:00", "18:00"]

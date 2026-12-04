@@ -1250,6 +1250,11 @@ async function ajustesApp(m) {
   ajSubnavLigar(m);
   let d; try { d = await api("/app-config", {}, "carregando…"); } catch (e) { m.querySelector(".vazio").outerHTML = `<div class="aviso mal">${esc(e.message)}</div>`; return; }
   const c = JSON.parse(JSON.stringify(d.cfg)), L = d.links, edita = pode("configurar");
+  let orig = JSON.parse(JSON.stringify(d.cfg));   // o que esta tela carregou: só o que mudar daqui é enviado
+  const difer = (a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) return undefined;
+    if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
+      const o = {}; Object.keys(a).forEach((k) => { const v = difer(a[k], b[k]); if (v !== undefined) o[k] = v; }); return Object.keys(o).length ? o : undefined; }
+    return a; };
   const sw = (cam, rot, dica = "") => { const v = cam.split(".").reduce((o, k) => o[k], c);
     return `<label class="aj-sw"><span class="chave"><input type="checkbox" data-c="${cam}" ${v ? "checked" : ""} ${edita ? "" : "disabled"}><span class="trilho"></span></span><span><b>${rot}</b>${dica ? `<small>${dica}</small>` : ""}</span></label>`; };
   const tx = (cam, rot, linhas = 0, dica = "") => { const v = cam.split(".").reduce((o, k) => o[k], c);
@@ -1341,7 +1346,9 @@ async function ajustesApp(m) {
     c.bot.faq = $$("#ajFaq .aj-faq", m).map((r) => ({ palavras: $("[data-fq=p]", r).value, resposta: $("[data-fq=r]", r).value })).filter((x) => x.palavras.trim() && x.resposta.trim());
     const velhas = {}; $$("[data-cfgp]", m).forEach((i) => (velhas[i.dataset.cfgp] = i.value));
     try {
-      const r = await api("/app-config", { method: "PUT", body: c }, "salvando…");
+      const patch = difer(c, orig) || {};
+      const r = await api("/app-config", { method: "PUT", body: { patch } }, "salvando…");
+      if (r && r.cfg) { orig = JSON.parse(JSON.stringify(r.cfg)); Object.assign(c, JSON.parse(JSON.stringify(r.cfg))); }
       const mudou = Object.keys(velhas).some((k) => String(S.e.cfg[k] || "") !== velhas[k]);
       if (mudou) { const r2 = await api("/config", { method: "PUT", body: velhas }, "salvando…"); if (r2 && r2.cfg) S.e.cfg = r2.cfg; }
       if (r && r.cfg) S.e.cfg.app_json = JSON.stringify(r.cfg);

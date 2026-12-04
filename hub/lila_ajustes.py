@@ -60,7 +60,7 @@ PADRAO = {
     "notificacoes": {"push_cliente": True, "avisar_resposta": True, "avisar_etapa": True},
 }
 
-_cache = {"t": 0.0, "v": None}
+_cache: dict = {}          # por empresa: {eid: (quando, cfg)}
 _trava = threading.Lock()
 
 
@@ -85,9 +85,10 @@ def _mesclar(base, novo):
 
 def cfg() -> dict:
     """Configuração atual (cache de 60 s; Ajustes salvando limpa na hora)."""
+    eid = banco.empresa_atual()
     with _trava:
-        if _cache["v"] is not None and time.time() - _cache["t"] < 60:
-            return _cache["v"]
+        if eid in _cache and time.time() - _cache[eid][0] < 60:
+            return _cache[eid][1]
     bruto = (atelier.BASE.cfg or {}).get("app_json") or ""
     try:
         salvo = json.loads(bruto) if bruto else {}
@@ -103,13 +104,13 @@ def cfg() -> dict:
         except ValueError:
             pass
     with _trava:
-        _cache["t"], _cache["v"] = time.time(), c
+        _cache[eid] = (time.time(), c)
     return c
 
 
 def limpar_cache():
     with _trava:
-        _cache["t"], _cache["v"] = 0.0, None
+        _cache.pop(banco.empresa_atual(), None)
 
 
 def _faixa(v):
@@ -311,7 +312,21 @@ async def gravar(request: Request):
         d = await request.json()
     except Exception:
         raise HTTPException(400, "Envio inválido.")
+    if isinstance(d, dict) and isinstance(d.get("patch"), dict):
+        # só o que a tela mudou entra por cima do que está salvo AGORA — outra aba/aparelho aberto não desfaz nada
+        atelier.BASE.garantir()
+        limpar_cache()
+        return {"ok": True, "cfg": salvar(_aplicar(copy.deepcopy(cfg()), d["patch"]))}
     return {"ok": True, "cfg": salvar(d)}
+
+
+def _aplicar(base: dict, patch: dict) -> dict:
+    for k, v in patch.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _aplicar(base[k], v)
+        else:
+            base[k] = v
+    return base
 
 
 @router.get("/api/atelier/encomendas/{eid}/acompanhamento")
