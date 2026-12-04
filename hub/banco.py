@@ -393,7 +393,14 @@ COLECOES_TEOCRACIA = ("membros_v2", "relatorios_parque_alianca", "congregacoes",
 _teo = {"pronto": False, "trava": threading.Lock(), "erro": "", "falhou_em": 0.0, "copia": {}}
 
 
+# Desligado até 20/12/2026 (Wendley): o projeto wteocracia ainda não tem o Firestore criado.
+# Para ligar de novo: TEOCRACIA_PAUSADO = False (e TEOCRACIA_BANCO=novo no Render).
+TEOCRACIA_PAUSADO = True
+
+
 def teocracia_proprio() -> bool:
+    if TEOCRACIA_PAUSADO:
+        return False
     return (bool(os.environ.get("FIRESTORE_CREDS_TEOCRACIA", "").strip())
             and os.environ.get("TEOCRACIA_BANCO", "").strip().lower() == "novo")
 

@@ -8,6 +8,7 @@ def test_desligado_usa_o_de_sempre(monkeypatch):
     monkeypatch.setattr(banco, "db", lambda: "sempre")
     assert banco.db_teocracia() == "sempre"
     monkeypatch.setenv("TEOCRACIA_BANCO", "novo")
+    monkeypatch.setattr(banco, "TEOCRACIA_PAUSADO", False)
     monkeypatch.delenv("FIRESTORE_CREDS_TEOCRACIA", raising=False)
     assert not banco.teocracia_proprio()          # sem chave não liga
     assert banco.db_teocracia() == "sempre"
@@ -16,6 +17,12 @@ def test_desligado_usa_o_de_sempre(monkeypatch):
 def test_base_colecao():
     assert banco._base_colecao("e_loja__membros_v2") == "membros_v2"
     assert banco._base_colecao("eventos") == "eventos"
+
+
+def test_pausado(monkeypatch):
+    monkeypatch.setenv("TEOCRACIA_BANCO", "novo")
+    monkeypatch.setenv("FIRESTORE_CREDS_TEOCRACIA", "{x}")
+    assert not banco.teocracia_proprio()
 
 
 def test_rotas_livres(monkeypatch):
