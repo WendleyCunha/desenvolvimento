@@ -326,7 +326,7 @@ function popupInstalar() {
   v.onclick = (e) => { if (e.target === v) popAberto(); };
   document.body.appendChild(v); document.body.style.overflow = "hidden";
 }
-if (!instalado) setTimeout(popupInstalar, 900);
+
 
 /* ═══ menu (☰): folha que sobe de baixo, como na Lila ═══ */
 function folha(html) {
@@ -387,18 +387,37 @@ function passosManuais() {
     ? "<b>No computador (Chrome ou Edge):</b><ol><li>Na barra de endereço, clique no ícone de <b>instalar</b> (um monitor com seta ⤓), à direita</li><li>Ou abra o menu <b>⋮</b> → <b>Transmitir, salvar e compartilhar</b> → <b>Instalar página como app</b></li><li>Confirme — o app Relatórios abre na própria janela</li></ol>"
     : "<b>No Android (Chrome):</b><ol><li>Toque no menu <b>⋮</b> (canto de cima, à direita)</li><li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b></li><li>Confirme — o ícone W aparece na sua tela</li></ol>");
 }
+/* Chrome/Edge (Android e computador) avisam "pode instalar" uns segundos depois de abrir (beforeinstallprompt).
+   Esperamos esse aviso: com ele, o botão abre direto a janela "Instalar app" do navegador — um clique. */
+const esperarPedido = (ms) => pedido ? Promise.resolve(pedido) : new Promise((ok) => {
+  const t = setTimeout(() => ok(pedido), ms);
+  addEventListener("beforeinstallprompt", () => { clearTimeout(t); setTimeout(() => ok(pedido), 0); }, { once: true });
+});
+const instalaDireto = !ios && !embutido && !androidNaoChrome && "BeforeInstallPromptEvent" in window;
 $("#btInstalar").onclick = async () => {
-  if (pedido && !androidNaoChrome) {
-    const p = pedido; pedido = null;
-    try {
-      await p.prompt();
-      const r = await p.userChoice;
-      if (r && r.outcome === "accepted") { if (popAberto) popAberto(); caixa.hidden = true; return; }
-    } catch (_) {}
-    return passosManuais();   // recusou ou o navegador não abriu a janela: mostra o caminho manual
+  if (instalaDireto) {
+    const bt = $("#btInstalar"), txt = bt.textContent;
+    if (!pedido) { bt.textContent = "Preparando…"; bt.disabled = true; }
+    const p = await esperarPedido(4000);
+    bt.textContent = txt; bt.disabled = false;
+    if (p) {
+      pedido = null;
+      try {
+        await p.prompt();
+        const r = await p.userChoice;
+        if (r && r.outcome === "accepted") { if (popAberto) popAberto(); caixa.hidden = true; }
+        else if (popAberto) popAberto();          // tocou em "Cancelar": só fecha, sem instruções
+        return;
+      } catch (_) {}
+    }
   }
-  passosManuais();
+  passosManuais();   // Safari/iPhone, navegador de dentro do WhatsApp etc.: lá não existe instalação em um clique
 };
+/* popup ao abrir: no Chrome/Edge espera o navegador estar pronto para instalar (até 5 s); nos outros, mostra logo */
+if (!instalado) {
+  if (instalaDireto) esperarPedido(5000).then(popupInstalar);
+  else setTimeout(popupInstalar, 900);
+}
 if (embutido) $("#btInstalar").textContent = "Como instalar o app";
 if (androidNaoChrome) $("#btInstalar").textContent = "Instalar pelo Chrome";
 
