@@ -640,8 +640,9 @@ async function rPainelSistema(semRender) {
   const st = !de.ligado ? ["Desligado", "#fb7185", "Ninguém acorda ninguém: cada sistema dorme 15 min depois do último uso."]
     : de.agora_no_horario ? ["Acordando agora", "#34d399", `Um visita o outro a cada ${de.intervalo} min até as ${esc(de.fim)}.`]
     : ["Fora do horário", "#e8b33d", `Volta a funcionar às ${esc(de.inicio)} — assim que alguém abrir o DEV ou o PQI.`];
-  const fbLinha = (p) => p.erro ? `<div class="info" style="--c:#fb7185"><small>${esc(p.rotulo)}</small><b style="color:#fda4af">${p.erro === "permissao" ? "Falta permissão" : p.erro === "api_desligada" ? "API desligada" : "Erro"}</b>
-      <p>${p.erro === "permissao" ? `Dê o papel <b>Visualizador de monitoramento</b> para <code>${esc(p.conta || "a service account")}</code> no projeto <code>${esc(p.projeto)}</code>.`
+  const fbLinha = (p) => p.erro ? `<div class="info" style="--c:${p.erro === "faturamento" ? "#e8b33d" : "#fb7185"}"><small>${esc(p.rotulo)}</small><b style="color:#fda4af">${p.erro === "faturamento" ? "Ver no Firebase" : p.erro === "permissao" ? "Falta permissão" : p.erro === "api_desligada" ? "API desligada" : "Erro"}</b>
+      <p>${p.erro === "faturamento" ? `O Google só entrega esses números para projetos com faturamento ativo (plano pago). Veja o uso direto no <a href="https://console.firebase.google.com/project/${encodeURIComponent(p.projeto)}/firestore/usage" target="_blank" rel="noopener">Firebase › Firestore › Uso</a>.`
+        : p.erro === "permissao" ? `Dê o papel <b>Visualizador de monitoramento</b> para <code>${esc(p.conta || "a service account")}</code> no projeto <code>${esc(p.projeto)}</code>.`
         : p.erro === "api_desligada" ? `Ative a <b>Cloud Monitoring API</b> no projeto <code>${esc(p.projeto)}</code> (Google Cloud › APIs e serviços › Biblioteca).` : esc(p.erro)}</p></div>`
     : `<div class="info"><small>${esc(p.rotulo)}</small><b>${esc(p.projeto)}</b>
       ${[["leituras", "Leituras", "#38bdf8"], ["gravacoes", "Gravações", "#a78bfa"], ["exclusoes", "Exclusões", "#f472b6"]].map(([k, r, c]) =>

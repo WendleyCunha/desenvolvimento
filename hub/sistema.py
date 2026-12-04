@@ -273,7 +273,7 @@ def uso_firestore(info: dict) -> dict:
                               "aggregation.crossSeriesReducer": "REDUCE_SUM"})
         if r.status_code == 403:
             _cache["fb_detalhe"] = r.text[:400]
-            raise PermissionError("api_desligada" if "SERVICE_DISABLED" in r.text or "has not been used" in r.text else "permissao")
+            raise PermissionError("faturamento" if "billing" in r.text.lower() else "api_desligada" if "SERVICE_DISABLED" in r.text or "has not been used" in r.text else "permissao")
         r.raise_for_status()
         total = 0
         for serie in r.json().get("timeSeries", []):
