@@ -122,12 +122,12 @@ def _bater():
 
 
 # ─── o laço (só roda no Render) ───────────────────────────────────────────────
-def pingar_pqi(c: dict | None = None) -> bool:
+def pingar_pqi(c: dict | None = None, fb: bool = False) -> bool:
     c = c or config()
     if not c.get("pqi_url"):
         return False
     q = urllib.parse.urlencode({"de": "dev", "l": int(bool(c["ligado"])), "d": "".join(map(str, c["dias"])),
-                                "i": c["inicio"], "f": c["fim"], "n": c["intervalo"]})
+                                "i": c["inicio"], "f": c["fim"], "n": c["intervalo"], **({"fb": 1} if fb else {})})
     _estado["ultimo_ping"] = dt.datetime.now(BRT).isoformat(timespec="minutes")
     try:
         r = httpx.get(f"{c['pqi_url']}/ping?{q}", timeout=60)
@@ -272,7 +272,7 @@ def uso_firestore(info: dict) -> dict:
                               "aggregation.alignmentPeriod": f"{seg}s", "aggregation.perSeriesAligner": "ALIGN_SUM",
                               "aggregation.crossSeriesReducer": "REDUCE_SUM"})
         if r.status_code == 403:
-            raise PermissionError("sem o papel Monitoring Viewer")
+            raise PermissionError("api_desligada" if "SERVICE_DISABLED" in r.text or "has not been used" in r.text else "permissao")
         r.raise_for_status()
         total = 0
         for serie in r.json().get("timeSeries", []):
@@ -283,8 +283,8 @@ def uso_firestore(info: dict) -> dict:
     return out
 
 
-def _firebase_painel() -> list:
-    if _cache.get("fb") and time.time() - _cache["fb"][0] < 600:
+def _firebase_painel(novo: bool = False) -> list:
+    if not novo and _cache.get("fb") and time.time() - _cache["fb"][0] < 600:
         return _cache["fb"][1]
     vistos, res = set(), []
     for var, rotulo in FB_BANCOS:
@@ -300,8 +300,8 @@ def _firebase_painel() -> list:
         vistos.add(info.get("project_id"))
         try:
             res.append({"rotulo": rotulo, **uso_firestore(info)})
-        except PermissionError:
-            res.append({"rotulo": rotulo, "projeto": info.get("project_id"), "erro": "permissao",
+        except PermissionError as e:
+            res.append({"rotulo": rotulo, "projeto": info.get("project_id"), "erro": str(e),
                         "conta": info.get("client_email", "")})
         except Exception as e:  # noqa: BLE001
             res.append({"rotulo": rotulo, "projeto": info.get("project_id"), "erro": f"{type(e).__name__}: {str(e)[:120]}"})
@@ -311,11 +311,11 @@ def _firebase_painel() -> list:
 
 # ─── painel ───────────────────────────────────────────────────────────────────
 @router.get("/api/super/sistema")
-def painel(request: Request, render: int = 1):
+def painel(request: Request, render: int = 1, novo: int = 0):
     exigir_super(request)
     c = config(forcar=True)
-    if not _estado["pqi"] and c.get("pqi_url"):
-        pingar_pqi(c)                       # sem notícia do PQI ainda: pergunta agora
+    if (novo or not _estado["pqi"]) and c.get("pqi_url"):
+        pingar_pqi(c, fb=bool(novo))                       # sem notícia do PQI ainda: pergunta agora
     pqi = _estado["pqi"] or {}
     r = {"despertar": {**c, "agora_no_horario": no_horario(c), "rodando": _estado["iniciado"],
                        "ultimo_ping": _estado["ultimo_ping"], "ultimo_ok": _estado["ultimo_ok"], "ultimo_erro": _estado["ultimo_erro"]},
@@ -324,7 +324,7 @@ def painel(request: Request, render: int = 1):
                    "pqi_em": _estado["pqi_em"]},
          "firebase": [], "firebase_pqi": pqi.get("firebase"), "firebase_limites": FB_LIMITES, "render": {"configurado": False}}
     try:
-        r["firebase"] = _firebase_painel()
+        r["firebase"] = _firebase_painel(bool(novo))
     except Exception as e:  # noqa: BLE001
         r["firebase_erro"] = str(e)[:200]
     if render:

@@ -632,7 +632,7 @@ const quando = (iso) => { if (!iso) return "—"; const d = new Date(iso); retur
 async function rPainelSistema(semRender) {
   const alvo = elC.querySelector("#sisPainel"); if (!alvo) return;
   if (!alvo.innerHTML) alvo.innerHTML = `<section class="secao vidro" style="margin-top:16px"><div class="vazio">Carregando o painel do sistema (Render e Firebase)…</div></section>`;
-  let d; try { d = await api("/api/super/sistema" + (semRender ? "?render=0" : "")); }
+  let d; try { d = await api("/api/super/sistema?render=" + (semRender ? 0 : 1) + (semRender === "novo" ? "&novo=1" : "")); }
   catch (e) { alvo.innerHTML = `<section class="secao vidro" style="margin-top:16px"><div class="vazio">Não consegui carregar o painel: ${esc(e.message)}</div></section>`; return; }
   const de = d.despertar, h = d.horas;
   const hoje = new Date(), diasMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate(), passou = Math.max(1, hoje.getDate() - 1 + hoje.getHours() / 24);
@@ -640,8 +640,9 @@ async function rPainelSistema(semRender) {
   const st = !de.ligado ? ["Desligado", "#fb7185", "Ninguém acorda ninguém: cada sistema dorme 15 min depois do último uso."]
     : de.agora_no_horario ? ["Acordando agora", "#34d399", `Um visita o outro a cada ${de.intervalo} min até as ${esc(de.fim)}.`]
     : ["Fora do horário", "#e8b33d", `Volta a funcionar às ${esc(de.inicio)} — assim que alguém abrir o DEV ou o PQI.`];
-  const fbLinha = (p) => p.erro ? `<div class="info" style="--c:#fb7185"><small>${esc(p.rotulo)}</small><b style="color:#fda4af">${p.erro === "permissao" ? "Falta permissão" : "Erro"}</b>
-      <p>${p.erro === "permissao" ? `Dê o papel <b>Monitoring Viewer</b> para <code>${esc(p.conta || "a service account")}</code> no projeto <code>${esc(p.projeto)}</code>.` : esc(p.erro)}</p></div>`
+  const fbLinha = (p) => p.erro ? `<div class="info" style="--c:#fb7185"><small>${esc(p.rotulo)}</small><b style="color:#fda4af">${p.erro === "permissao" ? "Falta permissão" : p.erro === "api_desligada" ? "API desligada" : "Erro"}</b>
+      <p>${p.erro === "permissao" ? `Dê o papel <b>Visualizador de monitoramento</b> para <code>${esc(p.conta || "a service account")}</code> no projeto <code>${esc(p.projeto)}</code>.`
+        : p.erro === "api_desligada" ? `Ative a <b>Cloud Monitoring API</b> no projeto <code>${esc(p.projeto)}</code> (Google Cloud › APIs e serviços › Biblioteca).` : esc(p.erro)}</p></div>`
     : `<div class="info"><small>${esc(p.rotulo)}</small><b>${esc(p.projeto)}</b>
       ${[["leituras", "Leituras", "#38bdf8"], ["gravacoes", "Gravações", "#a78bfa"], ["exclusoes", "Exclusões", "#f472b6"]].map(([k, r, c]) =>
         `<p style="margin-top:10px"><span style="display:flex;justify-content:space-between"><span>${r}</span><span><b style="display:inline;font:inherit;color:var(--txt)">${num(p[k])}</b> / ${num(d.firebase_limites[k])}</span></span>${barra(p[k] || 0, d.firebase_limites[k], c)}</p>`).join("")}</div>`;
@@ -669,7 +670,7 @@ async function rPainelSistema(semRender) {
   </section>
 
   <section class="secao vidro" style="margin-top:16px">
-    <div class="cab">${A.orbe("camadas", "#38bdf8")}<h2>Firebase · consumo de hoje</h2><span class="etq">zera ~5h (Brasília)</span></div>
+    <div class="cab">${A.orbe("camadas", "#38bdf8")}<h2>Firebase · consumo de hoje</h2><span class="etq">zera ~5h (Brasília)</span><button type="button" class="btn v p" id="fbNovo">${svg("repetir")}Atualizar</button></div>
     <p class="desc">Limite grátis por <b>projeto</b>, por dia. Atualiza a cada 10 min.</p>
     ${fbs.length ? `<div class="info-g">${fbs.map(fbLinha).join("")}</div>` : `<div class="alerta">${d.firebase_erro ? esc(d.firebase_erro) : "Nenhum projeto com chave configurada."}</div>`}
     ${d.firebase_pqi ? "" : `<p class="desc" style="margin-top:10px">O PQI manda o consumo dele quando responde a visita (aparece aqui depois do primeiro contato).</p>`}
@@ -697,6 +698,7 @@ async function rPainelSistema(semRender) {
   };
   $("#dLig").onchange = () => $("#dSalvar").click();
   $("#rAtual")?.addEventListener("click", () => rPainelSistema());
+  $("#fbNovo").onclick = () => { A.toast("Consultando o Google…"); rPainelSistema("novo"); };
   alvo.querySelectorAll("[data-reini]").forEach((b) => (b.onclick = async () => {
     if (!(await A.confirmar(`Reiniciar <b>${esc(b.dataset.nm)}</b>? Ele faz um novo deploy (fica fora do ar 1–3 min) e passa a usar as variáveis novas.`, { titulo: "Reiniciar serviço", rotulo: "Reiniciar" }))) return;
     try { await api(`/api/super/sistema/render/${encodeURIComponent(b.dataset.reini)}/reiniciar`, { method: "POST" }); A.toast("✓ Deploy pedido ao Render.", [], { cor: "var(--verde)" }); }
