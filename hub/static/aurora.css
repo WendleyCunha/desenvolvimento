@@ -6,7 +6,7 @@
    ───────────────────────────────────────────────────────────────────────────
    O padrão visual de TODOS os módulos do hub. Em cada módulo:
      <link rel="stylesheet" href="/static/aurora.css?v=9">
-     <script src="/static/aurora.js?v=9"></script>
+     <script src="/static/aurora.js?v=10"></script>
 
    Recursos:
      Glassmorphism (vidro fosco)  → .vidro            backdrop-filter: blur + saturate

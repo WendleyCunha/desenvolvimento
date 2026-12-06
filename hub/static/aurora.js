@@ -708,8 +708,10 @@
         seta.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>';
         seta.onclick = () => h.classList.add("hub-mm-aberto");
         const veu = document.createElement("div"); veu.className = "hub-mm-veu"; veu.onclick = fechar;
-        document.body.append(veu, seta);
-        cab.addEventListener("click", (e) => { if (e.target.closest("nav button, nav a, .lado button, .nav button, .w-abas button")) setTimeout(fechar, 120); });
+        /* o véu fica JUNTO do cabeçalho (mesma camada): se fosse para o fim da página, ficava por cima do
+           menu e "engolia" o toque nas seções */
+        cab.before(veu); document.body.append(seta);
+        cab.addEventListener("click", (e) => { if (e.target.closest("nav button, nav a, .lado button, .nav button, .w-abas button, [data-sec], [data-aba]")) setTimeout(fechar, 150); }, true);
       }
       return true;
     };
