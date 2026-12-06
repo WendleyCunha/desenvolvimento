@@ -5,8 +5,8 @@
    aurora.css — Kit visual "Aurora Glass" · Wendley Desenvolvimento
    ───────────────────────────────────────────────────────────────────────────
    O padrão visual de TODOS os módulos do hub. Em cada módulo:
-     <link rel="stylesheet" href="/static/aurora.css?v=8">
-     <script src="/static/aurora.js?v=8"></script>
+     <link rel="stylesheet" href="/static/aurora.css?v=9">
+     <script src="/static/aurora.js?v=9"></script>
 
    Recursos:
      Glassmorphism (vidro fosco)  → .vidro            backdrop-filter: blur + saturate
@@ -311,3 +311,21 @@ html[data-leve] .ag-pop{background:var(--leve-vidro)}
 html[data-leve] *,html[data-leve] *::before,html[data-leve] *::after{animation:none!important;animation-duration:0s!important}
 html[data-leve] .orbe::before,html[data-leve] .orbe::after,
 html[data-leve] .atomo .anel{display:none!important}
+
+/* ═══ MODO MOBILE (ligado no hub pelo botão 📱 do topo) ═══
+   O cabeçalho do módulo (seções/abas) sai da tela; uma setinha embaixo sobe ele como popup. aurora.js monta. */
+.hub-mm-seta,.hub-mm-veu{display:none}
+html.hub-mm body{padding-bottom:28px}
+html.hub-mm .hub-mm-cab{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;z-index:90!important;margin:0!important;width:auto!important;
+  display:flex!important;flex-wrap:wrap!important;align-items:center;gap:10px!important;padding:12px!important;max-height:75vh;overflow-y:auto!important;
+  background:color-mix(in srgb,var(--noite2) 94%,transparent)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:22px!important;
+  box-shadow:0 -22px 60px -18px rgba(0,0,0,.65)!important;transform:translateY(calc(100% + 30px));visibility:hidden;transition:transform .35s cubic-bezier(.2,.9,.25,1.1),visibility 0s .35s}
+html.hub-mm.hub-mm-aberto .hub-mm-cab{transform:none;visibility:visible;transition:transform .35s cubic-bezier(.2,.9,.25,1.1)}
+html.hub-mm .hub-mm-cab>nav,html.hub-mm .hub-mm-cab .lado,html.hub-mm .hub-mm-cab .nav,html.hub-mm .hub-mm-cab .w-abas{order:9;flex:1 1 100%!important;width:100%!important;flex-wrap:wrap!important;overflow:visible!important;margin:0!important}
+html.hub-mm .hub-mm-cab>nav button span,html.hub-mm .hub-mm-cab .lado button span,html.hub-mm .hub-mm-cab .nav button span{display:inline!important}
+html.hub-mm .hub-mm-seta{display:grid;place-items:center;position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:91;width:64px;height:22px;padding:0;cursor:pointer;
+  border:1px solid var(--vidro-borda);border-bottom:0;border-radius:14px 14px 0 0;color:var(--ouro2);
+  background:color-mix(in srgb,var(--noite2) 85%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 -6px 18px -8px rgba(0,0,0,.6)}
+html.hub-mm .hub-mm-seta svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+html.hub-mm.hub-mm-aberto .hub-mm-seta{display:none}
+html.hub-mm.hub-mm-aberto .hub-mm-veu{display:block;position:fixed;inset:0;z-index:89;background:rgba(0,0,0,.35)}

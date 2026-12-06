@@ -693,5 +693,35 @@
       });
     },
   };
+  /* ═══ MODO MOBILE: ligado no hub (botão 📱). O cabeçalho do módulo vira um popup que sobe da setinha de baixo ═══ */
+  if (window.top !== window) {
+    const MM = "hub.modoMobile", h = document.documentElement;
+    let cab = null, seta = null;
+    const fechar = () => h.classList.remove("hub-mm-aberto");
+    const montar = () => {
+      cab = cab || document.querySelector("header.topo, #wNav");
+      if (!cab) return false;
+      cab.classList.add("hub-mm-cab");
+      if (!seta) {
+        seta = document.createElement("button");
+        seta.type = "button"; seta.className = "hub-mm-seta"; seta.title = "Mostrar o menu do módulo"; seta.setAttribute("aria-label", "Mostrar o menu do módulo");
+        seta.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>';
+        seta.onclick = () => h.classList.add("hub-mm-aberto");
+        const veu = document.createElement("div"); veu.className = "hub-mm-veu"; veu.onclick = fechar;
+        document.body.append(veu, seta);
+        cab.addEventListener("click", (e) => { if (e.target.closest("nav button, nav a, .lado button, .nav button, .w-abas button")) setTimeout(fechar, 120); });
+      }
+      return true;
+    };
+    const aplicar = () => {
+      let on = false; try { on = localStorage.getItem(MM) === "1"; } catch (_) {}
+      if (on && !montar()) on = false;
+      h.classList.toggle("hub-mm", on); if (!on) fechar();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", aplicar); else aplicar();
+    addEventListener("storage", (e) => { if (e.key === MM) aplicar(); });
+    addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.hub === "mm") aplicar(); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape") fechar(); });
+  }
   window.Aurora = { embutido, esc, api, tema, permissoes, iniciais, ICONES, svg, orbe, atomo, ATOMO_SVG, marca, fundo, modal, modalAberto, confirmar, toast, som, notificar, avisarHub, Grade };
 })();

@@ -439,6 +439,31 @@ kbd{font:600 .64rem var(--sans);color:var(--txt3);border:1px solid var(--vidro-b
   .sb-busca kbd,.busca-grande kbd{display:none}
 }
 
+
+/* ═════════ 11b. MODO MOBILE ═════════
+   Botão 📱 no topo. Ligado: o topo (abas, buscar, recarregar…) some e a tela inteira fica para o módulo.
+   Uma setinha no alto desce o topo como popup; dentro do módulo, uma setinha embaixo sobe o menu dele
+   (aurora.js). Fica salvo neste aparelho (localStorage "hub.modoMobile"). */
+.mm-seta,.mm-veu{display:none}
+#btnMM.ativo{color:var(--ouro2);border-color:rgba(var(--ouro-rgb),.6);box-shadow:0 0 18px -6px rgba(var(--ouro-rgb),.8)}
+.app.mm .topo{position:fixed!important;left:8px!important;right:8px!important;top:8px!important;z-index:60!important;height:auto!important;min-height:var(--topo-h);
+  flex-wrap:wrap;align-items:flex-start;padding:10px!important;max-height:80vh;overflow-y:auto;
+  background:color-mix(in srgb,var(--noite2) 94%,transparent)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 22px 60px -18px rgba(0,0,0,.65);transform:translateY(calc(-100% - 30px));visibility:hidden;transition:transform .35s var(--mola),visibility 0s .35s}
+.app.mm.mm-aberto .topo{transform:none;visibility:visible;transition:transform .35s var(--mola)}
+.app.mm .topo .abas{order:3;flex:1 1 100%;flex-wrap:wrap;overflow:visible;padding:8px 0 2px}
+.app.mm .topo .aba{max-width:none}
+.app.mm .topo .topo-acoes{flex-wrap:wrap;margin-left:auto}
+.app.mm .topo .topo-acoes .esconde{display:grid!important}
+.app.mm .painel{top:0!important}
+.app.mm .mm-seta{display:grid;place-items:center;position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:61;width:64px;height:22px;padding:0;cursor:pointer;
+  border:1px solid var(--vidro-borda);border-top:0;border-radius:0 0 14px 14px;color:var(--ouro2);
+  background:color-mix(in srgb,var(--noite2) 85%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 18px -8px rgba(0,0,0,.6)}
+.app.mm .mm-seta svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.app.mm.mm-aberto .mm-seta{display:none}
+.app.mm.mm-aberto .mm-veu{display:block;position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.35)}
+html[data-eduking] .hub-casca .app.mm .edk-bolinha,html[data-eduking] .hub-casca .app.mm~.edk-bolinha{top:auto;bottom:34px}
+
 /* ═════════ 12. MOVIMENTO REDUZIDO ═════════ */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
@@ -491,6 +516,8 @@ kbd{font:600 .64rem var(--sans);color:var(--txt3);border:1px solid var(--vidro-b
 
   <!-- ═════════ ÁREA PRINCIPAL ═════════ -->
   <main class="principal">
+    <button type="button" class="mm-seta" id="mmSeta" title="Mostrar abas e atalhos" aria-label="Mostrar abas e atalhos"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="mm-veu" id="mmVeu"></div>
     <header class="topo vidro">
       <button class="hamb" id="btnHamb" aria-label="Abrir menu">
         <svg viewBox="0 0 24 24" class="i"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
@@ -510,6 +537,9 @@ kbd{font:600 .64rem var(--sans);color:var(--txt3);border:1px solid var(--vidro-b
         </button>
         <button class="btn-ic esconde" id="btnTelaCheia" title="Tela cheia (F11)" aria-label="Tela cheia">
           <svg viewBox="0 0 24 24" class="i"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+        <button class="btn-ic" id="btnMM" title="Modo mobile: esconde os menus e a tela mostra só o conteúdo" aria-label="Modo mobile" aria-pressed="false">
+          <svg viewBox="0 0 24 24" class="i"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
         </button>
         <button class="btn-ic" id="btnEmpresa" title="Trocar de empresa" aria-label="Trocar de empresa" hidden>
           <svg viewBox="0 0 24 24" class="i"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M16 9h3a2 2 0 0 1 2 2v10"/><path d="M9 7h3M9 11h3M9 15h3"/></svg>
@@ -576,7 +606,7 @@ kbd{font:600 .64rem var(--sans);color:var(--txt3);border:1px solid var(--vidro-b
 
 <div class="aviso vidro" id="aviso" role="status" aria-live="polite"></div>
 
-<script src="/static/aurora.js?v=8"></script>
+<script src="/static/aurora.js?v=9"></script>
 <script>
 /* logo da empresa (iniciais, Configurações → Aparência): menu lateral, destaque do início, bolinha e ícone da aba */
 (function () {
@@ -1179,6 +1209,29 @@ kbd{font:600 .64rem var(--sans);color:var(--txt3);border:1px solid var(--vidro-b
   $("#btnBuscaLateral").onclick = abrirPaleta;
   $("#btnBuscaHero").onclick = abrirPaleta;
   el.btnRecarregar.onclick = recarregar;
+  /* ── MODO MOBILE ── */
+  const MM = "hub.modoMobile";
+  const mmLigado = () => { try { return localStorage.getItem(MM) === "1"; } catch (_) { return false; } };
+  const mmFechar = () => el.app.classList.remove("mm-aberto");
+  function mmAplicar() {
+    const on = mmLigado();
+    el.app.classList.toggle("mm", on); if (!on) mmFechar();
+    const b = $("#btnMM"); b.classList.toggle("ativo", on); b.setAttribute("aria-pressed", String(on));
+    b.title = on ? "Modo mobile ligado — toque para voltar ao normal" : "Modo mobile: esconde os menus e a tela mostra só o conteúdo";
+    estado.abas.forEach((a) => { try { a.iframe && a.iframe.contentWindow.postMessage({ hub: "mm" }, location.origin); } catch (_) {} });
+  }
+  $("#btnMM").onclick = () => {
+    const on = !mmLigado();
+    try { localStorage.setItem(MM, on ? "1" : "0"); } catch (_) {}
+    mmAplicar();
+    avisar(on ? "Modo mobile ligado: a setinha no alto mostra as abas; dentro do módulo, a setinha embaixo mostra o menu dele." : "Modo mobile desligado.");
+  };
+  $("#mmSeta").onclick = () => el.app.classList.add("mm-aberto");
+  $("#mmVeu").onclick = mmFechar;
+  el.abas.addEventListener("click", (e) => { if (el.app.classList.contains("mm") && e.target.closest(".aba") && !e.target.closest(".x")) setTimeout(mmFechar, 120); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") mmFechar(); });
+  addEventListener("storage", (e) => { if (e.key === MM) mmAplicar(); });
+  mmAplicar();
   el.btnNovaAba.onclick = () => { const i = estado.porId.get(estado.ativa); if (i) window.open(i.url, "_blank", "noopener"); };
   $("#btnConfig").onclick = () => abrir(ITEM_CONFIG.id);
   /* super ADM: troca de empresa sem sair (Configurações → Duplicar sistema cria as empresas) */
