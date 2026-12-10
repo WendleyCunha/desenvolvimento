@@ -98,6 +98,7 @@ import regua
 import promocoes
 import agente
 import weduca
+import adm
 
 VERSAO = "3.28.0"
 
@@ -420,7 +421,7 @@ async def _so_web_na_origem_separada(request: Request, call_next):
 # API de cada módulo → módulos que a usam (se nenhum estiver ligado na empresa, a API fecha).
 API_MODULO = {"atelier": ["lila-closet"], "passagens": ["passagens"], "secretaria": ["secretaria"], "weduca": ["weduca"],
               "wlog": ["wlogistica"], "web": ["web"], "agente": ["agente"], "erp": ["erp", "tickets", "wrouter", "wlogistica"],
-              "tickets": ["tickets", "erp"], "promo": ["tickets"], "wrouter": ["wrouter"]}
+              "tickets": ["tickets", "erp"], "promo": ["tickets"], "wrouter": ["wrouter"], "adm": ["adm"]}
 
 
 def _api_desligada(caminho: str) -> bool:
@@ -545,6 +546,7 @@ app.include_router(wrouter.router)   # WROUTER — /motorista/ (app), /entrega/<
 app.include_router(cliente_app.router)   # App do cliente — /cliente/ e /api/cliente/* (públicos, sessão própria)
 app.include_router(regua.router)   # Pesquisas CSAT/NPS — /pesquisa/<token> e /api/pesquisa/* (públicos, link assinado)
 app.include_router(sistema.router)   # /ping (DEV ↔ PQI se acordam) + painel Configurações › Sistema
+app.include_router(adm.router)   # ADM — demandas a terceiros (laudo, montagem, peça, visita) + e-mail Gmail
 app.include_router(weduca.router)   # WEDUCA — feed/aprendizagem; o conteúdo vira base da IA do topo
 agente.FONTES_EXTRAS.append(weduca.base_conhecimento)
 agente.ORIGENS["weduca"] = {"nao_resolveu": weduca.nao_resolveu, "ajustar": weduca.ajustar}

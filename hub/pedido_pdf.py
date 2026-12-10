@@ -66,7 +66,7 @@ def gerar(ped: dict, produtos: dict, cliente: dict | None, empresa: str, ver_pre
     s_pal = ParagraphStyle("p", fontName="Helvetica-Bold", fontSize=22, leading=26, textColor=TINTA, alignment=1)
     s_pal_rot = ParagraphStyle("pr", fontName="Helvetica", fontSize=9, leading=12, textColor=OURO, alignment=1)
     el = []
-    tipo = "TROCA" if ped.get("tipo") == "troca" else "PEDIDO"
+    tipo = "TROCA" if ped.get("tipo") == "troca" else "SERVIÇO" if ped.get("tipo") == "servico" else "PEDIDO"
     cab = Table([[Paragraph(f"<b>{_esc(empresa)}</b>", ParagraphStyle("e", fontName="Helvetica-Bold", fontSize=13, textColor=DESTAQUE)),
                   Paragraph(f"{tipo} <b>#{_esc(ped.get('numero'))}</b>", ParagraphStyle("n", fontName="Helvetica", fontSize=13, alignment=2, textColor=TINTA))]],
                 colWidths=[10 * cm, 7.8 * cm])

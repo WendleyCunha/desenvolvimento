@@ -155,7 +155,7 @@ ABAS: dict[str, dict] = {
                 _r("GET", "/api/wrouter/cargas/*/pedido/*", "ver"), _r("POST", "/api/wrouter/cargas/*/pedido/*/reabrir", "excluir"),
                 _r("POST", "/api/wrouter/cargas/*/pedido/*/*", "incluir"), _r("PUT", "/api/wrouter/cargas/*", "editar")]},
             "historico": {"rotulo": "Histórico de entregas", "campos": {}, "rotas": [_r("GET", "/api/wrouter/historico", "ver"), _r("GET", "/api/wrouter/comprovante/*", "ver")]},
-            "motoristas": {"rotulo": "Motoristas e app", "campos": {}, "rotas": [
+            "motoristas": {"rotulo": "Veículos e app", "campos": {}, "rotas": [
                 _r("GET", "/api/wrouter/motoristas", "ver"), _r("POST", "/api/wrouter/cadastros", "incluir"), _r("PUT", "/api/wrouter/cadastros/*", "editar"),
                 _r("PUT", "/api/wrouter/motoristas/*", "editar"), _r("POST", "/api/wrouter/placas/*/resetar", "editar"), _r("PUT", "/api/wrouter/cfg", "editar")]},
         },
@@ -171,7 +171,8 @@ ABAS: dict[str, dict] = {
                 _r("GET", "/api/tickets/conversa/*", "ver"), _r("POST", "/api/tickets/conversa*", "incluir"), _r("GET", "/api/tickets/anexo/*", "ver"),
                 _r("GET", "/api/tickets/cliente/*", "ver"), _r("POST", "/api/tickets/cliente/*", "editar"),
                 _r("GET", "/api/tickets/erp/*", "ver"), _r("POST", "/api/tickets/erp/pedido/*/abrir", "incluir"), _r("POST", "/api/tickets/erp/*", "editar"),
-                _r("GET", "/api/tickets/app/palavras", "ver"), _r("POST", "/api/tickets/app/*", "editar")]},
+                _r("GET", "/api/tickets/app/palavras", "ver"), _r("POST", "/api/tickets/app/*", "editar"),
+                _r("GET", "/api/tickets/terceiros", "ver")]},
             "abrir": {"rotulo": "Abrir chamado", "campos": {}, "rotas": [_r("POST", "/api/tickets/tickets", "incluir")]},
             "internos": {"rotulo": "Pedidos de ajuda", "campos": {}, "rotas": [_r("GET", "/api/tickets/ajuda", "ver"), _r("POST", "/api/tickets/ajuda/*", "incluir")]},
             "gestao": {"rotulo": "Gestão", "campos": {}, "rotas": [_r("GET", "/api/tickets/equipe/curva", "ver"), _r("GET", "/api/tickets/pesquisas", "ver")]},
@@ -231,6 +232,24 @@ ABAS: dict[str, dict] = {
                 _r("*", "/api/weduca/cursos*"), _r("*", "/api/weduca/aulas*"), _r("GET", "/api/weduca/certificados"), _r("GET", "/api/weduca/ranking")]},
             "direct": {"rotulo": "Mensagens", "campos": {}, "rotas": [
                 _r("GET", "/api/weduca/direct*"), _r("POST", "/api/weduca/direct*", "incluir")]},
+        },
+    },
+    "adm": {
+        "prefixos": ["/api/adm"],
+        "comum": [_r("GET", "/api/adm/estado", ACESSO), _r("GET", "/api/adm/email/status", ACESSO)],
+        "abas": {
+            "painel": {"rotulo": "Painel (prazos e ranking)", "campos": {}, "rotas": []},
+            "demandas": {"rotulo": "Demandas a terceiros", "campos": {}, "rotas": [
+                _r("GET", "/api/adm/demandas/*/pdf", "ver"), _r("GET", "/api/adm/demandas/*", "ver"), _r("GET", "/api/adm/busca/*", "ver"),
+                _r("POST", "/api/adm/demandas/*/cancelar", "excluir"), _r("POST", "/api/adm/demandas/*/*", "editar"),
+                _r("POST", "/api/adm/demandas", "incluir"), _r("PUT", "/api/adm/demandas/*", "editar")]},
+            "terceiros": {"rotulo": "Terceiros", "campos": {}, "rotas": [_r("POST", "/api/adm/terceiros", "incluir"), _r("PUT", "/api/adm/terceiros/*", "editar")]},
+            "email": {"rotulo": "E-mail", "campos": {}, "rotas": [
+                _r("GET", "/api/adm/email/caixa", "ver"), _r("GET", "/api/adm/email/msg/*", "ver"), _r("POST", "/api/adm/email/sincronizar", "ver"),
+                _r("POST", "/api/adm/email/msg/*/demanda", "incluir"), _r("POST", "/api/adm/email/msg/*/vincular", "editar"),
+                _r("POST", "/api/adm/email/enviar", "incluir"), _r("GET", "/api/adm/email/conectar", "editar"), _r("GET", "/api/adm/email/oauth", "editar"),
+                _r("PUT", "/api/adm/email/app", "editar"), _r("POST", "/api/adm/email/desconectar", "excluir")]},
+            "ajustes": {"rotulo": "Ajustes (tipos de demanda e lembretes)", "campos": {}, "rotas": [_r("PUT", "/api/adm/config", "editar")]},
         },
     },
     "agente": {

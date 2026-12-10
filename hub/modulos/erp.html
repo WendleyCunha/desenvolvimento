@@ -289,6 +289,14 @@ const STATUS = {
   em_rota: ["Em rota", "#e8b33d"], reagendar: ["Retorno · reenviar", "#fb923c"], entregue: ["Entregue", "#34d399"], recusado: ["Recusado", "#fb7185"], cancelado: ["Cancelado", "#6b7183"],
 };
 const RES = { entregue: ["Entregue", "#34d399"], ausente: ["Ausente", "#fb923c"], avaria: ["Avaria", "#fb7185"], recusado: ["Recusado", "#f43f5e"] };
+// [ADM] SERVIÇO: pedido que vira ponto no WROUTER mas não é entrega. Desfecho = SUCESSO ou FALHOU (falhou volta a reagendar).
+const SERVICOS = { montagem: "Montagem", laudo: "Laudo técnico", visita: "Visita técnica", brinde: "Entrega de brinde", peca: "Envio de peça", outro: "Serviço" };
+const RES_SERV = { entregue: ["✓ Sucesso", "#34d399"], ausente: ["✕ Falhou", "#fb7185"] };
+const ehServ = (p) => p && p.tipo === "servico";
+const servNome = (p) => SERVICOS[p.servico_tipo] || "Serviço";
+const resDe = (p, r) => (ehServ(p) ? RES_SERV[r] || RES_SERV.ausente : RES[r]) || [r, "#94a3b8"];
+const stDe = (p) => ehServ(p) && p.status === "entregue" ? ["Sucesso", "#34d399"] : ehServ(p) && p.status === "reagendar" ? ["Falhou · reagendar", "#fb923c"] : STATUS[p.status] || [p.status, "#94a3b8"];
+const etqStP = (p) => { const [r, c] = stDe(p); return `<span class="etq" style="--c:${c}">${r}</span>`; };
 const COR_LOCAL = { disponivel: "#34d399", reservado: "#60a5fa", transito: "#e8b33d", triagem: "#fb923c", assistencia: "#8b5cf6", at: "#a78bfa", fornecedor: "#22d3ee", outlet: "#f472b6", entregue: "#94a3b8", perdas: "#fb7185" };
 const etqSt = (st) => { const [r, c] = STATUS[st] || [st, "#94a3b8"]; return `<span class="etq" style="--c:${c}">${r}</span>`; };
 
@@ -387,10 +395,10 @@ function cardPed(p, { check = false, extra = "" } = {}) {
   const [, c] = STATUS[p.status] || ["", "#94a3b8"];
   const ult = (p.tentativas || []).slice(-1)[0];
   return `<div class="card-p luz" style="--c:${c}">
-    ${check ? `<input type="checkbox" data-sel="${p.id}" ${V.sel.has(p.id) ? "checked" : ""} aria-label="Selecionar #${p.numero}">` : A.orbe(p.tipo === "troca" ? "repetir" : "pedido", c)}
-    <span style="min-width:0;cursor:pointer" data-abrir="${p.id}"><b>#${p.numero} · ${esc(p.cliente_nome)}</b>${p.tipo === "troca" ? ` <span class="mini c" style="--c:#f472b6">troca</span>` : ""}
-      <span class="sub">${esc(bairro(p) || "sem endereço")} — ${resumoItens(p.pendentes?.length ? p.pendentes : p.itens)}</span>
-      <span>${etqSt(p.status)}${p.pendencia === "ausente" ? `<span class="mini c" style="--c:#fb923c">ausente · ${p.tentativas.length} tent.</span>` : ""}${p.pendencia === "reposicao" ? `<span class="mini c" style="--c:#fb7185">reposição de avaria</span>` : ""}${p.sem_estoque ? `<span class="mini c" style="--c:#fb7185">sem estoque</span>` : ""}${p.agendamento ? `<span class="mini">${svg("calendario")} ${dBR(p.agendamento.data)} ${esc(p.agendamento.janela || "")}</span>` : ""}${(p.pendentes || []).length ? `<span class="mini">${volumes(p)} vol.</span>` : ""}${ult && p.status !== "entregue" && !p.pendencia ? `<span class="mini">últ.: ${RES[ult.resultado]?.[0] || ""}</span>` : ""}</span></span>
+    ${check ? `<input type="checkbox" data-sel="${p.id}" ${V.sel.has(p.id) ? "checked" : ""} aria-label="Selecionar #${p.numero}">` : A.orbe(p.tipo === "troca" ? "repetir" : ehServ(p) ? "ajustes" : "pedido", c)}
+    <span style="min-width:0;cursor:pointer" data-abrir="${p.id}"><b>#${p.numero} · ${esc(p.cliente_nome)}</b>${p.tipo === "troca" ? ` <span class="mini c" style="--c:#f472b6">troca</span>` : ""}${ehServ(p) ? ` <span class="mini c" style="--c:#a78bfa">🔧 ${esc(servNome(p))}</span>` : ""}
+      <span class="sub">${esc(bairro(p) || "sem endereço")} — ${(p.pendentes?.length ? p.pendentes : p.itens || []).length ? resumoItens(p.pendentes?.length ? p.pendentes : p.itens) : esc(p.servico_desc || "sem itens")}</span>
+      <span>${etqStP(p)}${p.pendencia === "ausente" ? `<span class="mini c" style="--c:#fb923c">ausente · ${p.tentativas.length} tent.</span>` : ""}${p.pendencia === "reposicao" ? `<span class="mini c" style="--c:#fb7185">reposição de avaria</span>` : ""}${p.sem_estoque ? `<span class="mini c" style="--c:#fb7185">sem estoque</span>` : ""}${p.agendamento ? `<span class="mini">${svg("calendario")} ${dBR(p.agendamento.data)} ${esc(p.agendamento.janela || "")}</span>` : ""}${(p.pendentes || []).length ? `<span class="mini">${volumes(p)} vol.</span>` : ""}${ult && p.status !== "entregue" && !p.pendencia ? `<span class="mini">últ.: ${resDe(p, ult.resultado)[0]}</span>` : ""}</span></span>
     <span style="text-align:right">${vis("preco") && p.valor_total != null ? `<b style="font-family:var(--titulo)">${brl(p.valor_total)}</b>` : ""}${extra}</span>
   </div>`;
 }
@@ -496,7 +504,7 @@ function rPedidos() {
   const vs = peds.filter(testeFiltro(f)).filter((p) => !q || `#${p.numero} ${p.cliente_nome} ${bairro(p)} ${(p.itens || []).map((i) => prod(i.produto_id).nome).join(" ")}`.toLowerCase().includes(q));
   $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva">
     <div class="cab">${A.orbe("pedido", "#60a5fa")}<div><h2>Pedidos</h2><p>Confirmar reserva o estoque. Alterar refaz a reserva sozinho até a carga sair.</p></div>
-      <div class="dir">${pode("pedidos") ? `<button type="button" class="btn v" id="btTroca">${svg("repetir")}Nova troca</button><button type="button" class="btn" id="btNovo2">${svg("mais")}Novo pedido</button>` : ""}</div></div>
+      <div class="dir">${pode("pedidos") ? `<button type="button" class="btn v" id="btServ" title="Montagem, laudo, visita técnica, brinde, envio de peça — vira ponto no WROUTER, não é entrega">🔧 Novo serviço</button><button type="button" class="btn v" id="btTroca">${svg("repetir")}Nova troca</button><button type="button" class="btn" id="btNovo2">${svg("mais")}Novo pedido</button>` : ""}</div></div>
     <div class="barra-ferr"><input class="entrada" id="bPed" placeholder="Nº, cliente, bairro, produto…" value="${esc(V.bPed)}">
       <div class="chips">${FILTROS.map((x) => `<button type="button" class="chip${V.fPed === x[0] ? " ativo" : ""}" data-f="${x[0]}">${x[1]}<small>${peds.filter(testeFiltro(x)).length}</small></button>`).join("")}</div></div>
     ${vs.length ? `<div class="lst">${vs.slice(0, 300).map((p) => cardPed(p)).join("")}</div>${vs.length > 300 ? `<p class="dica">Mostrando 300 de ${vs.length}. Refine a busca.</p>` : ""}` : `<div class="vazio">${A.orbe("busca", "#60a5fa")}<b>Nenhum pedido aqui</b></div>`}
@@ -505,6 +513,7 @@ function rPedidos() {
   $$("[data-f]").forEach((x) => (x.onclick = () => { V.fPed = x.dataset.f; rPedidos(); }));
   $("#btNovo2")?.addEventListener("click", () => editarPedido());
   $("#btTroca")?.addEventListener("click", () => editarPedido(null, { tipo: "troca" }));
+  $("#btServ")?.addEventListener("click", () => editarPedido(null, { tipo: "servico" }));
   ligarCards($("#main"));
 }
 function opcoesProdutos(sel) {
@@ -538,9 +547,10 @@ function ligarItens(cx, tipo, aoMudar) {
   cx.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b && b.closest(`[data-li="${tipo}"]`)) { b.closest("[data-li]").remove(); at(); } });
   at();
 }
+const veiTxt = (id) => { const v = parc(id); return v ? (v.placa && v.placa !== v.nome ? v.placa + " · " : "") + v.nome : "sem veículo"; };
 function opcoesParceiros(tipo, sel, vazio = "Selecione…") {
   return `<option value="">${vazio}</option>` + lista("parceiros").filter((p) => p.tipo === tipo && (p.ativo !== false || p.id === sel)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-    .map((p) => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.nome)}${p.endereco?.bairro ? " — " + esc(p.endereco.bairro) : ""}${p.capacidade ? ` (${p.capacidade} vol.)` : ""}</option>`).join("");
+    .map((p) => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${p.tipo === "veiculo" && p.placa && p.placa !== p.nome ? esc(p.placa) + " · " : ""}${esc(p.nome)}${p.endereco?.bairro ? " — " + esc(p.endereco.bairro) : ""}${p.capacidade ? ` (${p.capacidade} vol.)` : ""}</option>`).join("");
 }
 /* ── BUSCAS do pedido: cliente já cadastrado e item numa lista grande ── */
 const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -578,18 +588,22 @@ function editarPedido(id, pre = {}) {
   const p = id ? S.pedidos[id] : null;
   const tipo = p?.tipo || pre.tipo || "venda";
   const travaItens = !!(p && (p.tentativas || []).length);
-  const itens = p ? p.itens : pre.itens || [{}];
+  const serv = tipo === "servico";
+  const itens = p ? p.itens : pre.itens || (serv ? [] : [{}]);
   const recolher = p ? p.recolher || [] : pre.recolher || (tipo === "troca" ? [{}] : []);
   A.modal({
-    titulo: p ? `Alterar ${tipo === "troca" ? "troca" : "pedido"} #${p.numero}` : tipo === "troca" ? "Nova troca" : "Novo pedido", icone: tipo === "troca" ? "repetir" : "pedido", cor: tipo === "troca" ? "#f472b6" : "#60a5fa", largura: 1100,
+    titulo: p ? `Alterar ${tipo === "troca" ? "troca" : serv ? "serviço" : "pedido"} #${p.numero}` : tipo === "troca" ? "Nova troca" : serv ? "Novo serviço" : "Novo pedido", icone: tipo === "troca" ? "repetir" : serv ? "ajustes" : "pedido", cor: tipo === "troca" ? "#f472b6" : serv ? "#a78bfa" : "#60a5fa", largura: 1100,
     html: `<input type="hidden" id="pCli" value="${esc(p?.cliente_id || pre.cliente_id || "")}">
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end"><label class="campo">Cliente * <small style="font-weight:400;color:var(--txt3)">busque por nome, código, telefone, CPF/CNPJ, CEP ou bairro</small>
         <input class="entrada" id="pCliBusca" placeholder="Digite para buscar um cliente cadastrado…" autocomplete="off"></label>
         <div>${pode("cadastros") ? `<button type="button" class="btn v p" id="pNovoCli">${svg("mais")}Cliente novo</button>` : ""}</div></div>
       <div id="pResCli" class="res-busca"></div>
       <div id="pEnd"></div>
+      ${serv ? `<div class="g2" style="margin-top:10px;align-items:end"><label class="campo">Tipo de serviço<select id="pServ">${Object.entries(SERVICOS).map(([k, r]) => `<option value="${k}"${(p?.servico_tipo || pre.servico_tipo) === k ? " selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
+        <div class="aviso" style="margin:0">Vira ponto no WROUTER com ícone 🔧 (não é entrega). Desfecho: <b>SUCESSO</b> ou <b>FALHOU</b>.</div></div>
+        <label class="campo" style="margin-top:10px">O que fazer no cliente<textarea id="pServDesc" rows="2" placeholder="ex.: montar a cama box e o guarda-roupa; laudo do colchão com afundamento">${esc(p?.servico_desc || pre.servico_desc || "")}</textarea></label>` : ""}
       ${tipo === "troca" ? `<label class="campo" style="margin-top:10px">Motivo da troca<select id="pMot">${(S.config.motivos_troca || []).map((m) => `<option${(p?.motivo_troca || pre.motivo_troca) === m ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></label>` : ""}
-      <div class="sep${travaItens ? " travado" : ""}"><h4>${tipo === "troca" ? "Enviar ao cliente (sai do estoque)" : "Itens"}</h4>
+      <div class="sep${travaItens ? " travado" : ""}"><h4>${tipo === "troca" ? "Enviar ao cliente (sai do estoque)" : serv ? "Itens que vão junto <small style='font-weight:400'>(opcional — ex.: kit de puxadores; saem do estoque no SUCESSO)</small>" : "Itens"}</h4>
         ${!travaItens ? `<input class="entrada" id="pBuscaIt" placeholder="🔎 Buscar item por nome, SKU, EAN ou categoria — Enter adiciona o primeiro" autocomplete="off"><div id="pResIt" class="res-busca" style="margin-bottom:10px"></div>` : ""}
         <div id="pItens">${itens.map((i) => linhaItem(i)).join("")}</div>
         <button type="button" class="btn v p" id="pAdd">${svg("mais")}Adicionar item</button></div>
@@ -607,10 +621,11 @@ function editarPedido(id, pre = {}) {
       if (!travaItens) { corpo.itens = lerItens(cx, "it"); if (tipo === "troca") corpo.recolher = lerItens(cx, "rec"); }
       if (vis("preco") && edita("preco")) { corpo.frete = +$("#pFrete", cx).value || 0; corpo.desconto = +$("#pDesc", cx).value || 0; }
       if (tipo === "troca") Object.assign(corpo, { tipo: "troca", motivo_troca: $("#pMot", cx).value, origem_id: pre.origem_id || p?.origem_id || "" });
+      if (serv) Object.assign(corpo, { tipo: "servico", servico_tipo: $("#pServ", cx).value, servico_desc: $("#pServDesc", cx).value });
       if (!corpo.cliente_id) { A.toast("Selecione o cliente.", [], { cor: "var(--rosa)" }); return false; }
       try {
         if (p) { await api("/pedidos/" + p.id, { method: "PUT", body: corpo }); ok(`Pedido #${p.numero} alterado.`); }
-        else { corpo.confirmar = $("#pConf", cx).checked; const r = await api("/pedidos", { method: "POST", body: corpo }); const np = r.mudou.pedidos.find((x) => !S.pedidos[x.id] || true); ok(`${tipo === "troca" ? "Troca" : "Pedido"} #${np.numero} criado${corpo.confirmar ? " — estoque reservado" : ""}.`); }
+        else { corpo.confirmar = $("#pConf", cx).checked; const r = await api("/pedidos", { method: "POST", body: corpo }); const np = r.mudou.pedidos.find((x) => !S.pedidos[x.id] || true); ok(`${tipo === "troca" ? "Troca" : serv ? "Serviço" : "Pedido"} #${np.numero} criado${corpo.confirmar ? " — confirmado" : ""}.`); }
         render();
       } catch (e) { falha(e); return false; }
     } }],
@@ -662,13 +677,13 @@ function abrirPedido(id) {
   const fim = ["em_rota", "entregue", "cancelado", "recusado"].includes(p.status);
   const bts = [];
   if (p.status === "rascunho" && pode("pedidos")) bts.push(["confirmar", "Confirmar e reservar", "btn", "check"]);
-  if (["confirmado", "reagendar", "agendado"].includes(p.status) && pode("agendar") && (p.reservado || !(p.pendentes || []).length)) bts.push(["agendar", p.status === "agendado" ? "Mudar data" : "Agendar entrega", "btn", "calendario"]);
+  if (["confirmado", "reagendar", "agendado"].includes(p.status) && pode("agendar") && (p.reservado || !(p.pendentes || []).length)) bts.push(["agendar", p.status === "agendado" ? "Mudar data" : ehServ(p) ? "Agendar visita" : "Agendar entrega", "btn", "calendario"]);
   if (p.status === "reagendar" && !p.reservado && (p.pendentes || []).length && pode("pedidos")) bts.push(["reservar", "Reservar reposição", "btn", "caixa"]);
   if (p.status === "agendado" && pode("agendar")) bts.push(["desagendar", "Tirar da agenda", "btn v", "fechar"]);
-  if (p.status === "entregue" && pode("pedidos")) bts.push(["troca", "Gerar troca", "btn v", "repetir"]);
+  if (p.status === "entregue" && pode("pedidos") && !ehServ(p)) bts.push(["troca", "Gerar troca", "btn v", "repetir"]);
   A.modal({
-    titulo: `${p.tipo === "troca" ? "Troca" : "Pedido"} #${p.numero}`, icone: p.tipo === "troca" ? "repetir" : "pedido", cor: (STATUS[p.status] || [])[1], largura: 760,
-    html: `<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:12px">${etqSt(p.status)}${p.pendencia === "ausente" ? `<span class="mini c" style="--c:#fb923c">ausente — reagendar</span>` : ""}${p.pendencia === "reposicao" ? `<span class="mini c" style="--c:#fb7185">reposição de avaria</span>` : ""}${p.sem_estoque ? `<span class="mini c" style="--c:#fb7185">sem estoque para a reposição</span>` : ""}
+    titulo: `${p.tipo === "troca" ? "Troca" : ehServ(p) ? "🔧 " + servNome(p) : "Pedido"} #${p.numero}`, icone: p.tipo === "troca" ? "repetir" : ehServ(p) ? "ajustes" : "pedido", cor: stDe(p)[1], largura: 760,
+    html: `${ehServ(p) ? `<div class="aviso" style="margin:0 0 10px">🔧 <b>${esc(servNome(p))}</b> — não é entrega.${p.servico_desc ? " " + esc(p.servico_desc) : ""}${p.demanda_numero ? ` · Demanda <b>DEM-${esc(p.demanda_numero)}</b> no ADM` : ""}</div>` : ""}<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:12px">${etqStP(p)}${p.pendencia === "ausente" ? `<span class="mini c" style="--c:#fb923c">ausente — reagendar</span>` : ""}${p.pendencia === "reposicao" ? `<span class="mini c" style="--c:#fb7185">reposição de avaria</span>` : ""}${p.sem_estoque ? `<span class="mini c" style="--c:#fb7185">sem estoque para a reposição</span>` : ""}
         ${p.agendamento ? `<span class="mini">${svg("calendario")} ${dBR(p.agendamento.data)} ${esc(p.agendamento.janela || "")}</span>` : ""}${car ? `<span class="mini c" style="--c:#22d3ee">carga ${car.numero}</span>` : ""}<span class="mini">${p.reservado ? "estoque reservado" : "sem reserva"}</span></div>
       <div class="g2"><div><small class="sub">Cliente</small><b>${esc(p.cliente_nome)}</b>${p.cliente_id && (pode("pedidos") || pode("agendar")) ? ` <button type="button" class="btn-ic" id="pChamar" title="Chamar o cliente — mensagem no chat e aviso no celular (app ou link de atendimento)" style="vertical-align:middle;margin-left:4px">${svg("sino")}</button>` : ""}<span class="sub">${esc(endTxt(p.endereco))}</span>${vis("contato") && p.telefone ? `<span class="sub">${esc(p.telefone)}</span>` : ""}</div>
         <div><small class="sub">Criado</small>${dhBR(p.criado_em)} por @${esc(p.criado_por || "")}${p.motivo_troca ? `<span class="sub">Motivo da troca: ${esc(p.motivo_troca)}</span>` : ""}${p.origem_id && S.pedidos[p.origem_id] ? `<span class="sub">Troca do pedido #${S.pedidos[p.origem_id].numero}</span>` : ""}${p.obs ? `<span class="sub">Obs.: ${esc(p.obs)}</span>` : ""}${p.agendamento?.obs ? `<span class="sub">Entrega: ${esc(p.agendamento.obs)}</span>` : ""}</div></div>
@@ -676,7 +691,7 @@ function abrirPedido(id) {
         ${(p.itens || []).map((i) => { const pen = (p.pendentes || []).find((x) => x.produto_id === i.produto_id)?.qtd || 0; return `<tr><td>${esc(prod(i.produto_id).nome)}<span class="sub">${esc(prod(i.produto_id).sku)}</span></td><td class="num">${i.qtd}</td>${vis("preco") ? `<td class="num">${brl(i.preco)}</td><td class="num">${brl(i.preco * i.qtd)}</td>` : ""}<td class="num ${pen ? "baixo" : "zero"}">${pen}</td></tr>`; }).join("")}
         ${(p.recolher || []).map((i) => `<tr><td>↩ Recolher: ${esc(prod(i.produto_id).nome)}</td><td class="num">${i.qtd}</td>${vis("preco") ? "<td></td><td></td>" : ""}<td class="num">${p.recolher_feito ? "recolhido" : "a recolher"}</td></tr>`).join("")}
       </table></div>${vis("preco") ? `<div class="totais">${p.frete ? `<span>Frete ${brl(p.frete)}</span>` : ""}${p.desconto ? `<span>Desconto ${brl(p.desconto)}</span>` : ""}<span>Total <b>${brl(p.valor_total)}</b></span></div>` : ""}</div>
-      ${(p.tentativas || []).length ? `<div class="sep"><h4>Tentativas de entrega</h4>${p.tentativas.map((t) => `<div class="tent"><span class="etq" style="--c:${RES[t.resultado][1]}">${t.n}ª · ${RES[t.resultado][0]}</span>
+      ${(p.tentativas || []).length ? `<div class="sep"><h4>Tentativas de entrega</h4>${p.tentativas.map((t) => `<div class="tent"><span class="etq" style="--c:${resDe(p, t.resultado)[1]}">${t.n}ª · ${resDe(p, t.resultado)[0]}</span>
         <span>${dBR(t.data)} · carga ${t.carga} · ${esc(parc(t.motorista_id)?.nome || "—")}${t.motivo ? ` · <b>${esc(t.motivo)}</b>` : ""}${t.recebedor ? ` · recebido por ${esc(t.recebedor)}` : ""}${(t.avariados || []).length ? `<span class="sub">Avariado: ${resumoItens(t.avariados, 5)}</span>` : ""}${t.obs ? `<span class="sub">${esc(t.obs)}</span>` : ""}</span></div>`).join("")}</div>` : ""}
       ${p.entrega ? blocoEntrega(p) : ""}
       <div class="sep" id="tkPed"><h4>Chamados no CX</h4><div class="sub">carregando…</div></div>
@@ -814,7 +829,7 @@ function montarCarga(ids, c, dataSel) {
   A.modal({
     titulo: c ? `Carga ${c.numero} · ${dBR(c.data)}` : `Montar carga · ${dBR(data)}`, icone: "caminhao", cor: "#22d3ee", largura: 760,
     html: `<div class="g3"><label class="campo">Veículo<select id="cVei">${opcoesParceiros("veiculo", c?.veiculo_id)}</select></label>
-      <label class="campo">Motorista<select id="cMot">${opcoesParceiros("motorista", c?.motorista_id)}</select></label>
+      <label class="campo">Motorista <small style="font-weight:400;color:var(--txt3)">(opcional)</small><select id="cMot">${opcoesParceiros("motorista", c?.motorista_id, "— o do veículo —")}</select></label>
       <label class="campo">Ajudante<input id="cAju" value="${esc(c?.ajudante || "")}"></label></div>
       <div class="cap" id="cCap"></div>
       <div class="sep"><h4>Pedidos — a ordem é a sequência de entrega (↑ ↓)</h4><div id="cLista"></div></div>
@@ -832,7 +847,7 @@ function montarCarga(ids, c, dataSel) {
           <span class="bxs" style="--c:#94a3b8"><button type="button" data-up="${i}" aria-label="Subir">↑</button><button type="button" data-dn="${i}" aria-label="Descer">↓</button></span></div>`; }).join("") || `<p class="dica">Sem pedidos agendados nesse dia.</p>`;
         const tot = { pontos: 0, vol: 0, m3: 0, kg: 0 };
         ordem.filter((i) => marcados.has(i)).forEach((i) => { const m = med(S.pedidos[i]); tot.pontos++; tot.vol += m.vol; tot.m3 += m.m3; tot.kg += m.kg; });
-        $("#cCap", cx).innerHTML = barras(tot, limVei(parc($("#cVei", cx).value))) + ($("#cVei", cx).value ? "" : `<p class="dica">Escolha o veículo para ver a ocupação (limites em WROUTER › Motoristas e app › Veículos).</p>`);
+        $("#cCap", cx).innerHTML = barras(tot, limVei(parc($("#cVei", cx).value))) + ($("#cVei", cx).value ? "" : `<p class="dica">Escolha o veículo para ver a ocupação (limites em WROUTER › Veículos e app).</p>`);
       };
       cx.addEventListener("change", (e) => { if (e.target.dataset.m) { e.target.checked ? marcados.add(e.target.dataset.m) : marcados.delete(e.target.dataset.m); desenhar(); } if (e.target.id === "cVei") desenhar(); });
       cx.addEventListener("click", (e) => {
@@ -941,7 +956,7 @@ function sugerirCargas(ids, data) {
       <label class="chave" style="--c:var(--ciano)"><input type="checkbox" id="plJan" ${pl.respeitar_janela !== false ? "checked" : ""}><span class="trilho"></span>Respeitar a janela (entregas da manhã primeiro, da tarde por último)</label>
       <div class="sep"><h4>Veículos disponíveis <small style="font-weight:400">(nenhum marcado = monta quantas cargas precisar, veículo a definir)</small></h4>
         ${veis.length ? veis.map((v) => `<div class="parada" style="grid-template-columns:22px minmax(0,1fr) minmax(160px,220px);margin-bottom:6px"><input type="checkbox" data-pv="${v.id}" style="accent-color:var(--ciano);width:18px;height:18px">
-          <span><b>${esc(v.nome)}</b>${v.placa ? ` <small class="sub" style="display:inline">${esc(v.placa)}</small>` : ""}<span class="sub">${limTxt(v)}</span></span><select data-pm="${v.id}">${opcoesParceiros("motorista", "", "Motorista…")}</select></div>`).join("") : `<p class="dica">Nenhum veículo cadastrado (WROUTER › Motoristas e app).</p>`}</div>
+          <span><b>${esc(v.nome)}</b>${v.placa ? ` <small class="sub" style="display:inline">${esc(v.placa)}</small>` : ""}<span class="sub">${limTxt(v)}</span></span><select data-pm="${v.id}">${opcoesParceiros("motorista", "", "— o do veículo —")}</select></div>`).join("") : `<p class="dica">Nenhum veículo cadastrado (WROUTER › Veículos e app).</p>`}</div>
       <div class="chips" style="margin-top:12px"><button type="button" class="btn" id="plGerar">${svg("alvo")}Gerar sugestão</button></div></div>
       <div id="plRes"></div>`,
     botoes: [{ rotulo: "Fechar" }],
@@ -955,7 +970,7 @@ function sugerirCargas(ids, data) {
           const tot = { pontos: c.pedidos.length, vol: 0, m3: 0, kg: 0 }; c.pedidos.forEach((i) => { tot.vol += info(i).vol || 0; tot.m3 += info(i).m3 || 0; tot.kg += info(i).kg || 0; });
           const semMed = c.pedidos.some((i) => (info(i).sem_medida || []).length);
           return `<div class="carga luz" style="--c:#22d3ee"><div class="t1">${A.orbe("caminhao", "#22d3ee")}<div><b>Carga ${k + 1} · ${dBR(st.data)}</b><span class="sub">${c.pedidos.length} parada(s)${c.km ? ` · ≈ ${n1(c.km)} km em linha reta${r.cd ? " a partir do CD" : ""}` : ""}</span></div></div>
-            <div class="g2"><label class="campo">Veículo<select data-sv="${k}"><option value="">A definir</option>${veisOpc(c.veiculo_id)}</select></label><label class="campo">Motorista<select data-sm="${k}">${opcoesParceiros("motorista", c.motorista_id, "A definir")}</select></label></div>
+            <div class="g2"><label class="campo">Veículo<select data-sv="${k}"><option value="">A definir</option>${veisOpc(c.veiculo_id)}</select></label><label class="campo">Motorista <small style="font-weight:400">(opcional)</small><select data-sm="${k}">${opcoesParceiros("motorista", c.motorista_id, "— o do veículo —")}</select></label></div>
             ${barras(tot, lim)}${semMed ? `<p class="dica">Há produto sem cubagem/peso no cadastro: m³ e kg podem estar abaixo do real.</p>` : ""}
             ${c.pedidos.map((i, n) => { const p = S.pedidos[i] || {}, f = info(i);
               return `<div class="parada" style="grid-template-columns:24px minmax(0,1fr) auto"><span class="n">${n + 1}</span><span style="min-width:0"><b>#${p.numero} ${esc(p.cliente_nome || "")}</b><span class="sub">${esc(f.bairro || bairro(p))} · ${f.vol} vol. · ${n1(f.m3, 2)} m³ · ${n1(f.kg, 0)} kg${f.janela ? " · " + esc(f.janela) : ""}</span>${puxadoTag(p, st.data)}</span>
@@ -1078,7 +1093,7 @@ function linhaCarga(c, cor) {
   const aberta = V.cAberta === c.id;
   return `<div class="carga-item${aberta ? " aberta" : ""}" style="--c:${cor}">
     <button type="button" class="carga-linha" data-cabre="${c.id}" aria-expanded="${aberta}">${A.orbe("caminhao", cor)}
-      <span class="cl-t"><b>Carga ${c.numero} · ${dBR(c.data)}</b><span class="sub">${esc(parc(c.veiculo_id)?.nome || "sem veículo")} · ${esc(parc(c.motorista_id)?.nome || "sem motorista")}${c.ajudante ? " + " + esc(c.ajudante) : ""}</span></span>
+      <span class="cl-t"><b>Carga ${c.numero} · ${dBR(c.data)}</b><span class="sub">${esc(veiTxt(c.veiculo_id))}${parc(c.motorista_id) ? " · " + esc(parc(c.motorista_id).nome) : c.veiculo_id ? "" : " · sem motorista"}${c.ajudante ? " + " + esc(c.ajudante) : ""}</span></span>
       <span class="mini">${c.pedidos.length} parada(s)</span><span class="cl-seta" aria-hidden="true">${aberta ? "▴" : "▾"}</span></button>
     ${aberta ? cardCarga(c) : ""}</div>`;
 }
@@ -1115,12 +1130,12 @@ function cardCarga(c) {
   const vol = c.pedidos.reduce((s, i) => s + (S.pedidos[i] && c.status === "montando" ? volumes(S.pedidos[i]) : 0), 0);
   const res = Object.values(c.baixas || {});
   return `<div class="carga luz" style="--c:${cor}">
-    <div class="t1">${A.orbe("caminhao", cor)}<div><b>Carga ${c.numero} · ${dBR(c.data)}</b><span class="sub">${esc(parc(c.veiculo_id)?.nome || "sem veículo")} · ${esc(parc(c.motorista_id)?.nome || "sem motorista")}${c.ajudante ? " + " + esc(c.ajudante) : ""}</span></div>
+    <div class="t1">${A.orbe("caminhao", cor)}<div><b>Carga ${c.numero} · ${dBR(c.data)}</b><span class="sub">${esc(veiTxt(c.veiculo_id))}${parc(c.motorista_id) ? " · " + esc(parc(c.motorista_id).nome) : c.veiculo_id ? "" : " · sem motorista"}${c.ajudante ? " + " + esc(c.ajudante) : ""}</span></div>
       <span class="etq" style="--c:${cor}">${{ montando: "Montando", em_rota: "Em rota", finalizada: "Finalizada" }[c.status]}</span></div>
     <div><span class="mini">${c.pedidos.length} parada(s)</span>${c.status === "montando" ? `<span class="mini">${vol} vol.</span>${wlogTag(c)}${nfTag(c)}` : ""}${c.status !== "montando" ? Object.entries(RES).map(([k, [r, col]]) => { const n = res.filter((x) => x === k).length; return n ? `<span class="mini c" style="--c:${col}">${n} ${r.toLowerCase()}</span>` : ""; }).join("") + (c.status === "em_rota" ? `<span class="mini">${c.pedidos.length - res.length} sem baixa</span>` : "") : ""}</div>
     ${c.pedidos.map((pid, i) => { const p = S.pedidos[pid]; if (!p) return ""; const b = (c.baixas || {})[pid];
       return `<div class="parada"><span class="n">${i + 1}</span><span style="min-width:0;cursor:pointer" data-abrir="${pid}"><b>#${p.numero} ${esc(p.cliente_nome)}</b><span class="sub">${esc(bairro(p))}</span></span>
-        ${b ? `<span class="etq" style="--c:${RES[b][1]}">${RES[b][0]}</span>` : c.status === "em_rota" && pode("baixa") ? `<span class="bxs linha2">${Object.entries(RES).map(([k, [r, col]]) => `<button type="button" style="--c:${col}" data-bx="${k}" data-c="${c.id}" data-p="${pid}" data-perm="acao:baixa">${r}</button>`).join("")}</span>` : ""}</div>`; }).join("")}
+        ${b ? `<span class="etq" style="--c:${resDe(S.pedidos[pid], b)[1]}">${resDe(S.pedidos[pid], b)[0]}</span>` : c.status === "em_rota" && pode("baixa") ? `<span class="bxs linha2">${Object.entries(ehServ(S.pedidos[pid]) ? RES_SERV : RES).map(([k, [r, col]]) => `<button type="button" style="--c:${col}" data-bx="${k}" data-c="${c.id}" data-p="${pid}" data-perm="acao:baixa">${r}</button>`).join("")}</span>` : ""}</div>`; }).join("")}
     <div class="chips">${c.status === "montando" && pode("cargas") ? `<button type="button" class="btn v p" data-cedit="${c.id}">${svg("lapis")}Editar</button><button type="button" class="btn perigo p" data-cdel="${c.id}">${svg("lixo")}Desfazer</button><button type="button" class="btn p" data-csair="${c.id}" data-perm="acao:cargas">${svg("caminhao")}Liberar saída</button>` : ""}${c.status === "montando" && pode("faturar") && c.pedidos.length ? `<button type="button" class="btn v p" data-cfat="${c.id}">${svg("documento")}Faturar</button>` : ""}
       <button type="button" class="btn v p" data-cprint="${c.id}">${svg("impressora")}Romaneio</button>${c.pedidos.some((i) => S.pedidos[i]?.nf?.chave) ? `<button type="button" class="btn v p" data-cetq="${c.id}" title="DANFE Simplificado – Etiqueta (100 × 150 mm) de cada pedido faturado">${svg("impressora")}Etiquetas NF</button>` : ""}</div>
   </div>`;
@@ -1134,23 +1149,24 @@ function wlogTag(c) {
 }
 function baixa(cid, pid, res) {
   const p = S.pedidos[pid];
-  const motivos = res === "ausente" ? S.config.motivos_ausencia : res === "avaria" ? S.config.motivos_avaria : res === "recusado" ? ["Desistência", "Produto errado", "Não coube no local", "Outro"] : [];
+  const serv = ehServ(p);
+  const motivos = serv && res !== "entregue" ? ["Cliente ausente", "Sem acesso ao local", "Faltou peça/material", "Cliente remarcou", "Outro"] : res === "ausente" ? S.config.motivos_ausencia : res === "avaria" ? S.config.motivos_avaria : res === "recusado" ? ["Desistência", "Produto errado", "Não coube no local", "Outro"] : [];
   A.modal({
-    titulo: `${RES[res][0]} · #${p.numero} ${p.cliente_nome}`, icone: { entregue: "check", ausente: "relogio", avaria: "atencao", recusado: "fechar" }[res], cor: RES[res][1], largura: 600,
-    html: `${res === "entregue" ? `<label class="campo">Recebido por<input id="bRec" placeholder="nome de quem recebeu" autofocus></label>` : ""}
+    titulo: `${resDe(p, res)[0]} · #${p.numero} ${p.cliente_nome}${serv ? " · " + servNome(p) : ""}`, icone: { entregue: "check", ausente: "relogio", avaria: "atencao", recusado: "fechar" }[res], cor: resDe(p, res)[1], largura: 600,
+    html: `${res === "entregue" ? `<label class="campo">${serv ? "Acompanhado por" : "Recebido por"}<input id="bRec" placeholder="nome de quem ${serv ? "acompanhou" : "recebeu"}" autofocus></label>` : ""}
       ${motivos.length ? `<label class="campo">Motivo<select id="bMot">${motivos.map((m) => `<option>${esc(m)}</option>`).join("")}</select></label>` : ""}
       ${res === "avaria" ? `<div class="sep"><h4>Quantas peças chegaram avariadas?</h4>${(p.pendentes || []).map((i) => `<div class="g2" style="align-items:center;margin-bottom:6px"><span>${esc(prod(i.produto_id).nome)} <small class="sub">enviado: ${i.qtd}</small></span><input class="entrada" type="number" min="0" max="${i.qtd}" value="${(p.pendentes || []).length === 1 ? 1 : 0}" data-av="${i.produto_id}"></div>`).join("")}
         <label class="campo" style="margin-top:8px">Recebido por (o que chegou bom)<input id="bRec" placeholder="nome"></label></div>` : ""}
       <label class="campo" style="margin-top:10px">Observação<input id="bObs"></label>
-      <div class="aviso ${res === "entregue" ? "ok" : "at"}">${{
+      ${serv ? `<div class="aviso ${res === "entregue" ? "ok" : "at"}">${res === "entregue" ? `Serviço concluído com SUCESSO.${(p.pendentes || []).length ? " Os itens levados saem do estoque." : " Não mexe no estoque."}` : "FALHOU: o serviço volta para <b>Reagendar</b>" + ((p.pendentes || []).length ? " e os itens voltam reservados." : ".")} A demanda do ADM é atualizada sozinha.</div>` : `<div class="aviso ${res === "entregue" ? "ok" : "at"}">${{
         entregue: `Os itens saem de <b>${esc(rot("transito"))}</b> para <b>${esc(rot("entregue"))}</b>.${(p.recolher || []).length ? ` As peças recolhidas (${resumoItens(p.recolher, 4)}) entram na <b>${esc(rot("triagem"))}</b>.` : ""}`,
         ausente: `Os itens voltam para <b>${esc(rot("reservado"))}</b> e o pedido vai para <b>Reagendar</b> (será a ${(p.tentativas || []).length + 2}ª tentativa).`,
         avaria: `O que chegou bom é entregue; o avariado vai para <b>${esc(rot("triagem"))}</b> e a reposição é reservada sozinha para o reenvio.`,
-        recusado: `Todos os itens voltam para <b>${esc(rot("triagem"))}</b> e o pedido fecha como recusado.` }[res]}</div>`,
+        recusado: `Todos os itens voltam para <b>${esc(rot("triagem"))}</b> e o pedido fecha como recusado.` }[res]}</div>`}`,
     botoes: [{ rotulo: "Cancelar" }, { rotulo: "Confirmar baixa", classe: "btn", icone: "check", principal: true, acao: async (cx) => {
       const body = { pedido_id: pid, resultado: res, motivo: $("#bMot", cx)?.value || "", obs: $("#bObs", cx).value, recebedor: $("#bRec", cx)?.value || "" };
       if (res === "avaria") body.avariados = $$("[data-av]", cx).map((x) => ({ produto_id: x.dataset.av, qtd: +x.value || 0 })).filter((x) => x.qtd > 0);
-      try { await api(`/cargas/${cid}/baixa`, { method: "POST", body }); ok(`Baixa de #${p.numero}: ${RES[res][0].toLowerCase()}.`); render(); } catch (e) { falha(e); return false; }
+      try { await api(`/cargas/${cid}/baixa`, { method: "POST", body }); ok(`Baixa de #${p.numero}: ${resDe(p, res)[0].toLowerCase()}.`); render(); } catch (e) { falha(e); return false; }
     } }],
   });
 }
@@ -1160,7 +1176,7 @@ function romaneio(c) {
     return `<tr><td>${i + 1}</td><td><b>#${p.numero}</b> ${esc(p.cliente_nome)}<br><small>${esc(endTxt(p.endereco))}${vis("contato") && p.telefone ? " · " + esc(p.telefone) : ""}</small>${p.agendamento?.obs ? `<br><small>Obs.: ${esc(p.agendamento.obs)}</small>` : ""}</td>
       <td>${its.map((x) => `${x.qtd}× ${esc(prod(x.produto_id).nome)}`).join("<br>")}${(p.recolher || []).length ? `<br><b>Recolher:</b> ${p.recolher.map((x) => `${x.qtd}× ${esc(prod(x.produto_id).nome)}`).join(", ")}` : ""}</td><td style="width:180px">${t ? RES[t.resultado][0] : ""}</td></tr>`; }).join("");
   w.document.write(`<!doctype html><meta charset="utf-8"><title>Romaneio carga ${c.numero}</title><style>body{font:13px Arial;margin:24px;color:#000}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:7px;vertical-align:top;text-align:left}h1{font-size:18px;margin:0 0 4px}small{color:#444}</style>
-    <h1>${esc(S.config.empresa || "")} · Romaneio da carga ${c.numero}</h1><p>Data ${dBR(c.data)} · Veículo ${esc(parc(c.veiculo_id)?.nome || "—")} · Motorista ${esc(parc(c.motorista_id)?.nome || "—")}${c.ajudante ? " · Ajudante " + esc(c.ajudante) : ""}</p>
+    <h1>${esc(S.config.empresa || "")} · Romaneio da carga ${c.numero}</h1><p>Data ${dBR(c.data)} · Veículo ${esc(veiTxt(c.veiculo_id))} · Motorista ${esc(parc(c.motorista_id)?.nome || parc(c.veiculo_id)?.nome || "—")}${c.ajudante ? " · Ajudante " + esc(c.ajudante) : ""}</p>
     <table><tr><th>#</th><th>Cliente / endereço</th><th>Itens</th><th>Assinatura / ocorrência</th></tr>${linhas}</table><script>setTimeout(()=>print(),300)<\/script>`);
   w.document.close();
 }
@@ -1339,7 +1355,7 @@ function rCadastros() {
   const ps = lista("parceiros").filter((p) => p.tipo === V.cadTipo && (!q || `${p.nome} ${p.doc || ""} ${p.telefone || ""} ${p.endereco?.bairro || ""} ${p.endereco?.cidade || ""}`.toLowerCase().includes(q))).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   const [, rotT, ic] = TIPOS_CAD.find((t) => t[0] === V.cadTipo);
   $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva">
-    <div class="cab">${A.orbe(ic, "#8b5cf6")}<div><h2>Cadastros</h2><p>Clientes e fornecedores. <b>Motoristas e veículos</b> ficam no <b>WROUTER › Motoristas e app</b>.</p></div>
+    <div class="cab">${A.orbe(ic, "#8b5cf6")}<div><h2>Cadastros</h2><p>Clientes e fornecedores. <b>Veículos (com quem leva)</b> e <b>terceiros</b> ficam no <b>WROUTER › Veículos e app</b> e no <b>ADM › Terceiros</b>.</p></div>
       <div class="dir">${pode("cadastros") ? `<button type="button" class="btn" id="btCad" data-perm="acao:cadastros">${svg("mais")}Novo</button>` : ""}</div></div>
     <div class="barra-ferr"><div class="seg">${TIPOS_CAD.map(([k, r]) => `<button type="button" data-ct="${k}" style="--c:var(--violeta)" class="${V.cadTipo === k ? "ativo" : ""}">${r} <small>${lista("parceiros").filter((p) => p.tipo === k).length}</small></button>`).join("")}</div>
       <input class="entrada" id="bCad" placeholder="Buscar…" value="${esc(V.bCad)}"></div>

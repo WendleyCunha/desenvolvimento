@@ -342,12 +342,19 @@ def pedidos_do_cliente(cid: str) -> list[dict]:
             texto = "Parte do pedido será reenviada (reposição de avaria)."
         elif p.get("sem_estoque") and st in ("confirmado", "reagendar"):
             texto = "Aguardando chegada do produto para agendar a entrega."
+        serv = e.rotulo_servico(p)
+        if serv:   # [ADM] serviço (montagem, laudo, visita…): mesma trilha, palavras de serviço
+            rot = {"confirmado": "Confirmado", "agendado": "Visita agendada", "em_carga": "Visita agendada", "em_rota": "A caminho",
+                   "entregue": "Concluído ✓", "reagendar": "Reagendar"}.get(st, rot)
+            texto = {"em_rota": f"A equipe está a caminho para: {serv.lower()}.", "entregue": f"{serv} realizada com sucesso."}.get(st, texto)
+            if p.get("pendencia") == "ausente":
+                texto = f"Não conseguimos fazer a {serv.lower()} na última visita. Vamos combinar uma nova data."
         passo = TRILHA.index(st) if st in TRILHA else (1 if st == "em_carga" else (0 if st == "reagendar" else -1))
         ag = p.get("agendamento") or {}
         end = p.get("endereco") or {}
         saida.append({
-            "id": pid, "numero": p.get("numero"), "tipo": p.get("tipo") or "venda", "status": st, "rotulo": rot, "texto": texto,
-            "passo": passo, "trilha": ["Confirmado", "Agendado", "Saiu p/ entrega", "Entregue"],
+            "id": pid, "numero": p.get("numero"), "tipo": p.get("tipo") or "venda", "servico": serv, "status": st, "rotulo": rot, "texto": texto,
+            "passo": passo, "trilha": ["Confirmado", "Agendado", "A caminho", "Concluído"] if serv else ["Confirmado", "Agendado", "Saiu p/ entrega", "Entregue"],
             "entrega": {"data": ag.get("data"), "janela": ag.get("janela")} if ag.get("data") else None,
             "criado_em": str(p.get("criado_em") or "")[:10], "valor_total": p.get("valor_total"),
             "itens": [{"nome": (e.ST.dados["produtos"].get(i.get("produto_id")) or {}).get("nome", "Produto"), "qtd": i.get("qtd")}
