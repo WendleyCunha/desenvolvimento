@@ -1167,6 +1167,7 @@ async function telaCliente(m, cid) {
     sols: `${ehSol && atende ? `<div class="barra-sol">
         <span class="chip-sol qual" style="--c:${corSol(ativa.cor)}" title="Os botões agem na solicitação selecionada">${esc(rot(ativa))}</span><span class="esp"></span>
         <button type="button" class="bt-luz" id="icAjuda" style="--c:var(--ouro)" title="Pedir ajuda a outro setor">🤝 Ajuda</button>
+        <button type="button" class="bt-luz${(ativa.demandas_ext || []).some((x) => ["aberta", "aguardando", "respondida"].includes(x.status)) ? " tem" : ""}" id="icTerc" style="--c:#f0cb4e" title="Demandar FORA da empresa: laudo técnico, montagem, peça, visita — com prazo, PDF e e-mail (controle no ADM)">🏭 Terceiro${(ativa.demandas_ext || []).length ? `<b>${ativa.demandas_ext.length}</b>` : ""}</button>
         <button type="button" class="bt-luz${nPend ? " tem" : ""}" id="icPend" style="--c:var(--rosa)" title="Pendências com outros setores — ver, conversar e cobrar">📌 Pendências${nPend ? `<b>${nPend}</b>` : pedidosAb.length ? ` <small class="dica">${pedidosAb.length}</small>` : ""}</button>
         <button type="button" class="bt-luz${ativa.motivo_filho ? "" : " tem"}" id="icTab" style="--c:var(--laranja)" title="Motivo, submotivo, SLA e etapa${sel.etapa_atual ? " · atual: " + esc(caminho.slice(1).join(" › ")) : ""}">🏷 Tabulação</button>
       </div>` : ""}
@@ -1432,6 +1433,7 @@ function ligarCliente(m, D, sel, chat, abertas) {
     };
   }
   const ia = $("#icAjuda"); if (ia) ia.onclick = () => popupPedirAjuda(sel);
+  const itc = $("#icTerc"); if (itc) itc.onclick = () => popupTerceiro(sel);
   const ip = $("#icPend"); if (ip) ip.onclick = () => popupPendencias(sel);
   const it = $("#icTab"); if (it) it.onclick = () => popupTabulacao(sel);
   const ra = $("#respApp");   // chat: 📱 Responder no app (o cliente vê) · 🔒 Nota interna (só a equipe)
@@ -1527,6 +1529,42 @@ const opcoesFilho = (arv, pai, atual) => `<option value="">Escolha…</option>` 
 /* concluir: quem tem "encerrar"; numa solicitação interna (sem cliente), também o setor de destino e quem pediu */
 const podeConcluir = (s) => pode("encerrar") || (!!s && s.interno && (norm(s.departamento) === norm(S.e.eu.depto) || s.aberto_por === S.e.eu.usuario));
 const ehSolAtiva = (s) => !!s && !s.chat && ABERTOS.includes(s.status);
+/* 🏭 Terceiro: demanda FORA da empresa (laudo, montagem, peça, visita) — nasce aqui, é controlada no ADM e cada passo volta para esta solicitação */
+const ST_DEM = { aberta: ["não enviada", "#94a3b8"], aguardando: ["aguardando terceiro", "#60a5fa"], respondida: ["respondida", "#22d3ee"], concluida: ["concluída", "#34d399"], cancelada: ["cancelada", "#64748b"] };
+async function popupTerceiro(sel) {
+  let base; try { base = await A.api(API + "/terceiros"); } catch (e) { return falha(e); }
+  const dems = sel.demandas_ext || [];
+  const hoje = new Date().toISOString().slice(0, 10), mais = (n) => { const d = new Date(); d.setDate(d.getDate() + (+n || 0)); return d.toISOString().slice(0, 10); };
+  const tp = (id) => base.tipos.find((t) => t.id === id) || base.tipos[0] || { prazo_dias: 5, texto: "" };
+  const t0 = base.tipos[0] || { id: "outro", prazo_dias: 5, texto: "" };
+  const linhaDem = (d) => { const s = ST_DEM[d.status] || [d.status, "#94a3b8"]; const venc = d.situacao === "vencida", perto = d.situacao === "vencendo";
+    return `<div class="pend-it${d.status === "concluida" ? " ok" : ""}"><b>DEM-${d.numero}</b> · ${esc(d.titulo || "")} · ${esc(d.terceiro || d.terceiro_nome || "terceiro a definir")}<br>
+      ${etq(d.resultado ? (d.resultado === "sucesso" ? "✓ SUCESSO" : "✕ FALHOU") : s[0], d.resultado === "falhou" ? "#fb7185" : s[1])} ${d.prazo ? etq("⏱ " + d10(d.prazo) + (venc ? " · VENCIDA" : perto ? " · vence logo" : ""), venc ? "#fb7185" : perto ? "#e8b33d" : "#94a3b8") : ""}
+      ${d.servico ? etq("🔧 " + d.servico.rotulo + " · " + d.servico.situacao, "#a78bfa") : ""} <a class="dica" href="/m/adm#dem=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">abrir no ADM ↗</a></div>`; };
+  A.modal({ titulo: "🏭 Demandar fora da empresa", icone: "mensagem", cor: "#f0cb4e", largura: 720,
+    html: `${dems.length ? `<div class="sec">Demandas desta solicitação</div>${dems.map(linhaDem).join("")}<div class="sec" style="margin-top:12px">Nova demanda</div>` : ""}
+      <p class="dica" style="margin-bottom:8px">Laudo técnico, montagem, envio de peça, visita… vai para o terceiro com PDF e prazo. O controle (prazo, lembretes, resposta, serviço no WROUTER) fica no <b>ADM</b> e cada passo é registrado aqui.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="campo">Tipo<select class="entrada" id="tdTipo">${base.tipos.map((t) => `<option value="${esc(t.id)}">${esc(t.nome)}</option>`).join("")}</select></label>
+        <label class="campo">Prazo de resposta<input class="entrada" type="date" id="tdPrazo" min="${hoje}" value="${mais(t0.prazo_dias)}"></label></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><label class="campo">Terceiro<select class="entrada" id="tdTerc"><option value="">— escolher depois (no ADM) —</option>${base.terceiros.map((t) => `<option value="${esc(t.id)}" data-mail="${esc(t.email || "")}">${esc(t.nome)}${t.especialidade ? " · " + esc(t.especialidade) : ""}</option>`).join("")}</select></label>
+        <label class="campo">E-mail do terceiro<input class="entrada" id="tdMail" placeholder="vem do cadastro (ADM › Terceiros)"></label></div>
+      <label class="campo" style="margin-top:8px">Produto / item<input class="entrada" id="tdProd" placeholder="ex.: Colchão Casal 138 — afundamento"></label>
+      <label class="campo" style="margin-top:8px">Solicitação<textarea class="entrada" id="tdDesc" rows="4">${esc(t0.texto || "")}</textarea></label>
+      <label class="chk" style="margin-top:8px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="tdEnv"${base.email_conectado ? " checked" : " disabled"}> Enviar agora por e-mail com o PDF${base.email_conectado ? "" : " (e-mail não conectado no ADM)"}</label>`,
+    aoAbrir: (cx) => {
+      cx.querySelector("#tdTipo").onchange = (e) => { const t = tp(e.target.value); cx.querySelector("#tdPrazo").value = mais(t.prazo_dias); if (!cx.querySelector("#tdDesc").dataset.mexeu) cx.querySelector("#tdDesc").value = t.texto || ""; };
+      cx.querySelector("#tdDesc").oninput = (e) => (e.target.dataset.mexeu = 1);
+      cx.querySelector("#tdTerc").onchange = (e) => { cx.querySelector("#tdMail").value = e.target.selectedOptions[0]?.dataset.mail || ""; };
+    },
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "🏭 Abrir demanda", classe: "btn", principal: true, acao: async (cx) => {
+      const g = (q) => cx.querySelector(q);
+      const body = { tipo: g("#tdTipo").value, prazo: g("#tdPrazo").value, terceiro_id: g("#tdTerc").value, terceiro_email: g("#tdMail").value.trim(), produto: g("#tdProd").value, descricao: g("#tdDesc").value, enviar: g("#tdEnv").checked };
+      if (body.enviar && !body.terceiro_email) { A.toast("Para enviar, informe o e-mail do terceiro."); return false; }
+      try { const r = await chamar(tidUrl(sel.id) + "/terceiro", { method: "POST", body });
+        if (r.aviso) A.toast("⚠ " + esc(r.aviso), [], { cor: "var(--ouro)", duracao: 9000 }); else ok(`DEM-${r.demanda.numero} aberta${r.enviada ? " e enviada ao terceiro" : ""}.`);
+        await recarregarCliente(); }
+      catch (e) { falha(e); return false; } } }] });
+}
 /* 🤝 Pedir ajuda: escolhe o setor, escreve e pronto */
 function popupPedirAjuda(sel) {
   const meu = S.e.eu.depto || "", deps = S.e.departamentos.filter((d) => d !== meu);
@@ -2027,7 +2065,7 @@ function telaAjustes(m) {
         <button type="button" class="btn p" id="salvarArv">Salvar ${arvSetor ? "motivos de " + esc(arvSetor) + " e setores" : "motivos e setores"}</button></div>
       <div class="cartao" ${vis("erp")}><h3>${svg("caixa")} Ligação com o ERP</h3>
         <div style="display:flex;align-items:center;gap:8px"><p class="dica" style="margin:0;flex:1">Quando a baixa da entrega for… → <b>abrir ticket sozinho</b>. Cada linha é um resultado (qualquer avaria, recusa ou ausente) ou um <b>motivo do motorista</b>, que vem do WROUTER.</p>
-          <button type="button" class="btn-ic p" id="irMotivosWr" title="Abrir os motivos do motorista no WROUTER (Motoristas e app › Motivos → o que a baixa faz no ERP)">${svg("mapa")}</button></div>
+          <button type="button" class="btn-ic p" id="irMotivosWr" title="Abrir os motivos do motorista no WROUTER (Veículos e app › Motivos → o que a baixa faz no ERP)">${svg("mapa")}</button></div>
         <div id="regrasErp" style="display:flex;flex-direction:column;gap:5px"></div>
         <div><button type="button" class="btn v p" id="regraAdd">+ regra</button></div>
         <div class="g2"><label class="campo">Setor do ticket<select id="dErp"><option value="">—</option>${deps.map((d) => `<option${d === cfg.depto_erp ? " selected" : ""}>${esc(d)}</option>`).join("")}</select></label>

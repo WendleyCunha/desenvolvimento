@@ -231,7 +231,9 @@ def test_cadastro_de_motoristas_e_veiculos_no_wrouter(t):
     v = E.ST.dados["parceiros"][vid]
     assert v["placa"] == "KST2E45" and v["capacidade"] == 40 and v["max_m3"] == 18 and v["tipo"] == "veiculo"
     assert pq.post("/api/wrouter/cadastros", json={"tipo": "veiculo", "placa": "KST 2E45"}).status_code == 409, "placa repetida"
-    assert pq.post("/api/wrouter/cadastros", json={"tipo": "veiculo", "placa": "AB1"}).status_code == 400, "placa obrigatória"
+    assert pq.post("/api/wrouter/cadastros", json={"tipo": "veiculo", "placa": "A1"}).status_code == 400, "placa/identificador obrigatório (3+)"
+    r = pq.post("/api/wrouter/cadastros", json={"tipo": "veiculo", "placa": "correios", "nome": "Correios"})
+    assert r.status_code == 200 and r.json()["cadastro"]["placa"] == "CORREIOS", "sem placa: identificador (Correios, Uber, motoboy)"
     assert pq.post("/api/wrouter/cadastros", json={"tipo": "cliente", "nome": "X"}).status_code == 400, "cliente fica no ERP"
     mid = pq.post("/api/wrouter/cadastros", json={"tipo": "motorista", "nome": "Rogério", "telefone": "11 9999"}).json()["id"]
     assert pq.put(f"/api/wrouter/cadastros/{mid}", json={"ativo": False, "tipo": "veiculo"}).json()["cadastro"]["tipo"] == "motorista", "não troca o tipo"

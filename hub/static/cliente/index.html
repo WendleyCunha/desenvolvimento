@@ -668,11 +668,11 @@ function telaPedidos(m) {
   // [rastreio] pedido na rua hoje: o botão já aparece aqui, sem precisar abrir o pedido
   const naRua = ab.filter((p) => p.rota && p.rota.link && !p.rota.desfecho);
   const btR = (p, txt) => `<span role="button" tabindex="0" class="btn v grande pisca bt-rastreio" data-rastreio="${esc(p.id)}">📍 ${txt}</span>`;
-  const cartao = (p) => `<button class="cartao vidro" data-p="${esc(p.id)}">${naRua.length > 1 && naRua.includes(p) ? btR(p, "RASTREIO DA ENTREGA") : ""}<div class="l1"><b>${p.tipo === "troca" ? "Troca" : "Pedido"} #${p.numero}</b><span class="etq ${ST_COR[p.status] || ""} dir">${esc(p.rotulo)}</span></div>
-    <p>${esc(p.itens.map((i) => `${i.qtd}× ${i.nome}`).join(", "))}</p>
+  const cartao = (p) => `<button class="cartao vidro" data-p="${esc(p.id)}">${naRua.length > 1 && naRua.includes(p) ? btR(p, "RASTREIO DA ENTREGA") : ""}<div class="l1"><b>${p.servico ? "🔧 " + esc(p.servico) : p.tipo === "troca" ? "Troca" : "Pedido"} #${p.numero}</b><span class="etq ${ST_COR[p.status] || ""} dir">${esc(p.rotulo)}</span></div>
+    ${p.itens.length ? `<p>${esc(p.itens.map((i) => `${i.qtd}× ${i.nome}`).join(", "))}</p>` : p.servico ? `<p>${esc(p.servico)} na sua casa</p>` : ""}
     ${p.palavra_chave ? `<p class="min">🔑 Palavra-chave: <b style="color:var(--ouro2);letter-spacing:1px">${esc(p.palavra_chave)}</b></p>` : p.palavra_protegida ? `<p class="min">🔒 Palavra-chave protegida — abra o pedido e toque em “Mostrar”</p>` : ""}
     ${rotaKm(p)}
-    ${p.entrega && !["entregue", "cancelado"].includes(p.status) ? `<div class="entrega">${ICO.cal}<span><b>${esc(dataLonga(p.entrega.data))}</b><small>${p.entrega.janela ? "Período: " + esc(p.entrega.janela) : "Entrega agendada"}</small></span></div>` : p.texto && p.status !== "entregue" ? `<p>${esc(p.texto)}</p>` : ""}</button>`;
+    ${p.entrega && !["entregue", "cancelado"].includes(p.status) ? `<div class="entrega">${ICO.cal}<span><b>${esc(dataLonga(p.entrega.data))}</b><small>${p.entrega.janela ? "Período: " + esc(p.entrega.janela) : p.servico ? "Visita agendada" : "Entrega agendada"}</small></span></div>` : p.texto && p.status !== "entregue" ? `<p>${esc(p.texto)}</p>` : ""}</button>`;
   m.innerHTML = `${naRua.length === 1 ? btR(naRua[0], `RASTREIO DA ENTREGA<small>pedido #${esc(naRua[0].numero)}</small>`) : ""}${ab.length ? `<h2 class="tit">Em andamento</h2>${ab.map(cartao).join("")}` : ""}${fe.length ? `<div class="sec">Concluídos</div>${fe.map(cartao).join("")}` : ""}`;
   m.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => ir("pedidos", { tela: "pedido", id: b.dataset.p })));
   m.querySelectorAll("[data-rastreio]").forEach((b) => { const vai = (e) => { e.stopPropagation(); ir("pedidos", { tela: "rastreio", id: b.dataset.rastreio }); };
@@ -691,10 +691,10 @@ function telaPedido(m, id) {
   if (!p) { ir("pedidos"); return; }
   const fora = ["cancelado", "recusado"].includes(p.status), larg = p.passo <= 0 ? 0 : (p.passo / 3) * 75;
   m.innerHTML = `<div class="cartao vidro vidro-borda-viva">
-      <div class="l1"><b>${p.tipo === "troca" ? "Troca" : "Pedido"} #${p.numero}</b><span class="etq ${ST_COR[p.status] || ""} dir">${esc(p.rotulo)}</span></div>
+      <div class="l1"><b>${p.servico ? "🔧 " + esc(p.servico) : p.tipo === "troca" ? "Troca" : "Pedido"} #${p.numero}</b><span class="etq ${ST_COR[p.status] || ""} dir">${esc(p.rotulo)}</span></div>
       ${p.texto ? `<p>${esc(p.texto)}</p>` : ""}
       ${!fora ? `<div class="trilha"><div class="barra" style="width:${larg}%"></div>${p.trilha.map((t, i) => `<span class="${i < p.passo || p.status === "entregue" ? "feito" : i === p.passo ? "agora" : ""}"><i></i>${esc(t)}</span>`).join("")}</div>` : ""}
-      ${p.entrega && !["entregue", "cancelado"].includes(p.status) ? `<div class="entrega">${ICO.cal}<span><b>${esc(dataLonga(p.entrega.data))}</b><small>${p.entrega.janela ? "Período: " + esc(p.entrega.janela) : "Entrega agendada"}</small></span></div>` : ""}
+      ${p.entrega && !["entregue", "cancelado"].includes(p.status) ? `<div class="entrega">${ICO.cal}<span><b>${esc(dataLonga(p.entrega.data))}</b><small>${p.entrega.janela ? "Período: " + esc(p.entrega.janela) : p.servico ? "Visita agendada" : "Entrega agendada"}</small></span></div>` : ""}
       ${rotaKm(p)}
       ${p.rota && p.rota.vizinho && !p.rota.desfecho ? `<p class="min">🏠 Entregar ao vizinho · casa/apto <b>${esc(p.rota.vizinho.numero)}</b>${p.rota.vizinho.nome ? ` · o vizinho <b>${esc(p.rota.vizinho.nome)}</b> diz o próprio nome ao motorista` : " · sem palavra-chave"}</p>` : ""}
       ${p.rota && p.rota.link && !p.rota.desfecho ? `<button type="button" class="btn v grande pisca" id="btRastreio" style="margin-top:12px;width:100%">📍 RASTREIO DA ENTREGA</button>` : ""}

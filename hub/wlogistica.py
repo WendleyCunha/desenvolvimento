@@ -108,6 +108,11 @@ def _tem_codigo(u: dict) -> bool:
     return bool(u.get("sku") or u.get("ean"))
 
 
+def _sem_volume(car: dict) -> bool:
+    peds = [E.ST.dados["pedidos"].get(pid) or {} for pid in car.get("pedidos") or []]
+    return bool(peds) and all(not (p.get("pendentes") or p.get("recolher")) for p in peds)
+
+
 def status_de(car: dict) -> str:
     """aguardando · em_montagem · montada · em_conferencia · divergencia · liberada (+ em_rota/finalizada pelo ERP)."""
     if car.get("status") in ("em_rota", "finalizada"):
@@ -116,6 +121,8 @@ def status_de(car: dict) -> str:
     if any(a.get("status") == "aberta" for a in w["pendencias"]):
         return "divergencia"
     mt, dc = w.get("montagem"), w.get("doca")
+    if not mt and not dc and _sem_volume(car):
+        return "liberada"   # [ADM] carga só de SERVIÇO sem itens (montagem, laudo, visita…): nada a conferir no armazém
     if dc and dc.get("fim"):
         return "liberada"
     if dc:

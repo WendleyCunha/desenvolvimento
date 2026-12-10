@@ -129,7 +129,8 @@ a.nav{color:var(--steel);font-weight:600;text-decoration:none}
 <script>
 "use strict";
 /* ═══ WROUTER · app do motorista — conversa com /api/wrouter/app (hub/wrouter.py) ═══
-   · Login pela placa do veículo (WROUTER › Motoristas e app); troca da senha inicial.
+   · Login pela placa ou identificador do veículo (WROUTER › Veículos e app); troca da senha inicial.
+   · SERVIÇO (montagem, laudo, visita, brinde, peça): botões SUCESSO / FALHOU no lugar de Entregue / Retorno / Parcial.
    · Baixa por pedido: Entregue / Retorno / Parcial → baixa automática no ERP. Palavra-chave do pedido.
    · Sem sinal: a baixa fica guardada no celular e vai sozinha quando a conexão volta.
    · GPS enquanto o app está aberto e a carga está na rua. */
@@ -227,7 +228,7 @@ function ligarInstalar() { const b = $("#btInst"); if (b) b.onclick = async () =
 function telaLogin(msg) {
   S.me = null;
   $("#app").innerHTML = `<div class="card"><h1 style="font-size:26px">Entrar</h1>
-      <label class="f">Placa do veículo<input id="lPl" class="mono" autocomplete="username" autocapitalize="characters" placeholder="ABC1D23" value="${esc(ls.get("wr_placa", ""))}" style="text-transform:uppercase;letter-spacing:.08em"></label>
+      <label class="f">Placa ou identificador<input id="lPl" class="mono" autocomplete="username" autocapitalize="characters" placeholder="ABC1D23" value="${esc(ls.get("wr_placa", ""))}" style="text-transform:uppercase;letter-spacing:.08em"></label>
       <label class="f">Senha<input id="lSe" type="password" autocomplete="current-password"></label>
       <button type="button" class="pri big" id="lOk">Entrar</button><p class="msg erro" id="lMsg">${esc(msg || "")}</p>
       <p class="cap">No primeiro acesso use a senha inicial que a frota passou. O app pede para trocar.</p></div>${blocoInstalar()}`;
@@ -272,7 +273,10 @@ function atualizarCarga(c) {
   guardarCache();
 }
 const pillCot = p => p.cotacao ? `<span class="pill p-cot">COTAÇÃO${p.cotacao.uf && p.cotacao.uf !== "SP" ? " · " + esc(p.cotacao.uf) : ""}</span>` : "";
-const pillPed = p => p.enviando ? '<span class="pill p-warn">Enviando…</span>' : p.validar_palavra === "pendente" ? '<span class="pill p-aco">Frota validando</span>' : p.desfecho === "entregue" ? '<span class="pill p-ok">Entregue</span>' :
+const ehServ = p => p.tipo === "servico";
+const ROT_DESF = p => ehServ(p) ? { entregue: "Sucesso", retorno: "Falhou", parcial: "Parcial" } : { entregue: "Entregue", retorno: "Retorno", parcial: "Entrega parcial" };
+const pillPed = p => p.enviando ? '<span class="pill p-warn">Enviando…</span>' : p.validar_palavra === "pendente" ? '<span class="pill p-aco">Frota validando</span>' : p.desfecho === "entregue" ? `<span class="pill p-ok">${ehServ(p) ? "✓ Sucesso" : "Entregue"}</span>` :
+  ehServ(p) && p.desfecho === "retorno" ? '<span class="pill p-bad">✕ Falhou</span>' :
   p.desfecho === "retorno" ? '<span class="pill p-bad">Retorno</span>' : p.desfecho === "parcial" ? '<span class="pill p-warn">Parcial</span>' :
   p.liberacao === "pendente" ? '<span class="pill p-aco">Aguardanda frota</span>' :
   p.chegou ? `<span class="pill p-cheg${p.chegou.conferido ? "" : " longe"}">📍 Chegou ${hora(p.chegou.em)}</span>` : '<span class="pill p-pend">Pendente</span>';
@@ -305,7 +309,7 @@ function telaCarga() {
       ${c.saida && !c.chegada && ["rede", "negado", "erro"].includes(S.gps.estado) ? `<div class="aviso">${S.gps.estado === "rede" ? "📶 GPS do celular desligado: a frota acompanha pela localização da rede (aproximada). Ligue o GPS para ficar preciso." : "📵 GPS desligado ou sem posição. Ligue a localização do celular — sem ela a frota vê só uma posição estimada pelos clientes atendidos."}</div>` : ""}
       ${c.chegada ? `<p class="cap">Chegada avisada às ${hora(c.chegada.em)}. O Retorno confere as peças no CD.</p>` : ""}
     </div>
-    ${(() => { const bt = p => `<button type="button" class="ped ${p.desfecho ? "feito" : ""}${p.cotacao ? " cot" : ""}${novoChat(p) ? " chat-novo" : ""}" data-p="${esc(p.pid)}">${novoChat(p) ? '<i class="bolinha" aria-label="A frota respondeu"></i>' : ""}<span class="c">${pillCot(p)}${p.vizinho && !p.desfecho ? '<span class="pill p-viz">🏠 VIZINHO</span>' : ""}<b>${esc(p.nome)}</b><span>${esc([p.endereco, p.bairro].filter(Boolean).join(" · "))}</span></span>${(p.chat || {}).nao_lidas ? `<span class="pill p-bad">💬 ${p.chat.nao_lidas}</span>` : ""}${pillPed(p)}</button>`;
+    ${(() => { const bt = p => `<button type="button" class="ped ${p.desfecho ? "feito" : ""}${p.cotacao ? " cot" : ""}${novoChat(p) ? " chat-novo" : ""}" data-p="${esc(p.pid)}">${novoChat(p) ? '<i class="bolinha" aria-label="A frota respondeu"></i>' : ""}<span class="c">${pillCot(p)}${p.vizinho && !p.desfecho ? '<span class="pill p-viz">🏠 VIZINHO</span>' : ""}<b>${ehServ(p) ? `<span class="pill p-aco">🔧 ${esc(p.servico || "Serviço")}</span> ` : ""}${esc(p.nome)}</b><span>${esc([p.endereco, p.bairro].filter(Boolean).join(" · "))}</span></span>${(p.chat || {}).nao_lidas ? `<span class="pill p-bad">💬 ${p.chat.nao_lidas}</span>` : ""}${pillPed(p)}</button>`;
       const pend = c.pedidos.filter(p => !p.desfecho), feitos = c.pedidos.filter(p => p.desfecho);   // [v5.7] pendentes em cima
       return (pend.length ? `<h3 class="grupo">Pendentes (${pend.length})</h3>${pend.map(bt).join("")}` : "")
         + (feitos.length ? `<h3 class="grupo">Já registrados (${feitos.length})</h3>${feitos.map(bt).join("")}` : ""); })()}
@@ -337,7 +341,7 @@ function telaPedido() {
   const fechada = !!c.chegada;
   let acao = "";
   if (p.desfecho || p.enviando) {
-    acao = `<div class="card"><b>${p.enviando ? "Registro guardado — vai assim que tiver sinal." : `${{ entregue: "Entregue", retorno: "Retorno", parcial: "Entrega parcial" }[p.desfecho]} às ${hora(p.em)}`}</b>
+    acao = `<div class="card"><b>${p.enviando ? "Registro guardado — vai assim que tiver sinal." : `${ROT_DESF(p)[p.desfecho]} às ${hora(p.em)}`}</b>
       ${p.motivo ? `<span class="cap">${esc(p.motivo)}</span>` : ""}${p.liberacao === "liberada" ? '<span class="pill p-aco">Liberado pela frota sem palavra</span>' : ""}
       ${p.recebido ? `<span class="cap">Recebido por <b>${esc(p.recebido.recebedor || "—")}</b>${p.recebido.parentesco ? " (" + esc(p.recebido.parentesco) + ")" : ""} · palavra ${esc(p.recebido.palavra || "")}</span>` : ""}
       ${p.pode_desfazer && !fechada ? `<button type="button" id="btDesf">Corrigir (errei)</button><p class="cap">Dá para corrigir até 15 minutos depois. Depois disso, só a frota.</p>` : ""}</div>`;
@@ -345,30 +349,32 @@ function telaPedido() {
     acao = `<div class="card"><p class="cap">Carga já fechada no CD.</p></div>`;
   } else if (S.modo === "retorno" || S.modo === "parcial") {
     const parc = S.modo === "parcial";
-    acao = `<div class="card"><h3>${parc ? "Entrega parcial — o que VOLTOU?" : "Retorno — nada foi entregue"}</h3>
+    acao = `<div class="card"><h3>${parc ? "Entrega parcial — o que VOLTOU?" : ehServ(p) ? `FALHOU — ${esc(p.servico || "serviço")} não foi feito` : "Retorno — nada foi entregue"}</h3>
       ${parc ? p.itens.map(it => `<div class="it"><span>${esc(it.desc)}<br><small class="cap">${it.qtd} na nota</small></span>
         <span class="qtd"><button type="button" data-m="${it.i}">−</button><input type="number" inputmode="numeric" min="0" max="${it.qtd}" value="${S.linhas[it.i] || 0}" data-q="${it.i}"><button type="button" data-pl="${it.i}">+</button></span></div>`).join("") : ""}
       ${p.motivo_chat ? `<div class="word" style="gap:2px"><span class="cap" style="color:var(--ink)">Motivo (o mesmo do chat com a frota)</span><b class="motivo-gde">${esc(p.motivo_chat)}</b></div>`
         : `<label class="f">Motivo<select id="pMot"><option value="">Escolha…</option>${(c.motivos || []).map(m => `<option ${S.motivo === m ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>`}
-      <div class="f" style="display:grid;gap:6px"><span style="font-size:14px;font-weight:600;color:var(--ink-2)">Foto da peça (obrigatória)</span>
+      <div class="f" style="display:grid;gap:6px"><span style="font-size:14px;font-weight:600;color:var(--ink-2)">${ehServ(p) ? "Foto do local (obrigatória)" : "Foto da peça (obrigatória)"}</span>
         <div class="foto"><label class="pri" style="padding:12px 14px;border-radius:12px;cursor:pointer">📷 Tirar foto<input id="pFoto" type="file" accept="image/*" capture="environment" hidden></label>${S.foto ? `<img src="${S.foto}" alt="foto da peça">` : ""}</div></div>
       <label class="f">Observação<textarea id="pObs" rows="2">${esc(S.obs)}</textarea></label>
       ${c.palavra_ligada && parc && !(p.vizinho && p.vizinho.sem_palavra) ? blocoPalavra(c, p, bloqueio) : ""}
       ${parc ? blocoRecebimento(p, false) : ""}
       <p class="msg erro">${esc(S.erro)}</p>
-      <div class="row"><button type="button" id="pCanc">Voltar</button><button type="button" class="${parc ? "warnb" : "bad"}" id="pConf">Confirmar ${parc ? "parcial" : "retorno"}</button></div>
-      <p class="cap">A peça volta para o CD e ganha etiqueta na conferência, mesmo se estiver perfeita.</p></div>`;
+      <div class="row"><button type="button" id="pCanc">Voltar</button><button type="button" class="${parc ? "warnb" : "bad"}" id="pConf">Confirmar ${parc ? "parcial" : ehServ(p) ? "FALHOU" : "retorno"}</button></div>
+      <p class="cap">${ehServ(p) ? "O serviço volta para reagendar. Se levou alguma peça, ela volta para o CD." : "A peça volta para o CD e ganha etiqueta na conferência, mesmo se estiver perfeita."}</p></div>`;
   } else if (S.modo === "entregue") {
-    acao = `<div class="card"><h3>Entrega — comprovante</h3>
+    acao = `<div class="card"><h3>${ehServ(p) ? `SUCESSO — ${esc(p.servico || "serviço")} · comprovante` : "Entrega — comprovante"}</h3>
       ${c.palavra_ligada && !(p.vizinho && p.vizinho.sem_palavra) ? blocoPalavra(c, p, bloqueio) : ""}
       ${blocoRecebimento(p, true)}
       <p class="msg erro">${esc(S.erro)}</p>
-      <div class="row"><button type="button" id="pCanc">Voltar</button><button type="button" class="ok" id="pConf" ${bloqueio || (c.palavra_ligada && p.liberacao === "pendente") ? "disabled" : ""}>✓ Confirmar entrega</button></div>
+      <div class="row"><button type="button" id="pCanc">Voltar</button><button type="button" class="ok" id="pConf" ${bloqueio || (c.palavra_ligada && p.liberacao === "pendente") ? "disabled" : ""}>✓ Confirmar ${ehServ(p) ? "SUCESSO" : "entrega"}</button></div>
       <p class="cap">Palavra, nome, assinatura, foto e GPS ficam juntos no comprovante, com código de integridade.</p></div>`;
   } else {
     acao = `${blocoChegou(c, p)}<p class="msg erro">${esc(S.erro)}</p>
-      <button type="button" class="ok big" id="btEnt" ${bloqueio || (c.palavra_ligada && p.liberacao === "pendente") ? "disabled" : ""}>✓ Entregue</button>
-      <div class="row"><button type="button" class="bad" id="btRet">↩ Retorno</button><button type="button" class="warnb" id="btPar">½ Parcial</button></div>`;
+      ${ehServ(p) ? `<button type="button" class="ok big" id="btEnt" ${bloqueio || (c.palavra_ligada && p.liberacao === "pendente") ? "disabled" : ""}>✓ SUCESSO</button>
+      <button type="button" class="bad big" id="btRet" style="margin-top:8px">✕ FALHOU</button>`
+      : `<button type="button" class="ok big" id="btEnt" ${bloqueio || (c.palavra_ligada && p.liberacao === "pendente") ? "disabled" : ""}>✓ Entregue</button>
+      <div class="row"><button type="button" class="bad" id="btRet">↩ Retorno</button><button type="button" class="warnb" id="btPar">½ Parcial</button></div>`}`;
   }
   const nl = (p.chat || {}).nao_lidas || 0;
   $("#app").innerHTML = `<div class="row"><button type="button" class="ghost" id="btVolta">‹ Voltar</button>
@@ -376,7 +382,8 @@ function telaPedido() {
     ${p.vizinho && !p.desfecho ? `<div class="vizinho"><b>🏠 ENTREGAR AO VIZINHO</b><span>Casa/apto <b style="font-size:16px">${esc(p.vizinho.numero)}</b>${p.vizinho.tel ? ` · <a href="tel:${esc(p.vizinho.tel)}">📞 ${esc(p.vizinho.tel)}</a>` : ""}</span>
       <span>${p.vizinho.sem_palavra ? "O cliente pediu sem palavra-chave." : "Peça ao vizinho o NOME dele — é a palavra da entrega."}</span></div>` : ""}
     ${p.cotacao ? `<div class="cotacao"><b>📦 COTAÇÃO</b><span>${esc(p.cotacao.motivo)}.</span><span>Entregue no endereço abaixo, em SP — a mercadoria segue para outro estado.</span></div>` : ""}
-    <div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="cap">Pedido <span class="mono">#${esc(p.numero)}</span>${p.tipo === "troca" ? " · troca" : ""}</span>${pillPed(p)}</div>
+    ${ehServ(p) ? `<div class="cotacao" style="background:#ede9fe;border-color:#a78bfa;color:#4c1d95"><b>🔧 ${esc(String(p.servico || "Serviço").toUpperCase())} — NÃO É ENTREGA</b><span>${esc(p.servico_desc || "Execute o serviço no cliente e registre SUCESSO ou FALHOU.")}</span></div>` : ""}
+    <div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="cap">Pedido <span class="mono">#${esc(p.numero)}</span>${p.tipo === "troca" ? " · troca" : ehServ(p) ? " · serviço" : ""}</span>${pillPed(p)}</div>
       <h2 style="font-size:22px">${esc(p.nome)}</h2>
       <p style="margin:0">${esc(end)}${p.cep ? ` · CEP ${esc(p.cep)}` : ""}</p>
       <a class="nav" href="${mapa}" target="_blank" rel="noopener">🧭 Abrir no mapa</a>

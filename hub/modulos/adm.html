@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ADM</title>
+<meta name="hub-icone" content="pasta">
+<meta name="hub-cor" content="#f0cb4e">
+<meta name="hub-grupo" content="Operação">
+<meta name="hub-ordem" content="4">
+<meta name="hub-descricao" content="Demandas a terceiros (laudo técnico, montagem, peça, visita) com prazo, lembretes, PDF e e-mail — olhando clientes, pedidos e chamados da base.">
+<script type="application/json" id="hub-permissoes">
+{
+  "acoes": {
+    "acessar": "Abrir o ADM",
+    "demandas": "Demandas: abrir, enviar, registrar resposta, prazo, agendar serviço, concluir",
+    "terceiros": "Cadastrar terceiros (prestadores e fornecedores)",
+    "email": "E-mail: conectar a conta, ler, escrever e responder",
+    "configurar": "Configurar o ADM (tipos de demanda, lembretes, assinatura)"
+  }
+}
+</script>
+<link rel="icon" href="/static/app/marca.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/aurora.css?v=9">
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+ adm.html — ADM · demandas a terceiros + e-mail (kit Aurora Glass)
+───────────────────────────────────────────────────────────────────────────────
+ Tudo o que depende de alguém de FORA da empresa: laudo técnico, montagem, envio de
+ peça, visita técnica. Cada demanda tem cliente/pedido (da base), terceiro, PRAZO,
+ PDF, e-mail, lembretes e ranking de quem responde no prazo. "Agendar serviço" vira
+ ponto no WROUTER (🔧, não é entrega) e o SUCESSO/FALHOU volta para cá sozinho.
+ API: /api/adm (hub/adm.py) — regras e permissões validadas no servidor.
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+body{padding:14px;min-height:100vh}
+.app{position:relative;z-index:1;max-width:1500px;margin:0 auto}
+.topo{position:sticky;top:10px;z-index:40;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border-radius:20px;flex-wrap:wrap}
+.topo.vidro{background:linear-gradient(135deg,rgba(14,17,26,.9),rgba(8,10,16,.84))}
+.marca{display:flex;align-items:center;gap:12px;min-width:0}
+.marca b{display:block;font:700 1.08rem var(--titulo);letter-spacing:-.01em}
+.marca small{display:block;font-size:.6rem;letter-spacing:2.4px;text-transform:uppercase;font-weight:700;background:var(--grad-ouro);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav{display:flex;gap:4px;flex-wrap:wrap;margin:0 auto}
+.nav button{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:11px;font-size:.8rem;font-weight:600;color:var(--txt2);transition:.2s;position:relative}
+.nav button svg.i{width:15px;height:15px}
+.nav button:hover{color:var(--txt);background:rgba(255,255,255,.05)}
+.nav button.ativo{color:#1a1404;background:#f0cb4e;box-shadow:0 0 20px -4px #f0cb4e}
+.nav button .bolha{position:absolute;top:-3px;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:9px;font-size:.6rem;font-weight:800;font-style:normal;display:grid;place-items:center;background:var(--rosa);color:#fff;box-shadow:0 0 10px var(--rosa)}
+.dir{display:flex;gap:8px;align-items:center}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:.7rem;color:var(--txt3)}
+.sync i{width:7px;height:7px;border-radius:50%;background:var(--verde);box-shadow:0 0 8px var(--verde)}
+.sync.salvando i{background:var(--ouro);box-shadow:0 0 8px var(--ouro);animation:aurRespira 1s infinite}
+.sync.erro i{background:var(--rosa);box-shadow:0 0 8px var(--rosa)}
+main{margin-top:16px;display:flex;flex-direction:column;gap:16px}
+.painel{border-radius:24px;padding:18px}
+.cab{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.cab h2{margin:0;font:700 1.18rem var(--titulo);letter-spacing:-.01em}
+.cab p{margin:2px 0 0;font-size:.78rem;color:var(--txt3)}
+.cab .dir{margin-left:auto;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{position:relative;padding:13px 14px;border-radius:15px;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid var(--vidro-borda);transition:.25s;--c:var(--ciano);text-align:left}
+.kpi:hover{border-color:color-mix(in srgb,var(--c) 45%,transparent);box-shadow:0 0 26px -10px var(--c);transform:translateY(-2px)}
+.kpi::before{content:"";position:absolute;right:-24px;top:-24px;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 38%,transparent),transparent 70%)}
+.kpi small{display:block;font-size:.6rem;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--txt3)}
+.kpi b{display:block;font:700 1.5rem/1.1 var(--titulo);margin-top:8px;color:var(--c)}
+.kpi span{display:block;font-size:.68rem;color:var(--txt3);margin-top:4px}
+.lst{display:flex;flex-direction:column;gap:8px}
+.card-c{--c:var(--ciano);position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-radius:15px;background:rgba(255,255,255,.035);border:1px solid var(--vidro-borda);text-align:left;transition:.2s;width:100%;cursor:pointer}
+.card-c::before{content:"";position:absolute;left:-1px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--c);box-shadow:0 0 10px var(--c)}
+.card-c:hover{border-color:color-mix(in srgb,var(--c) 40%,transparent);background:rgba(255,255,255,.055)}
+.card-c b{font:650 .95rem var(--titulo)}
+.card-c .orbe{width:36px;height:36px;border-radius:12px}
+.card-c .dirr{text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.sub{display:block;font-size:.72rem;color:var(--txt3);margin-top:2px}
+.mini{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:7px;font-size:.66rem;font-weight:650;color:var(--txt2);background:rgba(255,255,255,.05);border:1px solid var(--vidro-borda);margin:4px 4px 0 0}
+.mini.c{color:var(--c);border-color:color-mix(in srgb,var(--c) 35%,transparent);background:color-mix(in srgb,var(--c) 10%,transparent)}
+.etq{--c:#94a3b8;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.vazio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--txt3);font-size:.84rem;padding:34px 10px}
+.vazio b{color:var(--txt);font:600 1rem var(--titulo)}
+.aviso{font-size:.8rem;padding:9px 12px;border-radius:11px;margin-top:10px;line-height:1.5;color:var(--txt2);background:rgba(255,255,255,.04);border:1px solid var(--vidro-borda)}
+.aviso.ok{color:#bbf7d0;background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.3)}
+.aviso.mal{color:#fecdd3;background:rgba(251,113,133,.08);border-color:rgba(251,113,133,.3)}
+.aviso.at{color:#fde68a;background:rgba(232,179,61,.08);border-color:rgba(232,179,61,.3)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grade2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+.bloco{border-radius:18px;padding:14px;background:rgba(255,255,255,.025);border:1px solid var(--vidro-borda)}
+.bloco h3{margin:0 0 10px;display:flex;align-items:center;gap:8px;font:650 .9rem var(--titulo)}
+.barra-ferr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.barra-ferr .entrada{max-width:320px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip small{opacity:.7;font-weight:700}
+table.t{width:100%;border-collapse:collapse;font-size:.8rem}
+table.t th{text-align:left;font-size:.62rem;letter-spacing:1px;text-transform:uppercase;color:var(--txt3);padding:6px 8px;border-bottom:1px solid var(--vidro-borda-forte)}
+table.t td{padding:8px;border-bottom:1px solid var(--vidro-borda);vertical-align:top}
+table.t .num{text-align:right;font-variant-numeric:tabular-nums}
+.tab-w{overflow:auto}
+.linha-tempo{position:relative;padding-left:18px;margin:0}
+.linha-tempo li{list-style:none;position:relative;padding:0 0 10px;font-size:.78rem}
+.linha-tempo li::before{content:"";position:absolute;left:-14px;top:5px;width:8px;height:8px;border-radius:50%;background:#f0cb4e;box-shadow:0 0 8px #f0cb4e}
+.linha-tempo small{display:block;color:var(--txt3)}
+.acoes{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.btn.p{padding:6px 10px;font-size:.74rem}
+.btn.verde{background:linear-gradient(135deg,#34d399,#059669);color:#03150d}
+.btn.verm{background:linear-gradient(135deg,#fb7185,#e11d48);color:#fff}
+.msgs{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding-right:4px}
+.msg{padding:10px 12px;border-radius:14px;font-size:.82rem;line-height:1.5;white-space:pre-wrap;border:1px solid var(--vidro-borda);background:rgba(255,255,255,.03);max-width:92%}
+.msg.out{align-self:flex-end;border-color:rgba(240,203,78,.35);background:rgba(240,203,78,.07)}
+.msg.in{align-self:flex-start;border-color:rgba(34,211,238,.35);background:rgba(34,211,238,.06)}
+.msg .q{display:block;font-size:.68rem;color:var(--txt3);margin-bottom:4px;white-space:normal}
+.res-busca{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.res-busca button{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;text-align:left;background:rgba(255,255,255,.035);border:1px solid var(--vidro-borda)}
+.res-busca button:hover{border-color:rgba(240,203,78,.5)}
+.res-busca small{display:block;color:var(--txt3);font-size:.7rem}
+.escolhido{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(240,203,78,.07);border:1px solid rgba(240,203,78,.35)}
+/* e-mail */
+.mail{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1.25fr);gap:12px;min-height:62vh}
+.pastas{display:flex;flex-direction:column;gap:4px}
+.pastas button{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:11px;font-size:.8rem;font-weight:600;color:var(--txt2);text-align:left}
+.pastas button:hover{background:rgba(255,255,255,.05);color:var(--txt)}
+.pastas button.ativo{background:rgba(240,203,78,.12);color:#f0cb4e}
+.caixa-l{display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
+.it-mail{display:flex;flex-direction:column;gap:2px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--vidro-borda);text-align:left;cursor:pointer}
+.it-mail.nl{border-color:rgba(34,211,238,.45);background:rgba(34,211,238,.06)}
+.it-mail.nl b{color:var(--txt)}
+.it-mail.sel{border-color:#f0cb4e}
+.it-mail .l1{display:flex;justify-content:space-between;gap:8px;font-size:.8rem}
+.it-mail .l1 b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it-mail .as{font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it-mail .tr{font-size:.72rem;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leitura{border-radius:16px;padding:14px;background:rgba(255,255,255,.025);border:1px solid var(--vidro-borda);overflow:auto;max-height:72vh}
+.leitura .corpo{white-space:pre-wrap;font-size:.86rem;line-height:1.6;margin-top:10px}
+.passo{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:14px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid var(--vidro-borda);margin-bottom:10px}
+.passo>span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#f0cb4e;color:#1a1404}
+.passo.feito>span{background:var(--verde)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.passo ol{margin:6px 0 0;padding-left:18px;font-size:.8rem;line-height:1.7;color:var(--txt2)}
+.passo code{font-size:.75rem;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.07);word-break:break-all}
+.tipo-l{display:grid;grid-template-columns:minmax(0,1.3fr) 90px minmax(0,1fr) minmax(0,1fr) 40px 40px;gap:8px;align-items:center;margin-bottom:8px}
+.tipo-l textarea{grid-column:1/-1;min-height:56px}
+@media (max-width:1100px){.mail{grid-template-columns:1fr}.grade2{grid-template-columns:1fr}}
+@media (max-width:820px){.topo{position:relative;top:0}.nav{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;margin:0}.g3{grid-template-columns:1fr}}
+@media (max-width:560px){body{padding:8px}.painel{padding:13px}.nav button span{display:none}.g2{grid-template-columns:1fr}.card-c{grid-template-columns:minmax(0,1fr)}.card-c .orbe{display:none}.card-c .dirr{align-items:flex-start;text-align:left}.tipo-l{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topo vidro vidro-borda-viva">
+    <div class="marca"><span id="logo"></span><span><b>ADM</b><small>Demandas a terceiros · e-mail</small></span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="dir"><span class="sync" id="sync"><i></i><span>conectando…</span></span><button type="button" class="btn-ic" id="btAtualizar" title="Recarregar"></button></div>
+  </header>
+  <main id="main"></main>
+</div>
+<script src="/static/aurora.js?v=10"></script>
+<script>
+(() => {
+"use strict";
+const A = Aurora, esc = A.esc, svg = A.svg;
+Object.assign(A.ICONES, {
+  painel: '<rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/>',
+  fabrica: '<path d="M3 21V10l6 4V10l6 4V6h6v15z"/><path d="M7 17h2M12 17h2M17 17h2"/>',
+  email: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 6.5 8.5 7 8.5-7"/>',
+  chave: '<path d="M14.7 6.3a4 4 0 1 0 3 3L21 6l-3-3-3.3 3.3z"/><path d="m11 13-7 7M7 17l2 2"/>',
+  enviar: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+  pdf: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/>',
+  caminhao: '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+  telefone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  clipe: '<path d="m21 11-8.6 8.6a6 6 0 0 1-8.5-8.5L12.5 2.5a4 4 0 0 1 5.7 5.7L9.6 16.8a2 2 0 0 1-2.8-2.8L15 5.8"/>',
+});
+A.fundo();
+document.getElementById("logo").outerHTML = A.orbe("pasta", "#f0cb4e");
+document.querySelector('link[rel="icon"]').href = A.ATOMO_SVG;
+
+const API = "/api/adm";
+const S = { demandas: [], tipos: [], terceiros: [], indicadores: {}, ranking: [], perm: { acoes: {} }, config: {}, email: {}, servicos: {}, eu: {} };
+const V = { aba: ls("wd.adm.aba", "painel"), filtro: ls("wd.adm.f", "abertas"), busca: "", pasta: "entrada", msgSel: null, caixa: null, buscaMail: "", pagina: "" };
+function ls(k, d) { try { return localStorage.getItem(k) ?? d; } catch (_) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const pode = (a) => !!S.perm.acoes?.[a];
+const dBR = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "—";
+const dBRa = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—";
+const dhBR = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}` : "—";
+const hojeISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const maisDias = (n) => { const d = new Date(hojeISO() + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const ST = { aberta: ["Aberta · não enviada", "#94a3b8"], aguardando: ["Aguardando terceiro", "#60a5fa"], respondida: ["Respondida", "#22d3ee"], concluida: ["Concluída", "#34d399"], cancelada: ["Cancelada", "#64748b"] };
+const SIT = { no_prazo: ["no prazo", "#34d399"], vencendo: ["vence logo", "#e8b33d"], vencida: ["VENCIDA", "#fb7185"], respondida_no_prazo: ["respondeu no prazo", "#34d399"], respondida_atrasada: ["respondeu atrasado", "#fb923c"] };
+const etq = (t, c) => `<span class="etq" style="--c:${c}">${t}</span>`;
+const etqSt = (d) => { const [r, c] = ST[d.status] || [d.status, "#94a3b8"]; return etq(d.resultado ? (d.resultado === "sucesso" ? "✓ SUCESSO" : "✕ FALHOU") : r, d.resultado === "sucesso" ? "#34d399" : d.resultado === "falhou" ? "#fb7185" : c); };
+const etqPrazo = (d) => { if (!d.prazo) return ""; const s = SIT[d.situacao]; const txt = d.situacao === "vencida" ? `VENCIDA há ${-d.dias}d` : d.situacao === "vencendo" ? (d.dias === 0 ? "vence HOJE" : `vence em ${d.dias}d`) : s ? s[0] : ""; return `<span class="mini c" style="--c:${s ? s[1] : "#94a3b8"}">⏱ ${dBR(d.prazo)}${txt ? " · " + txt : ""}</span>`; };
+const corDem = (d) => d.status === "cancelada" ? "#64748b" : d.resultado === "falhou" ? "#fb7185" : d.status === "concluida" ? "#34d399" : d.situacao === "vencida" ? "#fb7185" : d.situacao === "vencendo" ? "#e8b33d" : (ST[d.status] || [])[1] || "#94a3b8";
+
+function sync(e, t) { const el = $("#sync"); el.className = "sync " + (e || ""); el.lastElementChild.textContent = t; }
+async function api(url, op = {}) {
+  sync("salvando", op.method && op.method !== "GET" ? "salvando…" : "carregando…");
+  try { const r = await A.api(API + url, op); sync("", "atualizado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })); return r; }
+  catch (e) { sync("erro", "erro"); if (e.status === 401) { const w = window.top || window; w.location.href = "/login?volta=" + encodeURIComponent(w.location.pathname); } throw e; }
+}
+const falha = (e) => A.toast("⚠ " + esc(e.message), [], { cor: "var(--rosa)", duracao: 9000 });
+const ok = (t) => A.toast("✓ " + t, [], { cor: "var(--verde)" });
+async function carregar() { Object.assign(S, await api("/estado")); render(); }
+const terc = (id) => S.terceiros.find((t) => t.id === id);
+const tipo = (id) => S.tipos.find((t) => t.id === id) || { nome: "Demanda", prazo_dias: 5, texto: "" };
+
+/* ══════ NAVEGAÇÃO ══════ */
+const ABAS = [["painel", "painel", "Painel"], ["demandas", "fabrica", "Demandas"], ["terceiros", "usuarios", "Terceiros"], ["email", "email", "E-mail"], ["ajustes", "ajustes", "Ajustes"]];
+function nav() {
+  const i = S.indicadores || {};
+  $("#nav").innerHTML = ABAS.map(([k, ic, r]) => `<button type="button" data-aba="${k}" class="${V.aba === k ? "ativo" : ""}">${svg(ic)}<span>${r}</span>${k === "demandas" && (i.vencidas || 0) ? `<i class="bolha">${i.vencidas}</i>` : ""}</button>`).join("");
+  $$("#nav [data-aba]").forEach((b) => (b.onclick = () => irPara(b.dataset.aba)));
+}
+function irPara(a) { V.aba = a; lsSet("wd.adm.aba", a); render(); }
+function render() {
+  nav();
+  if (V.aba === "demandas") return rDemandas();
+  if (V.aba === "terceiros") return rTerceiros();
+  if (V.aba === "email") return rEmail();
+  if (V.aba === "ajustes") return rAjustes();
+  return rPainel();
+}
+
+/* ══════ PAINEL ══════ */
+function cardDem(d) {
+  const c = corDem(d);
+  return `<div class="card-c" style="--c:${c}" data-dem="${esc(d.id)}">${A.orbe(d.servico ? "caminhao" : "fabrica", c)}
+    <span style="min-width:0"><b>DEM-${d.numero} · ${esc(d.titulo)}</b>
+      <span class="sub">${esc(d.cliente_nome || "sem cliente")}${d.cliente_codigo ? " · " + esc(d.cliente_codigo) : ""}${d.pedido_numero ? " · pedido #" + d.pedido_numero : ""} → <b style="font:inherit;color:var(--txt2)">${esc(d.terceiro_nome || d.terceiro_email || "terceiro a definir")}</b></span>
+      <span>${etqPrazo(d)}${d.servico ? `<span class="mini c" style="--c:#a78bfa">🔧 ${esc(d.servico.rotulo)} #${d.servico.numero || ""} · ${esc(d.servico.situacao)}</span>` : ""}${d.ticket_id ? `<span class="mini c" style="--c:#22d3ee">CX</span>` : ""}${d.nao_lidas ? `<span class="mini c" style="--c:#22d3ee">📧 ${d.nao_lidas} nova(s)</span>` : ""}</span></span>
+    <span class="dirr">${etqSt(d)}<small class="sub">${esc(d.tipo_nome)}</small></span></div>`;
+}
+function ligarCards(raiz) { $$("[data-dem]", raiz).forEach((b) => (b.onclick = () => abrirDemanda(b.dataset.dem))); }
+function rPainel() {
+  const i = S.indicadores, ab = S.demandas.filter((d) => ["aberta", "aguardando", "respondida"].includes(d.status));
+  const atencao = ab.filter((d) => ["vencida", "vencendo"].includes(d.situacao)).sort((a, b) => (a.dias ?? 0) - (b.dias ?? 0));
+  const naoEnv = ab.filter((d) => d.status === "aberta"), resp = ab.filter((d) => d.status === "respondida");
+  const k = (r, v, s, c, f) => `<button type="button" class="kpi" style="--c:${c}" data-kf="${f}"><small>${r}</small><b>${v ?? "—"}</b><span>${s}</span></button>`;
+  $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("painel", "#f0cb4e")}<div><h2>Painel de demandas</h2><p>O que depende de alguém de fora: laudo, montagem, peça, visita. Prazo, quem responde no prazo e quem perde.</p></div>
+      <div class="dir">${pode("demandas") ? `<button type="button" class="btn" id="btNova">${svg("mais")}Nova demanda</button>` : ""}</div></div>
+    <div class="kpis">${k("Abertas", i.abertas, "em andamento", "#f0cb4e", "abertas")}${k("Aguardando", i.aguardando, "o terceiro responder", "#60a5fa", "aguardando")}${k("Vencem logo", i.vencendo, "hoje ou amanhã", "#e8b33d", "vencendo")}${k("Vencidas", i.vencidas, "terceiro perdeu o prazo", "#fb7185", "vencidas")}${k("Respondidas", i.respondidas, "falta concluir", "#22d3ee", "respondidas")}${k("No prazo", i.no_prazo_pct != null ? i.no_prazo_pct + "%" : "—", "das respostas", "#34d399", "todas")}</div>
+    ${!S.email.conectado ? `<div class="aviso at">📧 E-mail ainda não conectado — as demandas podem ser criadas e o PDF baixado, mas o envio automático, as respostas e os lembretes precisam do Gmail. ${pode("email") ? `<a href="#" id="irEmail" style="color:#f0cb4e">Conectar agora →</a>` : ""}</div>` : ""}</section>
+    <div class="grade2"><section class="painel vidro"><div class="cab"><div><h2>Precisa de atenção</h2><p>Vencidas e vencendo (o lembrete por e-mail sai sozinho${S.config.lembrete_auto ? "" : " — desligado em Ajustes"}).</p></div></div>
+      <div class="lst">${atencao.map(cardDem).join("") || `<div class="vazio">${A.orbe("check", "#34d399")}<b>Nada vencendo</b>Tudo dentro do prazo.</div>`}</div>
+      ${naoEnv.length ? `<h3 style="margin:16px 0 8px;font:650 .9rem var(--titulo)">Criadas e ainda não enviadas (${naoEnv.length})</h3><div class="lst">${naoEnv.map(cardDem).join("")}</div>` : ""}
+      ${resp.length ? `<h3 style="margin:16px 0 8px;font:650 .9rem var(--titulo)">Respondidas — falta concluir (${resp.length})</h3><div class="lst">${resp.map(cardDem).join("")}</div>` : ""}</section>
+    <section class="painel vidro"><div class="cab"><div><h2>Ranking dos terceiros</h2><p>Quem responde no prazo e quem perde.</p></div></div>${tabelaRanking()}</section></div>`;
+  ligarCards($("#main"));
+  $$("[data-kf]").forEach((b) => (b.onclick = () => { V.filtro = b.dataset.kf; lsSet("wd.adm.f", V.filtro); irPara("demandas"); }));
+  $("#btNova")?.addEventListener("click", () => novaDemanda());
+  $("#irEmail")?.addEventListener("click", (e) => { e.preventDefault(); irPara("email"); });
+}
+function tabelaRanking() {
+  if (!S.ranking.length) return `<div class="vazio">${A.orbe("usuarios", "#60a5fa")}<b>Sem histórico ainda</b>O ranking aparece quando as demandas forem enviadas.</div>`;
+  return `<div class="tab-w"><table class="t"><tr><th>Terceiro</th><th class="num">Env.</th><th class="num">No prazo</th><th class="num">Atras.</th><th class="num">Vencidas</th><th class="num">Média</th><th class="num">%</th></tr>
+    ${S.ranking.map((r) => `<tr><td><b>${esc(r.nome)}</b>${r.sucesso || r.falhou ? `<span class="sub">✓ ${r.sucesso} · ✕ ${r.falhou}</span>` : ""}</td><td class="num">${r.enviadas}</td><td class="num" style="color:var(--verde)">${r.no_prazo}</td><td class="num" style="color:#fb923c">${r.atrasadas}</td><td class="num" style="color:var(--rosa)">${r.vencidas_agora}</td><td class="num">${r.media_horas != null ? (r.media_horas < 48 ? r.media_horas + "h" : Math.round(r.media_horas / 24) + "d") : "—"}</td><td class="num"><b style="color:${r.pct_no_prazo >= 80 ? "var(--verde)" : r.pct_no_prazo >= 50 ? "var(--ouro)" : "var(--rosa)"}">${r.pct_no_prazo != null ? r.pct_no_prazo + "%" : "—"}</b></td></tr>`).join("")}</table></div>`;
+}
+
+/* ══════ DEMANDAS ══════ */
+const FILTROS = [["abertas", "Abertas", (d) => ["aberta", "aguardando", "respondida"].includes(d.status)], ["nao_enviadas", "Não enviadas", (d) => d.status === "aberta"],
+  ["aguardando", "Aguardando", (d) => d.status === "aguardando"], ["vencendo", "Vencem logo", (d) => d.situacao === "vencendo"], ["vencidas", "Vencidas", (d) => d.situacao === "vencida"],
+  ["respondidas", "Respondidas", (d) => d.status === "respondida"], ["servico", "Com serviço", (d) => !!d.servico], ["concluidas", "Concluídas", (d) => d.status === "concluida"],
+  ["canceladas", "Canceladas", (d) => d.status === "cancelada"], ["todas", "Todas", () => true]];
+function rDemandas() {
+  const f = FILTROS.find((x) => x[0] === V.filtro) || FILTROS[0];
+  const q = V.busca.toLowerCase().trim();
+  const vs = S.demandas.filter(f[2]).filter((d) => !q || `dem-${d.numero} ${d.titulo} ${d.cliente_nome} ${d.cliente_codigo} ${d.terceiro_nome} ${d.produto} ${d.tipo_nome} #${d.pedido_numero || ""}`.toLowerCase().includes(q));
+  $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("fabrica", "#f0cb4e")}<div><h2>Demandas a terceiros</h2><p>Clique para abrir: enviar por e-mail com o PDF, registrar resposta, prorrogar, agendar o serviço e concluir.</p></div>
+      <div class="dir">${pode("demandas") ? `<button type="button" class="btn" id="btNova">${svg("mais")}Nova demanda</button>` : ""}</div></div>
+    <div class="barra-ferr"><input class="entrada" id="bDem" placeholder="DEM-12, cliente, código, terceiro, produto…" value="${esc(V.busca)}">
+      <div class="chips">${FILTROS.map((x) => `<button type="button" class="chip${V.filtro === x[0] ? " ativo" : ""}" data-f="${x[0]}">${x[1]} <small>${S.demandas.filter(x[2]).length}</small></button>`).join("")}</div></div>
+    ${vs.length ? `<div class="lst">${vs.slice(0, 300).map(cardDem).join("")}</div>` : `<div class="vazio">${A.orbe("busca", "#f0cb4e")}<b>Nenhuma demanda aqui</b>${pode("demandas") ? "Use Nova demanda — ou o ícone 🏭 Terceiro dentro do chamado no CX." : ""}</div>`}</section>`;
+  const b = $("#bDem"); b.oninput = () => { V.busca = b.value; clearTimeout(rDemandas.t); rDemandas.t = setTimeout(() => { const pos = b.selectionStart; rDemandas(); const n = $("#bDem"); n.focus(); n.setSelectionRange(pos, pos); }, 220); };
+  $$("[data-f]").forEach((x) => (x.onclick = () => { V.filtro = x.dataset.f; lsSet("wd.adm.f", V.filtro); rDemandas(); }));
+  $("#btNova")?.addEventListener("click", () => novaDemanda());
+  ligarCards($("#main"));
+}
+
+/* nova demanda — olha a base: cliente do ERP → pedido → chamado do CX */
+function novaDemanda(pre = {}) {
+  if (!pode("demandas")) return;
+  const tipos = S.tipos.filter((t) => t.ativo !== false);
+  const t0 = tipo(pre.tipo || tipos[0]?.id);
+  const st = { cli: null, ped: null };
+  A.modal({ titulo: "Nova demanda a terceiro", icone: "fabrica", cor: "#f0cb4e", largura: 860,
+    html: `<div class="g3"><label class="campo">Tipo *<select id="nTipo">${tipos.map((t) => `<option value="${esc(t.id)}"${t.id === t0.id ? " selected" : ""}>${esc(t.nome)}</option>`).join("")}</select></label>
+        <label class="campo">Prazo de resposta *<input type="date" id="nPrazo" value="${maisDias(+t0.prazo_dias || 5)}"></label>
+        <label class="campo">Título<input id="nTit" placeholder="ex.: Laudo colchão afundado" value="${esc(pre.titulo || "")}"></label></div>
+      <div style="margin-top:12px"><label class="campo">Cliente <small style="font-weight:400">(busque na base do ERP: nome, código, telefone, CPF)</small><input class="entrada" id="nCli" autocomplete="off" placeholder="Digite para buscar…"></label><div id="nCliRes" class="res-busca"></div><div id="nCliEsc"></div></div>
+      <div id="nPedBox" style="margin-top:10px"></div>
+      <label class="campo" style="margin-top:10px">Produto / item <small style="font-weight:400">(vai no PDF)</small><input id="nProd" value="${esc(pre.produto || "")}" placeholder="ex.: Colchão Casal Molas 138x188 — afundamento central"></label>
+      <div class="g2" style="margin-top:10px;align-items:end"><label class="campo">Terceiro<select id="nTerc"><option value="">— escolher depois —</option>${S.terceiros.filter((t) => t.ativo).map((t) => `<option value="${esc(t.id)}">${esc(t.nome)}${t.especialidade ? " · " + esc(t.especialidade) : ""}</option>`).join("")}</select></label>
+        <label class="campo">E-mail do terceiro<input id="nMail" type="email" placeholder="cadastre em Terceiros ou digite aqui"></label></div>
+      ${pode("terceiros") ? `<button type="button" class="btn v p" id="nNovoTerc" style="margin-top:6px">${svg("mais")}Cadastrar terceiro</button>` : ""}
+      <label class="campo" style="margin-top:10px">Solicitação (texto do e-mail e do PDF)<textarea id="nDesc" rows="5">${esc(pre.descricao || t0.texto || "")}</textarea></label>
+      <label class="chave" style="--c:var(--verde);margin-top:12px"><input type="checkbox" id="nEnv"${S.email.conectado ? " checked" : " disabled"}><span class="trilho"></span>Enviar agora por e-mail com o PDF${S.email.conectado ? ` (de ${esc(S.email.email)})` : " — conecte o e-mail em ADM › E-mail"}</label>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Criar demanda", classe: "btn", icone: "check", principal: true, acao: async (cx) => {
+      const body = { tipo: $("#nTipo", cx).value, prazo: $("#nPrazo", cx).value, titulo: $("#nTit", cx).value, produto: $("#nProd", cx).value, descricao: $("#nDesc", cx).value,
+        terceiro_id: $("#nTerc", cx).value, terceiro_email: $("#nMail", cx).value.trim(), cliente_id: st.cli?.id || "", pedido_id: $("#nPed", cx)?.value || "",
+        ticket_id: $("#nTk", cx)?.value || "", enviar: $("#nEnv", cx).checked };
+      if (!body.prazo) { falha(new Error("Informe o prazo.")); return false; }
+      if (body.enviar && !body.terceiro_email) { falha(new Error("Para enviar, informe o e-mail do terceiro.")); return false; }
+      try { const r = await api("/demandas", { method: "POST", body }); ok(`DEM-${r.demanda.numero} criada${body.enviar ? " e enviada" : ""}.`); await carregar(); abrirDemanda(r.demanda.id); }
+      catch (e) { falha(e); if (e.message.includes("e-mail")) await carregar(); return false; }
+    } }],
+    aoAbrir(cx) {
+      $("#nTipo", cx).onchange = () => { const t = tipo($("#nTipo", cx).value); $("#nPrazo", cx).value = maisDias(+t.prazo_dias || 5); if (!$("#nDesc", cx).dataset.mexeu) $("#nDesc", cx).value = t.texto || ""; };
+      $("#nDesc", cx).oninput = () => ($("#nDesc", cx).dataset.mexeu = 1);
+      $("#nTerc", cx).onchange = () => { const t = terc($("#nTerc", cx).value); if (t) $("#nMail", cx).value = t.email || ""; };
+      $("#nNovoTerc", cx)?.addEventListener("click", () => editarTerceiro(null, (t) => { const s = $("#nTerc", cx); s.insertAdjacentHTML("beforeend", `<option value="${esc(t.id)}">${esc(t.nome)}</option>`); s.value = t.id; $("#nMail", cx).value = t.email || ""; }));
+      const inp = $("#nCli", cx), res = $("#nCliRes", cx);
+      let tm;
+      inp.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { if (inp.value.trim().length < 2) { res.innerHTML = ""; return; }
+        try { const r = await A.api(API + "/busca/clientes?q=" + encodeURIComponent(inp.value)); st.lista = r.clientes;
+          res.innerHTML = r.clientes.map((c, i) => `<button type="button" data-ci="${i}"><span><b>${esc(c.nome)}</b><small>${esc([c.codigo, c.telefone, c.endereco].filter(Boolean).join(" · "))}</small></span><span class="mini">${c.pedidos.length} ped. · ${c.chamados.length} chamado(s)</span></button>`).join("") || `<p class="sub">Nenhum cliente com “${esc(inp.value)}”.</p>`;
+        } catch (e) { falha(e); } }, 250); };
+      res.onclick = (e) => { const b = e.target.closest("[data-ci]"); if (!b) return; escolher(st.lista[+b.dataset.ci]); };
+      const escolher = (c) => { st.cli = c; res.innerHTML = ""; inp.closest(".campo").style.display = "none";
+        $("#nCliEsc", cx).innerHTML = `<div class="escolhido"><span><b>${esc(c.nome)}</b> ${c.codigo ? `<span class="mini">${esc(c.codigo)}</span>` : ""}<small class="sub">${esc(c.endereco || "sem endereço")}${c.telefone ? " · " + esc(c.telefone) : ""}</small></span><button type="button" class="btn v p" id="nTrocaCli">Trocar</button></div>`;
+        $("#nPedBox", cx).innerHTML = `<div class="g2"><label class="campo">Pedido do cliente<select id="nPed"><option value="">— sem pedido —</option>${c.pedidos.map((p) => `<option value="${esc(p.id)}">#${p.numero} · ${esc(p.status)} · ${esc(p.itens.map((i) => i.qtd + "× " + i.nome).join(", ").slice(0, 70))}</option>`).join("")}</select></label>
+          <label class="campo">Chamado no CX <small style="font-weight:400">(registra cada passo lá)</small><select id="nTk"><option value="">— nenhum —</option>${c.chamados.map((k) => `<option value="${esc(k.id)}">${esc(k.motivo || k.assunto)}${k.pedido ? " · #" + k.pedido : ""}</option>`).join("")}</select></label></div>`;
+        $("#nPed", cx).onchange = () => { const p = c.pedidos.find((x) => x.id === $("#nPed", cx).value); if (p && !$("#nProd", cx).value) $("#nProd", cx).value = p.itens.map((i) => i.qtd + "× " + i.nome).join(", "); };
+        $("#nTrocaCli", cx).onclick = () => { st.cli = null; $("#nCliEsc", cx).innerHTML = ""; $("#nPedBox", cx).innerHTML = ""; inp.closest(".campo").style.display = ""; inp.value = ""; inp.focus(); }; };
+    } });
+}
+
+/* detalhe da demanda */
+async function abrirDemanda(id) {
+  let d; try { d = await api("/demandas/" + encodeURIComponent(id)); } catch (e) { return falha(e); }
+  const aberta = ["aberta", "aguardando", "respondida"].includes(d.status), pd = pode("demandas");
+  const bt = (k, r, ic, cl = "btn v p") => `<button type="button" class="${cl}" data-ac="${k}">${ic ? svg(ic) : ""}${r}</button>`;
+  const acoes = [bt("pdf", "PDF", "pdf")];
+  if (pd && aberta) {
+    acoes.push(bt("enviar", d.status === "aberta" ? "Enviar por e-mail" : "Reenviar / escrever", "enviar", d.status === "aberta" ? "btn p" : "btn v p"));
+    if (d.status === "aberta") acoes.push(bt("porfora", "Acionei por fora", "telefone"));
+    acoes.push(bt("resposta", "Registrar resposta", "check"), bt("prazo", "Prorrogar prazo", "relogio"));
+    if (!d.servico || ["cancelado", "entregue"].includes(d.servico.status)) acoes.push(bt("servico", "Agendar serviço (WROUTER)", "caminhao"));
+    acoes.push(bt("sucesso", "✓ Concluir SUCESSO", "", "btn p verde"), bt("falhou", "✕ FALHOU", "", "btn p verm"));
+  }
+  if (pd) acoes.push(bt("editar", "Editar", "lapis"), bt("nota", "Anotação", "mensagem"));
+  if (pd && !aberta) acoes.push(bt("reabrir", "Reabrir", "repetir"));
+  if (pd && aberta) acoes.push(bt("cancelar", "Cancelar", "lixo", "btn v p"));
+  const msgs = (d.mensagens || []).slice().sort((a, b) => (a.em || "").localeCompare(b.em || ""));
+  const md = A.modal({ titulo: `DEM-${d.numero} · ${d.titulo}`, icone: "fabrica", cor: corDem(d), largura: 1000,
+    html: `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${etqSt(d)}${etqPrazo(d)}<span class="mini">${esc(d.tipo_nome)}</span>${d.respondida_em ? `<span class="mini c" style="--c:${d.no_prazo ? "#34d399" : "#fb923c"}">respondeu ${dhBR(d.respondida_em)} · ${d.no_prazo ? "no prazo" : "fora do prazo"}</span>` : ""}${d.ticket_id ? `<span class="mini c" style="--c:#22d3ee">ligada a um chamado do CX</span>` : ""}</div>
+      <div class="acoes">${acoes.join("")}</div>
+      <div class="grade2"><div>
+        <div class="bloco"><h3>${svg("usuario")} Cliente e produto</h3>
+          <p style="margin:0"><b>${esc(d.cliente_nome || "—")}</b>${d.cliente_codigo ? ` <span class="mini">${esc(d.cliente_codigo)}</span>` : ""}${d.pedido_numero ? ` <span class="mini">pedido #${d.pedido_numero}</span>` : ""}</p>
+          <span class="sub">${esc(d.cliente_endereco || "")}${d.cliente_telefone ? " · " + esc(d.cliente_telefone) : ""}</span>
+          ${d.produto ? `<p style="margin:8px 0 0">${esc(d.produto)}</p>` : ""}
+          <p class="sub" style="white-space:pre-wrap;margin-top:8px">${esc(d.descricao)}</p></div>
+        <div class="bloco" style="margin-top:10px"><h3>${svg("fabrica")} Terceiro</h3><b>${esc(d.terceiro_nome || "a definir")}</b><span class="sub">${esc(d.terceiro_email || "sem e-mail")}</span>
+          ${d.enviada_em ? `<span class="sub">Enviada ${dhBR(d.enviada_em)}${(d.lembretes || []).length ? ` · ${d.lembretes.length} lembrete(s)` : ""}</span>` : ""}</div>
+        ${d.servico ? `<div class="bloco" style="margin-top:10px;--c:#a78bfa"><h3>${svg("caminhao")} Serviço no WROUTER</h3><b>🔧 ${esc(d.servico.rotulo)} · pedido #${d.servico.numero}</b><span class="sub">${esc(d.servico.situacao)}${d.servico.data ? " · " + dBR(d.servico.data) : ""} — o SUCESSO/FALHOU do motorista atualiza esta demanda.</span></div>` : ""}
+        ${d.resultado ? `<div class="aviso ${d.resultado === "sucesso" ? "ok" : "mal"}">${d.resultado === "sucesso" ? "✓ SUCESSO" : "✕ FALHOU"}${d.resultado_texto ? " — " + esc(d.resultado_texto) : ""}</div>` : ""}
+        <div class="bloco" style="margin-top:10px"><h3>${svg("email")} Conversa (${msgs.length})</h3>
+          <div class="msgs">${msgs.map((m) => `<div class="msg ${m.dir}"><span class="q">${m.dir === "out" ? "→ " + esc(m.para || "") : "← " + esc(m.de || "")} · ${dhBR(m.em)}${m.auto ? " · lembrete automático" : ""}</span>${esc(m.texto || "")}${(m.anexos || []).length ? `<span class="q" style="margin-top:6px">${m.anexos.map((a) => a.id && m.id ? `<a href="${API}/email/msg/${encodeURIComponent(m.id)}/anexo/${encodeURIComponent(a.id)}?nome=${encodeURIComponent(a.nome)}" target="_blank" rel="noopener">📎 ${esc(a.nome)}</a>` : "📎 " + esc(a.nome)).join(" · ")}</span>` : ""}</div>`).join("") || `<p class="sub">Sem e-mails ainda.</p>`}
+            ${(d.respostas || []).filter((r) => r.via !== "e-mail").map((r) => `<div class="msg in"><span class="q">← resposta por ${esc(r.via)} · ${dhBR(r.em)} · registrada por ${esc(r.por)}</span>${esc(r.texto)}</div>`).join("")}</div></div>
+      </div><div>
+        ${(d.notas || []).length ? `<div class="bloco"><h3>${svg("mensagem")} Anotações internas</h3>${d.notas.map((n) => `<p style="margin:0 0 8px;font-size:.8rem">${esc(n.texto)}<small class="sub">${esc(n.por)} · ${dhBR(n.em)}</small></p>`).join("")}</div>` : ""}
+        <div class="bloco" style="margin-top:${(d.notas || []).length ? 10 : 0}px"><h3>${svg("relogio")} Histórico</h3><ul class="linha-tempo">${d.hist.map((h) => `<li>${esc(h.evento)}<small>${dhBR(h.em)} · ${esc(h.por || "")}</small></li>`).join("")}</ul></div>
+      </div></div>`,
+    botoes: [{ rotulo: "Fechar", classe: "btn", principal: true }],
+    aoAbrir: (cx) => $$("[data-ac]", cx).forEach((b) => (b.onclick = () => acaoDemanda(b.dataset.ac, d, cx))) });
+  V.mdDem = md;
+  return md;
+}
+async function feito(d, msg) { ok(msg); try { V.mdDem?.fechar(); } catch (_) {} V.mdDem = null; await carregar(); setTimeout(() => abrirDemanda(d.id), 150); }
+function acaoDemanda(a, d) {
+  const post = (u, body) => api(`/demandas/${encodeURIComponent(d.id)}/${u}`, { method: "POST", body });
+  if (a === "pdf") return window.open(`${API}/demandas/${encodeURIComponent(d.id)}/pdf`, "_blank", "noopener");
+  if (a === "enviar") return enviarDemanda(d);
+  if (a === "porfora") return A.modal({ titulo: `Acionei por fora · DEM-${d.numero}`, icone: "telefone", cor: "#60a5fa", largura: 480,
+    html: `<label class="campo">Como?<select id="pfVia"><option>Telefone</option><option>WhatsApp</option><option>E-mail pessoal</option><option>Presencial</option></select></label><label class="campo" style="margin-top:8px">Observação<input id="pfTx" placeholder="ex.: falei com o Sr. Paulo, vai mandar o técnico"></label><p class="sub">O prazo passa a contar e a demanda vai para "Aguardando terceiro".</p>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Registrar", classe: "btn", principal: true, acao: async () => { try { await post("marcar-enviada", { via: $("#pfVia").value, texto: $("#pfTx").value }); await feito(d, "Registrado."); } catch (e) { falha(e); return false; } } }] });
+  if (a === "resposta") return A.modal({ titulo: `Resposta do terceiro · DEM-${d.numero}`, icone: "check", cor: "#22d3ee", largura: 560,
+    html: `<label class="campo">Por onde respondeu<select id="rVia"><option>telefone</option><option>WhatsApp</option><option>e-mail</option><option>presencial</option></select></label><label class="campo" style="margin-top:8px">O que respondeu *<textarea id="rTx" rows="4" placeholder="ex.: técnico vai dia 12 pela manhã; laudo procedente, troca autorizada"></textarea></label><p class="sub">Conta para o ranking: dentro ou fora do prazo (${dBRa(d.prazo)}).</p>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Registrar resposta", classe: "btn", principal: true, acao: async () => { try { await post("resposta", { via: $("#rVia").value, texto: $("#rTx").value }); await feito(d, "Resposta registrada."); } catch (e) { falha(e); return false; } } }] });
+  if (a === "prazo") return A.modal({ titulo: `Prorrogar prazo · DEM-${d.numero}`, icone: "relogio", cor: "#e8b33d", largura: 460,
+    html: `<label class="campo">Novo prazo<input type="date" id="pzD" value="${d.prazo || hojeISO()}"></label><label class="campo" style="margin-top:8px">Motivo<input id="pzM" placeholder="ex.: fábrica pediu mais 3 dias"></label>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Salvar prazo", classe: "btn", principal: true, acao: async () => { try { await post("prazo", { prazo: $("#pzD").value, motivo: $("#pzM").value }); await feito(d, "Prazo atualizado."); } catch (e) { falha(e); return false; } } }] });
+  if (a === "sucesso" || a === "falhou") return A.modal({ titulo: `${a === "sucesso" ? "✓ SUCESSO" : "✕ FALHOU"} · DEM-${d.numero}`, icone: a === "sucesso" ? "check" : "atencao", cor: a === "sucesso" ? "#34d399" : "#fb7185", largura: 500,
+    html: `<label class="campo">Resumo do resultado<textarea id="cTx" rows="3" placeholder="${a === "sucesso" ? "ex.: laudo procedente, troca autorizada; peça entregue ao cliente" : "ex.: fábrica negou; técnico não compareceu"}"></textarea></label>${d.ticket_id ? `<p class="sub">Fica registrado no chamado do CX.</p>` : ""}`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Concluir", classe: a === "sucesso" ? "btn verde" : "btn verm", principal: true, acao: async () => { try { await post("concluir", { resultado: a, texto: $("#cTx").value }); await feito(d, "Demanda concluída."); } catch (e) { falha(e); return false; } } }] });
+  if (a === "cancelar") return A.modal({ titulo: `Cancelar DEM-${d.numero}`, icone: "lixo", cor: "#fb7185", largura: 440, html: `<label class="campo">Motivo<input id="caM"></label>`,
+    botoes: [{ rotulo: "Voltar" }, { rotulo: "Cancelar demanda", classe: "btn perigo", principal: true, acao: async () => { try { await post("cancelar", { motivo: $("#caM").value }); await feito(d, "Demanda cancelada."); } catch (e) { falha(e); return false; } } }] });
+  if (a === "reabrir") return post("reabrir", {}).then(() => feito(d, "Reaberta.")).catch(falha);
+  if (a === "nota") return A.modal({ titulo: `Anotação interna · DEM-${d.numero}`, icone: "mensagem", cor: "#a78bfa", largura: 480, html: `<label class="campo">Anotação (só a equipe vê)<textarea id="nTx" rows="3"></textarea></label>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Salvar", classe: "btn", principal: true, acao: async () => { try { await post("nota", { texto: $("#nTx").value }); await feito(d, "Anotação salva."); } catch (e) { falha(e); return false; } } }] });
+  if (a === "editar") return A.modal({ titulo: `Editar DEM-${d.numero}`, icone: "lapis", cor: "#f0cb4e", largura: 720,
+    html: `<div class="g2"><label class="campo">Título<input id="eTit" value="${esc(d.titulo)}"></label><label class="campo">Tipo<select id="eTipo">${S.tipos.map((t) => `<option value="${esc(t.id)}"${t.id === d.tipo ? " selected" : ""}>${esc(t.nome)}</option>`).join("")}</select></label></div>
+      <div class="g2" style="margin-top:8px"><label class="campo">Terceiro<select id="eTerc"><option value="">— a definir —</option>${S.terceiros.map((t) => `<option value="${esc(t.id)}"${t.id === d.terceiro_id ? " selected" : ""}>${esc(t.nome)}</option>`).join("")}</select></label><label class="campo">E-mail do terceiro<input id="eMail" value="${esc(d.terceiro_email)}"></label></div>
+      <label class="campo" style="margin-top:8px">Produto / item<input id="eProd" value="${esc(d.produto)}"></label>
+      <label class="campo" style="margin-top:8px">Solicitação<textarea id="eDesc" rows="5">${esc(d.descricao)}</textarea></label>`,
+    aoAbrir: (cx) => ($("#eTerc", cx).onchange = () => { const t = terc($("#eTerc", cx).value); if (t) $("#eMail", cx).value = t.email || ""; }),
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Salvar", classe: "btn", principal: true, acao: async () => { try { await api(`/demandas/${encodeURIComponent(d.id)}`, { method: "PUT", body: { titulo: $("#eTit").value, tipo: $("#eTipo").value, terceiro_id: $("#eTerc").value, terceiro_email: $("#eMail").value, produto: $("#eProd").value, descricao: $("#eDesc").value } }); await feito(d, "Demanda alterada."); } catch (e) { falha(e); return false; } } }] });
+  if (a === "servico") return agendarServico(d);
+}
+function enviarDemanda(d) {
+  if (!S.email.conectado) { A.toast("Conecte o e-mail em ADM › E-mail para enviar daqui. Enquanto isso: baixe o PDF e use “Acionei por fora”.", [], { cor: "var(--ouro)", duracao: 9000 }); return; }
+  const primeiro = d.status === "aberta";
+  A.modal({ titulo: `${primeiro ? "Enviar" : "Escrever sobre"} DEM-${d.numero}`, icone: "enviar", cor: "#f0cb4e", largura: 680,
+    html: `<div class="g2"><label class="campo">Para<input id="mPara" value="${esc(d.terceiro_email)}"></label><label class="campo">Cópia<input id="mCc" value="${esc(S.config.copia_para || "")}"></label></div>
+      ${primeiro ? "" : `<label class="campo" style="margin-top:8px">Assunto<input id="mAs" value="[DEM-${d.numero}] ${esc(d.titulo)}"></label>`}
+      <label class="campo" style="margin-top:8px">Mensagem <small style="font-weight:400">${primeiro ? "(em branco = texto padrão da solicitação; o prazo e o PDF vão sozinhos)" : ""}</small><textarea id="mTx" rows="7" placeholder="${primeiro ? "Olá, segue a solicitação…" : ""}"></textarea></label>
+      ${primeiro ? `<p class="sub">📎 DEM-${d.numero}.pdf vai anexo · assunto [DEM-${d.numero}] — a resposta cai aqui sozinha.</p>` : `<label class="chave" style="--c:var(--verde);margin-top:8px"><input type="checkbox" id="mPdf"><span class="trilho"></span>Anexar o PDF de novo</label>`}`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Enviar", classe: "btn", icone: "enviar", principal: true, acao: async () => {
+      try {
+        if (primeiro) await api(`/demandas/${encodeURIComponent(d.id)}/enviar`, { method: "POST", body: { para: $("#mPara").value, cc: $("#mCc").value, mensagem: $("#mTx").value } });
+        else { if (!$("#mTx").value.trim()) { falha(new Error("Escreva a mensagem.")); return false; } await api("/email/enviar", { method: "POST", body: { para: $("#mPara").value, cc: $("#mCc").value, assunto: $("#mAs").value, texto: $("#mTx").value, demanda_id: d.id, anexar_pdf: $("#mPdf").checked } }); }
+        await feito(d, "E-mail enviado.");
+      } catch (e) { falha(e); return false; }
+    } }] });
+}
+function agendarServico(d) {
+  const t = tipo(d.tipo);
+  A.modal({ titulo: `Agendar serviço · DEM-${d.numero}`, icone: "caminhao", cor: "#a78bfa", largura: 600,
+    html: `<div class="aviso" style="margin-top:0">Cria um pedido tipo <b>SERVIÇO</b> no ERP para <b>${esc(d.cliente_nome || "o cliente")}</b>. Ele entra na montagem de carga e vira ponto no WROUTER com ícone 🔧 (não é entrega). O motorista registra <b>SUCESSO</b> ou <b>FALHOU</b> e esta demanda atualiza sozinha. O cliente acompanha pelo app, como sempre.</div>
+      <div class="g2" style="margin-top:10px"><label class="campo">Serviço<select id="sTipo">${Object.entries(S.servicos).map(([k, r]) => `<option value="${k}"${(t.servico || "outro") === k ? " selected" : ""}>${esc(r)}</option>`).join("")}</select></label>
+        <label class="campo">Data da visita <small style="font-weight:400">(vazio = agendar no ERP)</small><input type="date" id="sData" min="${hojeISO()}"></label></div>
+      <div class="g2" style="margin-top:8px"><label class="campo">Período<select id="sJan"><option value="">—</option><option>Manhã</option><option>Tarde</option><option>Comercial</option></select></label><label class="campo">Obs. para a visita<input id="sObs" placeholder="ex.: técnico da fábrica acompanha"></label></div>
+      <label class="campo" style="margin-top:8px">O que fazer no cliente<textarea id="sDesc" rows="2">${esc(d.titulo || "")}</textarea></label>
+      <p class="sub">Precisa levar peça do estoque (ex.: kit de puxadores)? Depois de criado, abra o pedido no ERP e inclua o item — ele sai do estoque no SUCESSO.</p>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Criar serviço", classe: "btn", icone: "check", principal: true, acao: async () => {
+      try { const r = await api(`/demandas/${encodeURIComponent(d.id)}/servico`, { method: "POST", body: { servico_tipo: $("#sTipo").value, data: $("#sData").value, janela: $("#sJan").value, obs_visita: $("#sObs").value, descricao: $("#sDesc").value } });
+        await feito(d, `Serviço criado: pedido #${r.pedido.numero} no ERP.`); } catch (e) { falha(e); return false; } } }] });
+}
+
+/* ══════ TERCEIROS ══════ */
+function rTerceiros() {
+  const rk = Object.fromEntries(S.ranking.map((r) => [r.terceiro_id, r]));
+  $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("usuarios", "#f0cb4e")}<div><h2>Terceiros</h2><p>Prestadores (técnico, montador, transportadora) e fornecedores/fábricas parceiras. É o mesmo cadastro do ERP.</p></div>
+      <div class="dir">${pode("terceiros") ? `<button type="button" class="btn" id="btTerc">${svg("mais")}Terceiro</button>` : ""}</div></div>
+    <div class="lst">${S.terceiros.map((t) => { const r = rk[t.id]; return `<div class="card-c" style="--c:${t.ativo ? (t.tipo === "fornecedor" ? "#22d3ee" : "#f0cb4e") : "#64748b"}" data-terc="${esc(t.id)}">${A.orbe(t.tipo === "fornecedor" ? "caixa" : "fabrica", t.tipo === "fornecedor" ? "#22d3ee" : "#f0cb4e")}
+      <span style="min-width:0"><b>${esc(t.nome)}</b>${t.ativo ? "" : " · inativo"}<span class="sub">${esc([t.tipo === "fornecedor" ? "Fornecedor / fábrica" : "Prestador", t.especialidade, t.contato].filter(Boolean).join(" · "))}</span><span class="sub">${esc([t.email || "sem e-mail", t.telefone].filter(Boolean).join(" · "))}</span></span>
+      <span class="dirr">${r ? `<b style="color:${r.pct_no_prazo >= 80 ? "var(--verde)" : r.pct_no_prazo >= 50 ? "var(--ouro)" : "var(--rosa)"}">${r.pct_no_prazo != null ? r.pct_no_prazo + "% no prazo" : "—"}</b><small class="sub">${r.enviadas} enviada(s) · ${r.vencidas_agora} vencida(s)</small>` : `<small class="sub">sem demandas</small>`}</span></div>`; }).join("") || `<div class="vazio">${A.orbe("usuarios", "#f0cb4e")}<b>Nenhum terceiro</b>Cadastre o técnico, o montador ou a fábrica parceira.</div>`}</div></section>
+    <section class="painel vidro"><div class="cab"><div><h2>Ranking</h2><p>Quem responde no prazo e quem perde.</p></div></div>${tabelaRanking()}</section>`;
+  $("#btTerc")?.addEventListener("click", () => editarTerceiro(null, () => carregar()));
+  $$("[data-terc]").forEach((b) => (b.onclick = () => pode("terceiros") && editarTerceiro(terc(b.dataset.terc), () => carregar())));
+}
+function editarTerceiro(t, depois) {
+  const nv = !t; t = t || { tipo: "prestador", ativo: true };
+  A.modal({ titulo: nv ? "Novo terceiro" : `Terceiro · ${t.nome}`, icone: "usuarios", cor: "#f0cb4e", largura: 620,
+    html: `<div class="g2"><label class="campo">Tipo<select id="tTipo"${nv ? "" : " disabled"}><option value="prestador"${t.tipo === "prestador" ? " selected" : ""}>Prestador de serviço</option><option value="fornecedor"${t.tipo === "fornecedor" ? " selected" : ""}>Fornecedor / fábrica</option></select></label>
+        <label class="campo">Nome *<input id="tNome" value="${esc(t.nome || "")}"></label></div>
+      <div class="g2" style="margin-top:8px"><label class="campo">Especialidade<input id="tEsp" value="${esc(t.especialidade || "")}" placeholder="ex.: laudo de colchões · montagem de móveis"></label><label class="campo">Pessoa de contato<input id="tCont" value="${esc(t.contato || "")}"></label></div>
+      <div class="g2" style="margin-top:8px"><label class="campo">E-mail <small style="font-weight:400">(para onde vai a demanda)</small><input id="tMail" type="email" value="${esc(t.email || "")}"></label><label class="campo">Telefone<input id="tTel" value="${esc(t.telefone || "")}"></label></div>
+      <label class="campo" style="margin-top:8px">CNPJ / CPF<input id="tDoc" value="${esc(t.doc || "")}"></label>
+      <label class="campo" style="margin-top:8px">Observações<textarea id="tObs" rows="2">${esc(t.obs || "")}</textarea></label>
+      <label class="chave" style="--c:var(--verde);margin-top:10px"><input type="checkbox" id="tAt"${t.ativo === false ? "" : " checked"}><span class="trilho"></span>Ativo</label>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Salvar", classe: "btn", icone: "check", principal: true, acao: async () => {
+      const body = { tipo: $("#tTipo").value, nome: $("#tNome").value.trim(), especialidade: $("#tEsp").value, contato: $("#tCont").value, email: $("#tMail").value.trim(), telefone: $("#tTel").value, doc: $("#tDoc").value, obs: $("#tObs").value, ativo: $("#tAt").checked };
+      try { const r = await api(nv ? "/terceiros" : `/terceiros/${encodeURIComponent(t.id)}`, { method: nv ? "POST" : "PUT", body }); ok("Terceiro salvo."); S.terceiros = [...S.terceiros.filter((x) => x.id !== r.terceiro.id), r.terceiro]; depois && depois(r.terceiro); }
+      catch (e) { falha(e); return false; }
+    } }] });
+}
+
+/* ══════ E-MAIL ══════ */
+function rEmail() {
+  const e = S.email;
+  if (!e.conectado) return rEmailConectar();
+  $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("email", "#f0cb4e")}<div><h2>E-mail · ${esc(e.email)}</h2><p>Caixa real do Gmail: ler, responder, escrever. E-mail novo pode <b>gerar uma demanda</b> ou <b>dar baixa</b> numa aberta. Respostas das demandas entram sozinhas (a cada ~10 min ou em Sincronizar).</p></div>
+      <div class="dir"><button type="button" class="btn v p" id="mSinc">${svg("repetir")}Sincronizar</button>${pode("email") ? `<button type="button" class="btn p" id="mNovo">${svg("lapis")}Escrever</button>` : ""}</div></div>
+    ${e.erro ? `<div class="aviso mal">${esc(e.erro)}</div>` : ""}
+    <div class="mail"><div class="pastas">${[["entrada", "Caixa de entrada", "email"], ["nao_lidos", "Não lidos", "sino"], ["demandas", "Das demandas", "fabrica"], ["enviados", "Enviados", "enviar"]].map(([k, r, ic]) => `<button type="button" data-pasta="${k}" class="${V.pasta === k ? "ativo" : ""}">${svg(ic)}${r}</button>`).join("")}
+        <input class="entrada" id="mBusca" placeholder="Buscar no e-mail…" value="${esc(V.buscaMail)}" style="margin-top:8px">
+        <p class="sub" style="margin-top:12px">Conectado ${e.conectado_em ? "em " + dhBR(e.conectado_em) : ""}${e.conectado_por ? " por " + esc(e.conectado_por) : ""}.${e.ultima_sinc ? ` Última leitura ${dhBR(e.ultima_sinc)}.` : ""}</p>
+        ${pode("email") ? `<button type="button" class="btn v p" id="mDesc" style="margin-top:6px">Desconectar</button>` : ""}</div>
+      <div class="caixa-l" id="mLista"><p class="sub">carregando…</p></div>
+      <div class="leitura" id="mLer"><div class="vazio">${A.orbe("email", "#f0cb4e")}<b>Escolha um e-mail</b></div></div></div></section>`;
+  $$("[data-pasta]").forEach((b) => (b.onclick = () => { V.pasta = b.dataset.pasta; V.pagina = ""; V.msgSel = null; rEmail(); }));
+  const bq = $("#mBusca"); bq.onkeydown = (ev) => { if (ev.key === "Enter") { V.buscaMail = bq.value; V.pagina = ""; listarMail(); } };
+  $("#mSinc").onclick = async () => { try { const r = await api("/email/sincronizar", { method: "POST" }); ok(`${r.respostas} resposta(s) nova(s) · ${r.lembretes} lembrete(s).`); S.email = r.email; await carregar(); } catch (er) { falha(er); } };
+  $("#mNovo")?.addEventListener("click", () => escrever({}));
+  $("#mDesc")?.addEventListener("click", async () => { if (!(await A.confirmar(`Desconectar ${esc(e.email)}? O ADM para de enviar e de ler respostas (as demandas continuam).`, { perigo: true, rotulo: "Desconectar" }))) return; try { await api("/email/desconectar", { method: "POST" }); await carregar(); } catch (er) { falha(er); } });
+  listarMail();
+}
+async function listarMail(mais) {
+  const l = $("#mLista"); if (!l) return;
+  try {
+    const r = await api(`/email/caixa?pasta=${V.pasta}&q=${encodeURIComponent(V.buscaMail)}&pagina=${encodeURIComponent(mais ? V.pagina : "")}`);
+    V.caixa = mais ? [...(V.caixa || []), ...r.mensagens] : r.mensagens; V.pagina = r.proxima;
+    l.innerHTML = V.caixa.map((m) => `<div class="it-mail${m.lida ? "" : " nl"}${V.msgSel === m.id ? " sel" : ""}" data-mid="${esc(m.id)}"><span class="l1"><b>${esc(V.pasta === "enviados" ? "→ " + m.para : m.de_nome)}</b><small class="sub" style="margin:0">${dhBR(m.em)}</small></span>
+      <span class="as">${m.demanda ? `<span class="mini c" style="--c:#f0cb4e;margin:0 4px 0 0">DEM-${m.demanda.numero}</span>` : ""}${esc(m.assunto || "(sem assunto)")}</span><span class="tr">${esc(m.trecho)}</span></div>`).join("") || `<div class="vazio">${A.orbe("email", "#94a3b8")}<b>Nada aqui</b></div>`;
+    if (V.pagina) l.insertAdjacentHTML("beforeend", `<button type="button" class="btn v p" id="mMais">Carregar mais</button>`);
+    $$("[data-mid]", l).forEach((b) => (b.onclick = () => lerMail(b.dataset.mid)));
+    $("#mMais")?.addEventListener("click", () => listarMail(true));
+  } catch (e) { l.innerHTML = `<div class="aviso mal">${esc(e.message)}</div>`; }
+}
+async function lerMail(id) {
+  V.msgSel = id; $$("[data-mid]").forEach((x) => x.classList.toggle("sel", x.dataset.mid === id));
+  const box = $("#mLer"); box.innerHTML = `<p class="sub">abrindo…</p>`;
+  let m; try { m = await api("/email/msg/" + encodeURIComponent(id)); } catch (e) { box.innerHTML = `<div class="aviso mal">${esc(e.message)}</div>`; return; }
+  const it = (V.caixa || []).find((x) => x.id === id); if (it) { it.lida = true; $(`[data-mid="${CSS.escape(id)}"]`)?.classList.remove("nl"); }
+  const abertas = S.demandas.filter((d) => ["aberta", "aguardando", "respondida"].includes(d.status));
+  box.innerHTML = `<h3 style="margin:0 0 4px;font:650 1rem var(--titulo)">${esc(m.assunto || "(sem assunto)")}</h3>
+    <span class="sub">De <b>${esc(m.de)}</b> · ${dhBR(m.em)}</span><span class="sub">Para ${esc(m.para)}${m.cc ? " · Cc " + esc(m.cc) : ""}</span>
+    ${m.demanda ? `<div class="aviso at" style="margin-top:8px">Conversa da <a href="#" data-abrir-dem="${esc(m.demanda.id)}" style="color:#f0cb4e"><b>DEM-${m.demanda.numero}</b></a> — a resposta já foi registrada nela.</div>` : ""}
+    <div class="acoes">${pode("email") ? `<button type="button" class="btn p" id="lResp">${svg("voltar")}Responder</button>` : ""}${pode("demandas") && !m.demanda ? `<button type="button" class="btn v p" id="lGerar">${svg("mais")}Gerar demanda</button><button type="button" class="btn v p" id="lLigar">${svg("check")}Ligar / dar baixa em demanda</button>` : ""}</div>
+    ${(m.anexos || []).length ? `<div>${m.anexos.map((a) => `<a class="mini" href="${API}/email/msg/${encodeURIComponent(m.id)}/anexo/${encodeURIComponent(a.id)}?nome=${encodeURIComponent(a.nome)}&mime=${encodeURIComponent(a.mime)}" target="_blank" rel="noopener">${svg("clipe")} ${esc(a.nome)}</a>`).join("")}</div>` : ""}
+    <div class="corpo">${esc(m.texto)}</div>`;
+  $("[data-abrir-dem]", box)?.addEventListener("click", (e) => { e.preventDefault(); abrirDemanda(e.currentTarget.dataset.abrirDem); });
+  $("#lResp", box)?.addEventListener("click", () => escrever({ para: m.de_email, assunto: /^re:/i.test(m.assunto) ? m.assunto : "Re: " + m.assunto, responder: m.id, citar: m }));
+  $("#lGerar", box)?.addEventListener("click", () => gerarDoEmail(m));
+  $("#lLigar", box)?.addEventListener("click", () => A.modal({ titulo: "Ligar e-mail a uma demanda", icone: "check", cor: "#f0cb4e", largura: 560,
+    html: abertas.length ? `<label class="campo">Demanda aberta<select id="vgD">${abertas.map((d) => `<option value="${esc(d.id)}"${d.terceiro_email && d.terceiro_email.toLowerCase() === m.de_email ? " selected" : ""}>DEM-${d.numero} · ${esc(d.titulo)} · ${esc(d.terceiro_nome || "")}</option>`).join("")}</select></label>
+      <label class="campo" style="margin-top:8px">E já dar baixa?<select id="vgB"><option value="">Não — só registrar como resposta</option><option value="sucesso">Sim — concluir com SUCESSO</option><option value="falhou">Sim — concluir como FALHOU</option></select></label>` : `<p class="sub">Nenhuma demanda aberta.</p>`,
+    botoes: abertas.length ? [{ rotulo: "Cancelar" }, { rotulo: "Ligar", classe: "btn", principal: true, acao: async () => { try { const r = await api(`/email/msg/${encodeURIComponent(m.id)}/vincular`, { method: "POST", body: { demanda_id: $("#vgD").value, baixar: $("#vgB").value } }); ok(`Ligado à DEM-${r.demanda.numero}.`); await carregar(); } catch (e) { falha(e); return false; } } }] : [{ rotulo: "Fechar" }] }));
+}
+function gerarDoEmail(m) {
+  const t0 = S.terceiros.find((t) => (t.email || "").toLowerCase() === m.de_email);
+  A.modal({ titulo: "Gerar demanda deste e-mail", icone: "fabrica", cor: "#f0cb4e", largura: 620,
+    html: `<div class="g2"><label class="campo">Tipo<select id="gTipo">${S.tipos.filter((t) => t.ativo !== false).map((t) => `<option value="${esc(t.id)}">${esc(t.nome)}</option>`).join("")}</select></label><label class="campo">Prazo<input type="date" id="gPrazo" value="${maisDias(+(S.tipos[0]?.prazo_dias || 5))}"></label></div>
+      <label class="campo" style="margin-top:8px">Título<input id="gTit" value="${esc(m.assunto)}"></label>
+      <label class="campo" style="margin-top:8px">Terceiro<select id="gTerc"><option value="">— ${esc(m.de_email)} (sem cadastro) —</option>${S.terceiros.map((t) => `<option value="${esc(t.id)}"${t0 && t0.id === t.id ? " selected" : ""}>${esc(t.nome)}</option>`).join("")}</select></label>
+      <p class="sub">A conversa fica ligada: as próximas mensagens desse e-mail entram na demanda. Ligue o cliente/pedido depois em “Editar”, se precisar.</p>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Gerar", classe: "btn", principal: true, acao: async () => { try { const r = await api(`/email/msg/${encodeURIComponent(m.id)}/demanda`, { method: "POST", body: { tipo: $("#gTipo").value, prazo: $("#gPrazo").value, titulo: $("#gTit").value, terceiro_id: $("#gTerc").value } }); ok(`DEM-${r.demanda.numero} criada.`); await carregar(); abrirDemanda(r.demanda.id); } catch (e) { falha(e); return false; } } }] });
+}
+function escrever({ para = "", assunto = "", responder = "", citar = null }) {
+  A.modal({ titulo: responder ? "Responder" : "Escrever e-mail", icone: "enviar", cor: "#f0cb4e", largura: 680,
+    html: `<div class="g2"><label class="campo">Para<input id="wPara" value="${esc(para)}"></label><label class="campo">Cópia<input id="wCc"></label></div>
+      <label class="campo" style="margin-top:8px">Assunto<input id="wAs" value="${esc(assunto)}"></label>
+      <label class="campo" style="margin-top:8px">Mensagem<textarea id="wTx" rows="9"></textarea></label>
+      ${citar ? `<p class="sub">Vai na mesma conversa de ${esc(citar.de_nome)}.</p>` : ""}`,
+    aoAbrir: (cx) => setTimeout(() => $(para ? "#wTx" : "#wPara", cx)?.focus(), 60),
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Enviar", classe: "btn", icone: "enviar", principal: true, acao: async () => {
+      try { await api("/email/enviar", { method: "POST", body: { para: $("#wPara").value, cc: $("#wCc").value, assunto: $("#wAs").value, texto: $("#wTx").value, responder } }); ok("E-mail enviado."); if (V.aba === "email") listarMail(); }
+      catch (e) { falha(e); return false; } } }] });
+}
+function rEmailConectar() {
+  const e = S.email;
+  $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("email", "#f0cb4e")}<div><h2>Conectar o e-mail</h2><p>O Render grátis bloqueia e-mail por senha (SMTP). O jeito grátis que funciona é a <b>API do Gmail</b>: você conecta a conta Google uma vez e o ADM envia, recebe e responde por ela.</p></div></div>
+    <div class="passo${e.app_configurado ? " feito" : ""}"><span>1</span><div><b>Credencial do Google Cloud</b> ${e.app_configurado ? etq("✓ configurada" + (e.app_origem === "render" ? " no Render" : ""), "#34d399") : ""}
+      <ol><li>Em <a href="https://console.cloud.google.com/" target="_blank" rel="noopener" style="color:#f0cb4e">console.cloud.google.com</a>, crie um projeto (grátis).</li>
+        <li>APIs e serviços › Biblioteca › <b>Gmail API</b> › Ativar.</li>
+        <li>Tela de consentimento OAuth: tipo <b>Externo</b>, preencha nome e e-mail, e no fim <b>Publicar app</b> (em “Teste” a conexão cai a cada 7 dias).</li>
+        <li>Credenciais › Criar › <b>ID do cliente OAuth</b> › Aplicativo da Web. Em “URIs de redirecionamento autorizados” cole:<br><code id="uriR">${esc(e.redirect)}</code> <button type="button" class="btn-ic p" id="cpR" title="Copiar">${svg("copiar")}</button></li>
+        <li>Copie o <b>Client ID</b> e o <b>Client Secret</b> e cole abaixo.</li></ol>
+      ${e.app_origem !== "render" && pode("email") ? `<div class="g2" style="margin-top:10px"><label class="campo">Client ID<input id="cId" placeholder="…apps.googleusercontent.com" value=""></label><label class="campo">Client Secret<input id="cSec" type="password" placeholder="GOCSPX-…"></label></div>
+        <button type="button" class="btn p" id="cSalvar" style="margin-top:8px">${svg("check")}Salvar credencial</button>${e.client_id ? `<span class="sub">Atual: ${esc(e.client_id)}</span>` : ""}` : ""}</div></div>
+    <div class="passo"><span>2</span><div><b>Conectar a conta Google</b>
+      <p class="sub">Abre a tela do Google: entre com o e-mail (ex.: o Gmail de testes), toque em <b>Avançado › Acessar (não seguro)</b> se aparecer o aviso de app não verificado, e permita. Volta aqui conectado.</p>
+      ${pode("email") ? `<button type="button" class="btn" id="cCon" style="margin-top:8px"${e.app_configurado ? "" : " disabled"}>${svg("chave")}Conectar conta Google</button>` : `<p class="sub">Peça a quem tem permissão de e-mail.</p>`}
+      ${e.erro ? `<div class="aviso mal">${esc(e.erro)}</div>` : ""}</div></div></section>`;
+  $("#cpR")?.addEventListener("click", () => { navigator.clipboard?.writeText(e.redirect).then(() => ok("Endereço copiado.")); });
+  $("#cSalvar")?.addEventListener("click", async () => { try { const r = await api("/email/app", { method: "PUT", body: { client_id: $("#cId").value, client_secret: $("#cSec").value } }); S.email = r.email; ok("Credencial salva."); rEmail(); } catch (er) { falha(er); } });
+  $("#cCon")?.addEventListener("click", async () => { try { const r = await api("/email/conectar"); const w = window.open(r.url, "adm_google", "width=520,height=680"); if (!w) location.href = r.url; } catch (er) { falha(er); } });
+}
+addEventListener("message", (ev) => { if (ev.data && "adm_email" in ev.data) { if (ev.data.adm_email) ok("E-mail conectado."); carregar(); } });
+
+/* ══════ AJUSTES ══════ */
+function rAjustes() {
+  const c = S.config, pc = pode("configurar");
+  const linhaTipo = (t) => `<div class="bloco tipo-l" style="padding:10px;margin-bottom:8px" data-tipo="${esc(t.id || "")}">
+      <input class="entrada" data-k="nome" value="${esc(t.nome || "")}" placeholder="Nome (ex.: Laudo técnico)">
+      <input class="entrada" data-k="prazo_dias" type="number" min="0" max="120" value="${t.prazo_dias ?? 5}" title="Prazo padrão (dias)">
+      <select class="entrada" data-k="servico" title="Se virar visita, que serviço é no WROUTER">${Object.entries(S.servicos).map(([k, r]) => `<option value="${k}"${t.servico === k ? " selected" : ""}>🔧 ${esc(r)}</option>`).join("")}</select>
+      <select class="entrada" data-k="modelo" title="Campos do PDF para o terceiro preencher">${[["laudo", "PDF: laudo técnico"], ["servico", "PDF: serviço/visita"], ["peca", "PDF: envio de peça"], ["generico", "PDF: genérico"]].map(([k, r]) => `<option value="${k}"${t.modelo === k ? " selected" : ""}>${r}</option>`).join("")}</select>
+      <label class="chk" title="Ativo" style="display:grid;place-items:center"><input type="checkbox" data-k="ativo"${t.ativo === false ? "" : " checked"} style="width:18px;height:18px"></label>
+      <button type="button" class="btn v p" title="Tirar (vale ao salvar)" onclick="this.closest('[data-tipo]').remove()">${svg("lixo")}</button>
+      <textarea class="entrada" data-k="texto" placeholder="Texto padrão da solicitação (e-mail e PDF)">${esc(t.texto || "")}</textarea></div>`;
+  $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("ajustes", "#f0cb4e")}<div><h2>Ajustes do ADM</h2><p>Tipos de demanda (prazo padrão, serviço no WROUTER, modelo do PDF, texto), lembretes e assinatura.</p></div></div>
+    <div class="bloco"><h3>${svg("lista")} Tipos de demanda</h3><p class="sub" style="margin-top:-4px">Nome · prazo (dias) · serviço quando vira visita · modelo do PDF · ativo</p><div id="tps">${S.tipos.map(linhaTipo).join("")}</div>
+      ${pc ? `<button type="button" class="btn v p" id="tAdd">${svg("mais")}Tipo</button>` : ""}</div>
+    <div class="bloco" style="margin-top:12px"><h3>${svg("sino")} Lembretes automáticos (por e-mail, na mesma conversa)</h3>
+      <label class="chave" style="--c:var(--verde)"><input type="checkbox" id="lAuto"${c.lembrete_auto ? " checked" : ""}><span class="trilho"></span>Mandar lembrete ao terceiro sozinho</label>
+      <div class="g2" style="margin-top:10px"><label class="campo">Dias antes de vencer<input type="number" min="0" max="30" id="lAntes" value="${c.lembrete_dias_antes ?? 1}"></label><label class="campo">Depois de vencida, repetir a cada (dias)<input type="number" min="1" max="30" id="lCada" value="${c.lembrete_vencida_cada_dias ?? 1}"></label></div></div>
+    <div class="bloco" style="margin-top:12px"><h3>${svg("email")} E-mail</h3>
+      <label class="campo">Cópia de toda demanda para (opcional)<input id="cCopia" value="${esc(c.copia_para || "")}" placeholder="ex.: qualidade@empresa.com.br"></label>
+      <label class="campo" style="margin-top:8px">Assinatura<textarea id="cAss" rows="3" placeholder="Wendley · KingStar Colchões · (11) …">${esc(c.assinatura || "")}</textarea></label></div>
+    ${pc ? `<div class="chips" style="margin-top:12px"><button type="button" class="btn" id="aSalvar">${svg("check")}Salvar ajustes</button></div>` : ""}</section>`;
+  $("#tAdd")?.addEventListener("click", () => $("#tps").insertAdjacentHTML("beforeend", linhaTipo({ prazo_dias: 5, servico: "outro", modelo: "generico", ativo: true })));
+  $("#aSalvar")?.addEventListener("click", async () => {
+    const tipos = $$("#tps [data-tipo]").map((l) => ({ id: l.dataset.tipo, nome: $('[data-k="nome"]', l).value, prazo_dias: +$('[data-k="prazo_dias"]', l).value, servico: $('[data-k="servico"]', l).value, modelo: $('[data-k="modelo"]', l).value, ativo: $('[data-k="ativo"]', l).checked, texto: $('[data-k="texto"]', l).value }));
+    try { await api("/config", { method: "PUT", body: { tipos, lembrete_auto: $("#lAuto").checked, lembrete_dias_antes: +$("#lAntes").value, lembrete_vencida_cada_dias: +$("#lCada").value, copia_para: $("#cCopia").value, assinatura: $("#cAss").value } }); ok("Ajustes salvos."); await carregar(); }
+    catch (e) { falha(e); }
+  });
+}
+
+$("#btAtualizar").innerHTML = svg("repetir");
+$("#btAtualizar").onclick = () => carregar().catch(falha);
+(async () => {
+  try { await carregar(); } catch (e) { $("#main").innerHTML = `<section class="painel vidro"><div class="vazio">${A.orbe("atencao", "#fb7185")}<b>Não abriu</b>${esc(e.message)}</div></section>`; return; }
+  if (location.hash === "#email") { history.replaceState(null, "", location.pathname + location.search); irPara("email"); }
+  const m = location.hash.match(/^#dem=(.+)$/); if (m) { history.replaceState(null, "", location.pathname + location.search); abrirDemanda(decodeURIComponent(m[1])); }
+})();
+setInterval(() => { if (document.visibilityState === "visible" && !A.modalAberto() && V.aba !== "email") carregar().catch(() => {}); }, 60000);
+})();
+</script>
+</body>
+</html>

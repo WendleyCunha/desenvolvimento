@@ -83,6 +83,17 @@ CONFIG_PADRAO = {
 }
 
 
+# ── SERVIÇO: pedido que vira ponto no WROUTER mas NÃO é entrega (montagem, laudo, visita, brinde, peça…).
+#    Sem itens não mexe no estoque; com itens (ex.: kit de puxadores sem custo) dá baixa deles no SUCESSO.
+#    Desfecho no app: SUCESSO (= "entregue" por dentro) ou FALHOU (= "ausente" por dentro: volta a reagendar).
+SERVICOS = {"montagem": "Montagem", "laudo": "Laudo técnico", "visita": "Visita técnica", "brinde": "Entrega de brinde",
+            "peca": "Envio de peça", "outro": "Serviço"}
+
+
+def rotulo_servico(ped: dict) -> str:
+    return SERVICOS.get(str(ped.get("servico_tipo") or ""), "Serviço") if ped.get("tipo") == "servico" else ""
+
+
 def agora() -> str:
     return datetime.now(FUSO).strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -212,6 +223,8 @@ class Tx:
         eventos = []
         regua_mud = [(i, _copia(ST.dados["pedidos"].get(i)) if ST.dados["pedidos"].get(i) else None, d)
                      for (col, i), d in self.mud.items() if col == "pedidos" and d]   # régua do cliente (aviso por etapa)
+        servicos_mud = [(i, (ST.dados["pedidos"].get(i) or {}).get("status"), _copia(d)) for (col, i), d in self.mud.items()   # [ADM] serviço de uma demanda
+                        if col == "pedidos" and d and d.get("demanda_id") and (ST.dados["pedidos"].get(i) or {}).get("status") != d.get("status")]
         for (col, i), d in self.mud.items():
             if col == "pedidos" and d:
                 antes = len((ST.dados["pedidos"].get(i) or {}).get("historico") or [])
@@ -246,6 +259,12 @@ class Tx:
             ST.config = self.cfg
         if eventos:
             _avisar_tickets(eventos, self.u)
+        if servicos_mud:
+            try:
+                import adm
+                banco.thread(adm.servicos_mudaram, servicos_mud)
+            except Exception as ex:  # noqa: BLE001
+                print(f"[erp] ADM: {ex}")
         if regua_mud:
             try:
                 import regua
@@ -391,8 +410,9 @@ def kardex(pid: str, request: Request):
 # CADASTROS
 # ══════════════════════════════════════════════════════════════════════════════
 CAMPOS_PRODUTO = ["sku", "nome", "categoria", "unidade", "custo", "preco", "fornecedor_id", "minimo", "volumes", "ean", "ativo", "obs", "cubagem", "peso"]   # cubagem m³ e peso kg por unidade (planejamento de cargas)
-CAMPOS_PARCEIRO = ["tipo", "nome", "codigo", "doc", "telefone", "email", "nascimento", "endereco", "capacidade", "placa", "ativo", "obs", "max_pontos", "max_m3", "max_kg"]   # codigo = código do cliente (liga com os Tickets)
-TIPOS_PARCEIRO = ["cliente", "fornecedor", "motorista", "veiculo"]
+CAMPOS_PARCEIRO = ["tipo", "nome", "codigo", "doc", "telefone", "email", "nascimento", "endereco", "capacidade", "placa", "ativo", "obs", "max_pontos", "max_m3", "max_kg",
+                   "especialidade", "contato"]   # codigo = código do cliente (liga com os Tickets)
+TIPOS_PARCEIRO = ["cliente", "fornecedor", "motorista", "veiculo", "prestador"]   # prestador = terceiro de serviço (ADM › Terceiros)
 
 
 def _limpar_produto(c: dict, p: dict, atual: dict | None) -> dict:
@@ -724,7 +744,7 @@ async def criar_pedido(request: Request):
 
 
 def _novo_pedido(tx: Tx, u: dict, p: dict, c: dict, em: str | None = None) -> dict:
-    tipo = c.get("tipo") if c.get("tipo") in ("venda", "troca") else "venda"
+    tipo = c.get("tipo") if c.get("tipo") in ("venda", "troca", "servico") else "venda"
     ped = {"tipo": tipo, "status": "rascunho", "reservado": False, "tentativas": [], "historico": [],
            "obs": str(c.get("obs") or ""), "criado_em": em or agora(), "criado_por": u.get("login", ""),
            "vendedor": str(c.get("vendedor") or ""), "origem_id": str(c.get("origem_id") or ""),
@@ -735,14 +755,20 @@ def _novo_pedido(tx: Tx, u: dict, p: dict, c: dict, em: str | None = None) -> di
     if _pode_editar_campo(p, "preco"):
         ped["frete"] = round(max(_num(c.get("frete")), 0), 2)
         ped["desconto"] = round(max(_num(c.get("desconto")), 0), 2)
-    if not ped["itens"] and not ped["recolher"]:
+    if tipo == "servico":
+        ped["servico_tipo"] = str(c.get("servico_tipo") or "") if str(c.get("servico_tipo") or "") in SERVICOS else "outro"
+        ped["servico_desc"] = str(c.get("servico_desc") or "").strip()[:500]
+        for k in ("demanda_id", "demanda_numero"):
+            if c.get(k):
+                ped[k] = c[k] if k == "demanda_numero" else str(c[k])
+    elif not ped["itens"] and not ped["recolher"]:
         raise HTTPException(400, "Inclua ao menos um item.")
     ped["pendentes"] = [{"produto_id": i["produto_id"], "qtd": i["qtd"]} for i in ped["itens"]]
     ped["valor_total"] = _total(ped)
     ped["numero"] = _num_seq(tx, "pedido")
     ped["palavra_chave"] = gerar_palavra()
     pid = _id()
-    _hist(ped, u, "Pedido criado" + (" (troca)" if tipo == "troca" else ""), em)
+    _hist(ped, u, "Pedido criado" + (" (troca)" if tipo == "troca" else f" (serviço: {rotulo_servico(ped)})" if tipo == "servico" else ""), em)
     if c.get("confirmar"):
         ped["status"] = "confirmado"
         if _reservar_ou_bloquear(tx, ped, u, em):
@@ -800,6 +826,13 @@ async def alterar_pedido(pid: str, request: Request):
         if "obs" in c:
             ped["obs"] = str(c.get("obs") or "")
             mudou.append("observação")
+        if ped.get("tipo") == "servico":
+            if c.get("servico_tipo") in SERVICOS and c["servico_tipo"] != ped.get("servico_tipo"):
+                ped["servico_tipo"] = c["servico_tipo"]
+                mudou.append("tipo de serviço")
+            if "servico_desc" in c:
+                ped["servico_desc"] = str(c.get("servico_desc") or "").strip()[:500]
+                mudou.append("descrição do serviço")
         if "itens" in c or "recolher" in c:
             estava = ped.get("reservado")
             _liberar(tx, ped, "alteração do pedido")
@@ -813,7 +846,7 @@ async def alterar_pedido(pid: str, request: Request):
                 ped["pendentes"] = [{"produto_id": i["produto_id"], "qtd": i["qtd"]} for i in novos]
             if "recolher" in c and ped["tipo"] == "troca":
                 ped["recolher"] = _itens_validos(tx, c.get("recolher"), com_preco=False)
-            if not ped["itens"] and not ped.get("recolher"):
+            if not ped["itens"] and not ped.get("recolher") and ped.get("tipo") != "servico":
                 raise HTTPException(400, "O pedido ficaria sem itens. Cancele em vez disso.")
             if estava:
                 _reservar(tx, ped)
@@ -1359,7 +1392,7 @@ async def baixa_entrega(cid: str, request: Request):
         resposta = {"ok": True, **_parcial(p, tx)}
     # Avaria / recusa / ausência → ticket automático no módulo Tickets (se ligado em Ajustes).
     # Em segundo plano: a baixa nunca espera nem falha por causa disso.
-    if c.get("resultado") in ("avaria", "recusado", "ausente"):
+    if c.get("resultado") in ("avaria", "recusado", "ausente") and (ST.dados["pedidos"].get(str(c.get("pedido_id") or "")) or {}).get("tipo") != "servico":
         try:
             import tickets
             banco.thread(tickets.auto_de_baixa, str(c.get("pedido_id") or ""), c.get("resultado"), str(c.get("motivo") or ""), u)
@@ -1383,6 +1416,8 @@ def _baixa(tx: Tx, u: dict, cid: str, c: dict, em=None):
     res = c.get("resultado")
     if res not in ("entregue", "ausente", "avaria", "recusado"):
         raise HTTPException(400, "Resultado inválido.")
+    if ped.get("tipo") == "servico" and res != "entregue":
+        res = "ausente"   # serviço: só SUCESSO (entregue) ou FALHOU (volta a reagendar; itens, se houver, voltam reservados)
     antes = _copia({k: ped.get(k) for k in CAMPOS_DESFAZER})   # [WROUTER] para poder desfazer a baixa
     movs0 = len(tx.movs)
     ref = f"CARGA {car['numero']} · PED {ped['numero']}"
@@ -1440,13 +1475,15 @@ def _baixa(tx: Tx, u: dict, cid: str, c: dict, em=None):
         ped["pendencia"] = ""
     _esperar_no_cd(tx, car, pid, ped, res, pend, avariados, motivo)
     tent = {"n": len(ped.get("tentativas", [])) + 1, "data": car["data"], "carga_id": cid, "carga": car["numero"],
-            "motorista_id": car.get("motorista_id", ""), "resultado": res, "motivo": motivo,
+            "motorista_id": car.get("motorista_id") or car.get("veiculo_id", ""), "resultado": res, "motivo": motivo,
             "avariados": [{"produto_id": k, "qtd": v} for k, v in avariados.items()],
             "obs": str(c.get("obs") or ""), "recebedor": str(c.get("recebedor") or ""), "em": em or agora(), "por": u.get("login", "")}
     ped.setdefault("tentativas", []).append(tent)
     ped["carga_id"] = ""
     ped["agendamento"] = None if ped["status"] == "reagendar" else ped.get("agendamento")
     rot = {"entregue": "Entregue", "ausente": "Ausente", "avaria": "Entregue com avaria — reposição pendente", "recusado": "Recusado pelo cliente"}[res]
+    if ped.get("tipo") == "servico":
+        rot = f"{rotulo_servico(ped)}: SUCESSO" if res == "entregue" else f"{rotulo_servico(ped)}: FALHOU — reagendar"
     _hist(ped, u, f"Tentativa {tent['n']}: {rot}" + (f" ({motivo})" if motivo else ""), em)
     ped["atualizado_em"] = em or agora()
     tx.put("pedidos", pid, ped)

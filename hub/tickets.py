@@ -706,8 +706,61 @@ def detalhe(tid: str, request: Request):
     cid, _ = decompor(tid)
     outros = [resumo(x, me, datetime.now(BRT)) for x in BASE.tickets()
               if x["id"] != tid and decompor(x["id"])[0] == cid]
-    return {"ticket": {**t, "sla": sla_info(t), "pend_abertas": [s.get("id") for s in pend_abertas(t)]},
+    return {"ticket": {**t, "sla": sla_info(t), "pend_abertas": [s.get("id") for s in pend_abertas(t)], "demandas_ext": _demandas_ext(tid, t)},
             "outros": outros, "erp": erp_do_ticket(t, u) if _erp_ligado() else None}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 🏭 TERCEIRO — demanda externa (laudo, montagem, peça, visita) aberta daqui, controlada no ADM
+# ══════════════════════════════════════════════════════════════════════════════
+def _demandas_ext(tid: str, t: dict) -> list:
+    try:
+        import adm
+        vivas = adm.demandas_do_ticket(tid)
+        if vivas:
+            return vivas
+    except Exception as ex:  # noqa: BLE001
+        print(f"[tickets] demandas do ADM: {ex}")
+    return t.get("demandas_ext") or []
+
+
+@router.get("/terceiros")
+def terceiros_para_cx(request: Request):
+    """Tipos de demanda e terceiros cadastrados no ADM (para o popup 🏭 Terceiro da solicitação)."""
+    u, p, me = _contexto(request)
+    import adm
+    import erp as E
+    E.ST.carregar()
+    adm.ST.carregar()
+    return {"tipos": [x for x in adm.tipos() if x.get("ativo", True)], "terceiros": [x for x in adm.terceiros() if x["ativo"]],
+            "email_conectado": bool(adm.email_conectado()), "servicos": E.SERVICOS}
+
+
+@router.post("/ticket/{tid:path}/terceiro")
+async def acionar_terceiro(tid: str, request: Request):
+    u, p, me = _contexto(request)
+    _exigir(p, "atender", "acionar terceiros")
+    t = _ticket(tid, p, me)
+    c = await request.json()
+    import adm
+    import erp as E
+    E.ST.carregar()
+    adm.ST.carregar()
+    q = {"login": me["usuario"], "nome": me["nome"]}
+    corpo = {k: c.get(k) for k in ("tipo", "titulo", "descricao", "terceiro_id", "terceiro_email", "prazo", "produto")}
+    corpo.update(ticket_id=tid, cliente_codigo=t.get("cliente_codigo") or "", cliente_nome=t.get("cliente_nome") or "",
+                 cliente_telefone=t.get("cliente_telefone") or "", pedido_id=str(c.get("pedido_id") or t.get("erp_pedido_id") or ""), origem="cx")
+    if not corpo.get("titulo"):
+        corpo["titulo"] = f"{adm.tipo_de(str(c.get('tipo') or 'outro')).get('nome')} · {t.get('motivo_filho') or t.get('assunto') or 'solicitação'}"
+    did, d = adm.nova_demanda(q, corpo)
+    enviada = False
+    if c.get("enviar"):
+        try:
+            adm.enviar_demanda(did, q, str(c.get("mensagem") or ""))
+            enviada = True
+        except HTTPException as ex:
+            return {"ok": True, "demanda": adm.resumo(did, adm.ST.demandas[did]), "enviada": False, "aviso": f"Demanda criada, mas o e-mail não foi: {ex.detail}"}
+    return {"ok": True, "demanda": adm.resumo(did, adm.ST.demandas[did]), "enviada": enviada}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1876,7 +1929,7 @@ def chamado_do_cliente(cid: str, request: Request):
     sols = _sols_visiveis(cid, p, me)
     agora_dt = datetime.now(BRT)
     saida = [{**t, "sla": sla_info(t, agora_dt), "cor": cor_de(t), "chat": eh_chat(t), "pend_abertas": [x.get("id") for x in pend_abertas(t)],
-              "nao_visto": nao_visto(t, me)} for t in sols]
+              "nao_visto": nao_visto(t, me), "demandas_ext": _demandas_ext(t["id"], t) if not eh_chat(t) else []} for t in sols]
     saida.sort(key=lambda t: (not (t["chat"] and t.get("status") in ABERTOS), t.get("status") not in ABERTOS, str(t.get("criado_em") or "")))
     ref = next((t for t in sols if t.get("erp_cliente_id")), sols[0])
     junto = {**ref, "erp_pedido_id": None,

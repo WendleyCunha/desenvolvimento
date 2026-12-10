@@ -177,8 +177,13 @@ def placa_da_carga(car: dict) -> str:
 
 
 def motorista_da_carga(car: dict) -> dict:
-    m = E.ST.dados["parceiros"].get(car.get("motorista_id") or "") or {}
-    return {"id": car.get("motorista_id") or "", "nome": m.get("nome") or "Motorista"}
+    """Quem está com a carga. Cadastro único (dez/2026): o VEÍCULO tem placa/identificador + nome — o nome do
+    veículo é quem dirige (motoboy, Correios, Uber, terceirizado…). Cargas antigas com motorista à parte continuam valendo."""
+    if car.get("motorista_id"):
+        m = E.ST.dados["parceiros"].get(car.get("motorista_id")) or {}
+        return {"id": car["motorista_id"], "nome": m.get("nome") or "Motorista"}
+    v = E.ST.dados["parceiros"].get(car.get("veiculo_id") or "") or {}
+    return {"id": car.get("veiculo_id") or "", "nome": v.get("nome") or norm_placa(v.get("placa")) or "Motorista"}
 
 
 def placas_cadastradas() -> dict:
@@ -569,7 +574,8 @@ def _ped_app(car: dict, pid: str, mid: str) -> dict:
     return {"pid": pid, "numero": ped.get("numero"), "nome": ped.get("cliente_nome"), "telefone": ped.get("telefone"),
             "endereco": " ".join(x for x in (end.get("logradouro"), end.get("numero")) if x), "compl": end.get("complemento"),
             "bairro": end.get("bairro"), "cidade": end.get("cidade"), "uf": end.get("uf"), "cep": end.get("cep"), "referencia": end.get("referencia"),
-            "tipo": ped.get("tipo"), "obs": ped.get("obs") or "", "obs_entrega": (ped.get("agendamento") or {}).get("obs") or "",
+            "tipo": ped.get("tipo"), "servico": E.rotulo_servico(ped), "servico_tipo": ped.get("servico_tipo") or "", "servico_desc": ped.get("servico_desc") or "",
+            "obs": ped.get("obs") or "", "obs_entrega": (ped.get("agendamento") or {}).get("obs") or "",
             "nf": {"numero": (ped.get("nf") or {}).get("numero"), "serie": (ped.get("nf") or {}).get("serie"), "tem_etiqueta": bool((ped.get("nf") or {}).get("chave"))} if ped.get("nf") else None,
             "recebido": {k: (ev.get("comprovante") or {}).get(k) for k in ("recebedor", "parentesco", "palavra")} if ev.get("comprovante") else None,
             "itens": [{"produto_id": i["produto_id"], "desc": prod(i["produto_id"]).get("nome", "Produto"), "qtd": i["qtd"]} for i in ped.get("pendentes") or []]
@@ -701,8 +707,8 @@ def baixa_no_erp(tx, q: dict, cid: str, car: dict, pid: str, desfecho: str, moti
 
 
 def _abrir_ticket_auto(pid: str, resultado: str, motivo: str, q: dict):
-    if resultado not in ("avaria", "recusado", "ausente"):
-        return
+    if resultado not in ("avaria", "recusado", "ausente") or (E.ST.dados["pedidos"].get(pid) or {}).get("tipo") == "servico":
+        return   # serviço (ADM): quem acompanha a falha é a demanda — ela registra no ticket do cliente
     try:
         import tickets
         banco.thread(tickets.auto_de_baixa, pid, resultado, motivo, q)
@@ -821,6 +827,8 @@ async def app_desfecho(cid: str, pid: str, request: Request):
             if not c.get("foto"):
                 raise HTTPException(400, "Tire a foto da peça para registrar o retorno.")
         ped = tx.get("pedidos", pid) or {}
+        if ped.get("tipo") == "servico" and desf == "parcial":
+            raise HTTPException(400, "Serviço não tem parcial: registre SUCESSO ou FALHOU.")
         if desf == "parcial":
             pend = {i["produto_id"]: i["qtd"] for i in ped.get("pendentes") or []}
             for ln in c.get("linhas") or []:
@@ -857,6 +865,8 @@ async def app_desfecho(cid: str, pid: str, request: Request):
         if desf in ("entregue", "parcial"):
             _comprovante(tx, car, cid, pid, ev, q, desf, prova, c, foto, assinatura, vz)
         rot = {"entregue": "ENTREGUE", "retorno": "RETORNO", "parcial": "ENTREGA PARCIAL"}[desf]
+        if ped.get("tipo") == "servico":
+            rot = f"{E.rotulo_servico(ped).upper()}: " + ("SUCESSO" if desf == "entregue" else "FALHOU")
         _hist(car, q, f"{rot} (app)", f"pedido #{ped.get('numero')} · {ped.get('cliente_nome')}" + (f" · {motivo}" if motivo and desf != "entregue" else "")
               + (" · palavra conferida" if palavra_ok else " · liberado pela frota" if palavra_ok is False else "") + (" · vizinho" if vz else "")
               + (f" · SEM SINAL às {str(c.get('offline_em'))[11:16]}" if offline else "") + (" · PALAVRA NÃO CONFERIU: frota valida" if validar else ""))
@@ -878,7 +888,12 @@ def _avisar_cliente_entrega(pid: str):
         import promocoes
         texto = (f"Pedido #{ped.get('numero')} {'entregue' if ent.get('resultado') == 'entregue' else 'entregue em parte'} às "
                  f"{str(ent.get('em') or '')[11:16]}, recebido por {ent.get('recebedor') or '—'}. Não reconhece? Fale com a central no app.")
-        banco.thread(promocoes.avisar_cliente, cod, "📦 Entrega realizada", texto, f"{banco.prefixo_publico()}/cliente/", f"entrega-{pid}")
+        titulo = "📦 Entrega realizada"
+        if ped.get("tipo") == "servico":
+            titulo = f"✅ {E.rotulo_servico(ped)} concluída"
+            texto = (f"{E.rotulo_servico(ped)} (pedido #{ped.get('numero')}) realizada às {str(ent.get('em') or '')[11:16]}, "
+                     f"acompanhada por {ent.get('recebedor') or '—'}. Algo errado? Fale com a central no app.")
+        banco.thread(promocoes.avisar_cliente, cod, titulo, texto, f"{banco.prefixo_publico()}/cliente/", f"entrega-{pid}")
     except Exception as ex:  # noqa: BLE001
         print(f"[wrouter] não avisou o cliente: {ex}")
 
@@ -1186,7 +1201,7 @@ def _ped_pub(car: dict, cid: str, pid: str, pos) -> dict:
     w = ((car.get("wlog") or {}).get("retorno") or {}).get("itens") or []
     its = [x for x in w if x.get("pid") == pid]
     return {"pid": pid, "numero": ped.get("numero"), "nome": ped.get("cliente_nome"), "cliente_id": ped.get("cliente_id"), "telefone": ped.get("telefone"),
-            "bairro": end.get("bairro"), "cidade": end.get("cidade"), "tipo": ped.get("tipo"), "status_erp": ped.get("status"),
+            "bairro": end.get("bairro"), "cidade": end.get("cidade"), "tipo": ped.get("tipo"), "servico": E.rotulo_servico(ped), "status_erp": ped.get("status"),
             "pecas": sum(E._int(i.get("qtd")) for i in ped.get("itens") or []),
             "desfecho": _desfecho_de(car, pid), "baixa_erp": (car.get("baixas") or {}).get(pid) or "", "manual": bool((car.get("baixas") or {}).get(pid) and not ev.get("desfecho")),
             "motivo": ev.get("motivo") or "", "obs": ev.get("obs") or "", "em": ev.get("em") or "", "por": ev.get("por") or "", "foto": ev.get("foto") or "",
@@ -1653,6 +1668,7 @@ def motoristas_app(request: Request):
             pla = norm_placa(v.get("placa"))
             info = pl.get(pla) or {}
             veics.append({"id": k, "nome": v.get("nome") or "", "placa": pla, "ativo": v.get("ativo", True), "obs": v.get("obs") or "",
+                          "telefone": v.get("telefone") or "", "palavra": bool(c["palavra"].get(k)),
                           **{x: v.get(x) or 0 for x in ("capacidade", "max_pontos", "max_m3", "max_kg")},
                           "senha": "trocada" if info.get("hash") and not info.get("trocar") else "inicial", "senha_em": info.get("em"),
                           "na_rua": bool(pla and GPS.get(pla))})
@@ -1664,7 +1680,7 @@ def motoristas_app(request: Request):
 # ── CADASTRO de motoristas e veículos (mudou do ERP para cá; os dados continuam nos
 #    cadastros do ERP, porque a carga escolhe motorista e veículo de lá) ──
 CAMPOS_CAD = {"motorista": ("nome", "telefone", "doc", "obs", "ativo"),
-              "veiculo": ("nome", "placa", "capacidade", "max_pontos", "max_m3", "max_kg", "obs", "ativo")}
+              "veiculo": ("nome", "placa", "telefone", "capacidade", "max_pontos", "max_m3", "max_kg", "obs", "ativo")}
 
 
 @router.post("/api/wrouter/cadastros")
@@ -1691,8 +1707,8 @@ async def _salvar_cadastro(request: Request, pid: str | None):
         dados["tipo"] = tipo
         if tipo == "veiculo":
             pla = norm_placa(dados.get("placa", (atual or {}).get("placa")))
-            if len(pla) < 7:
-                raise HTTPException(400, "Informe a placa (ex.: ABC1D23) — ela é o login do app do motorista.")
+            if len(pla) < 3:
+                raise HTTPException(400, "Informe a placa ou um identificador (ex.: ABC1D23, CORREIOS, UBER01) — é o login do app do motorista.")
             if any(v.get("tipo") == "veiculo" and k != pid and norm_placa(v.get("placa")) == pla for k, v in E.ST.dados["parceiros"].items()):
                 raise HTTPException(409, f"A placa {pla} já está cadastrada.")
             dados["placa"] = pla
