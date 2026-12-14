@@ -14,7 +14,7 @@
   "acoes": {
     "acessar": "Abrir o ADM",
     "demandas": "Demandas: abrir, enviar, registrar resposta, prazo, agendar serviço, concluir",
-    "terceiros": "Cadastrar terceiros (prestadores e fornecedores)",
+    "terceiros": "Cadastrar terceiros (prestadores, fornecedores, transportadoras) e liberar o acesso deles ao portal",
     "email": "E-mail: conectar a conta, ler, escrever e responder",
     "configurar": "Configurar o ADM (tipos de demanda, lembretes, assinatura)"
   }
@@ -170,6 +170,7 @@ Object.assign(A.ICONES, {
   pdf: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/>',
   caminhao: '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   telefone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  globo2: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   clipe: '<path d="m21 11-8.6 8.6a6 6 0 0 1-8.5-8.5L12.5 2.5a4 4 0 0 1 5.7 5.7L9.6 16.8a2 2 0 0 1-2.8-2.8L15 5.8"/>',
 });
 A.fundo();
@@ -231,7 +232,7 @@ function cardDem(d) {
   return `<div class="card-c" style="--c:${c}" data-dem="${esc(d.id)}">${A.orbe(d.servico ? "caminhao" : "fabrica", c)}
     <span style="min-width:0"><b>DEM-${d.numero} · ${esc(d.titulo)}</b>
       <span class="sub">${esc(d.cliente_nome || "sem cliente")}${d.cliente_codigo ? " · " + esc(d.cliente_codigo) : ""}${d.pedido_numero ? " · pedido #" + d.pedido_numero : ""} → <b style="font:inherit;color:var(--txt2)">${esc(d.terceiro_nome || d.terceiro_email || "terceiro a definir")}</b></span>
-      <span>${etqPrazo(d)}${d.servico ? `<span class="mini c" style="--c:#a78bfa">🔧 ${esc(d.servico.rotulo)} #${d.servico.numero || ""} · ${esc(d.servico.situacao)}</span>` : ""}${d.ticket_id ? `<span class="mini c" style="--c:#22d3ee">CX</span>` : ""}${d.nao_lidas ? `<span class="mini c" style="--c:#22d3ee">📧 ${d.nao_lidas} nova(s)</span>` : ""}</span></span>
+      <span>${etqPrazo(d)}${d.servico ? `<span class="mini c" style="--c:#a78bfa">🔧 ${esc(d.servico.rotulo)} #${d.servico.numero || ""} · ${esc(d.servico.situacao)}</span>` : ""}${d.ticket_id ? `<span class="mini c" style="--c:#22d3ee">CX</span>` : ""}${d.nao_lidas ? `<span class="mini c" style="--c:#22d3ee">📧 ${d.nao_lidas} nova(s)</span>` : ""}${d.canal === "portal" && d.status !== "aberta" ? `<span class="mini c" style="--c:#60a5fa">🌐 portal${d.ciente_em ? " · ciente" : ""}${d.n_itens ? ` · ${d.itens_respondidos}/${d.n_itens} posicionada(s)` : ""}</span>` : ""}${d.portal_nao_lidas ? `<span class="mini c" style="--c:#60a5fa">💬 ${d.portal_nao_lidas} nova(s)</span>` : ""}</span></span>
     <span class="dirr">${etqSt(d)}<small class="sub">${esc(d.tipo_nome)}</small></span></div>`;
 }
 function ligarCards(raiz) { $$("[data-dem]", raiz).forEach((b) => (b.onclick = () => abrirDemanda(b.dataset.dem))); }
@@ -297,20 +298,30 @@ function novaDemanda(pre = {}) {
         <label class="campo">E-mail do terceiro<input id="nMail" type="email" placeholder="cadastre em Terceiros ou digite aqui"></label></div>
       ${pode("terceiros") ? `<button type="button" class="btn v p" id="nNovoTerc" style="margin-top:6px">${svg("mais")}Cadastrar terceiro</button>` : ""}
       <label class="campo" style="margin-top:10px">Solicitação (texto do e-mail e do PDF)<textarea id="nDesc" rows="5">${esc(pre.descricao || t0.texto || "")}</textarea></label>
-      <label class="chave" style="--c:var(--verde);margin-top:12px"><input type="checkbox" id="nEnv"${S.email.conectado ? " checked" : " disabled"}><span class="trilho"></span>Enviar agora por e-mail com o PDF${S.email.conectado ? ` (de ${esc(S.email.email)})` : " — conecte o e-mail em ADM › E-mail"}</label>`,
+      <label class="campo" style="margin-top:12px">Enviar agora<select id="nEnv"><option value="">Não — envio depois</option><option value="portal">🌐 Pelo portal do terceiro (ele responde dentro da plataforma)</option><option value="email"${S.email.conectado ? "" : " disabled"}>📧 Por e-mail com o PDF${S.email.conectado ? ` (de ${esc(S.email.email)})` : " — conecte o e-mail em ADM › E-mail"}</option></select></label>
+      <p class="sub" id="nEnvDica"></p>`,
     botoes: [{ rotulo: "Cancelar" }, { rotulo: "Criar demanda", classe: "btn", icone: "check", principal: true, acao: async (cx) => {
       const body = { tipo: $("#nTipo", cx).value, prazo: $("#nPrazo", cx).value, titulo: $("#nTit", cx).value, produto: $("#nProd", cx).value, descricao: $("#nDesc", cx).value,
         terceiro_id: $("#nTerc", cx).value, terceiro_email: $("#nMail", cx).value.trim(), cliente_id: st.cli?.id || "", pedido_id: $("#nPed", cx)?.value || "",
-        ticket_id: $("#nTk", cx)?.value || "", enviar: $("#nEnv", cx).checked };
+        ticket_id: $("#nTk", cx)?.value || "", enviar: $("#nEnv", cx).value === "email" };
+      const portal = $("#nEnv", cx).value === "portal";
       if (!body.prazo) { falha(new Error("Informe o prazo.")); return false; }
       if (body.enviar && !body.terceiro_email) { falha(new Error("Para enviar, informe o e-mail do terceiro.")); return false; }
-      try { const r = await api("/demandas", { method: "POST", body }); ok(`DEM-${r.demanda.numero} criada${body.enviar ? " e enviada" : ""}.`); await carregar(); abrirDemanda(r.demanda.id); }
+      if (portal && !body.terceiro_id) { falha(new Error("Escolha o terceiro para liberar no portal.")); return false; }
+      try { const r = await api("/demandas", { method: "POST", body });
+        let aviso = "";
+        if (portal) { try { await api(`/demandas/${encodeURIComponent(r.demanda.id)}/portal`, { method: "POST", body: {} }); } catch (e2) { aviso = e2.message; } }
+        if (aviso) A.toast("⚠ " + esc(`DEM-${r.demanda.numero} criada, mas não foi ao portal: ${aviso}`), [], { cor: "var(--ouro)", duracao: 9000 });
+        else ok(`DEM-${r.demanda.numero} criada${body.enviar ? " e enviada" : portal ? " e liberada no portal" : ""}.`);
+        await carregar(); abrirDemanda(r.demanda.id); }
       catch (e) { falha(e); if (e.message.includes("e-mail")) await carregar(); return false; }
     } }],
     aoAbrir(cx) {
       $("#nTipo", cx).onchange = () => { const t = tipo($("#nTipo", cx).value); $("#nPrazo", cx).value = maisDias(+t.prazo_dias || 5); if (!$("#nDesc", cx).dataset.mexeu) $("#nDesc", cx).value = t.texto || ""; };
       $("#nDesc", cx).oninput = () => ($("#nDesc", cx).dataset.mexeu = 1);
-      $("#nTerc", cx).onchange = () => { const t = terc($("#nTerc", cx).value); if (t) $("#nMail", cx).value = t.email || ""; };
+      const dica = () => { const t = terc($("#nTerc", cx).value); $("#nEnvDica", cx).textContent = !t ? "" : t.portal ? `${t.nome} tem ${t.portal} acesso(s) ao portal.` : `${t.nome} ainda não tem acesso ao portal (ADM › Terceiros › Portal).`; };
+      $("#nTerc", cx).onchange = () => { const t = terc($("#nTerc", cx).value); if (t) { $("#nMail", cx).value = t.email || ""; if (t.portal && !$("#nEnv", cx).dataset.mexeu) $("#nEnv", cx).value = "portal"; } dica(); };
+      $("#nEnv", cx).onchange = () => ($("#nEnv", cx).dataset.mexeu = 1);
       $("#nNovoTerc", cx)?.addEventListener("click", () => editarTerceiro(null, (t) => { const s = $("#nTerc", cx); s.insertAdjacentHTML("beforeend", `<option value="${esc(t.id)}">${esc(t.nome)}</option>`); s.value = t.id; $("#nMail", cx).value = t.email || ""; }));
       const inp = $("#nCli", cx), res = $("#nCliRes", cx);
       let tm;
@@ -334,11 +345,14 @@ async function abrirDemanda(id) {
   const aberta = ["aberta", "aguardando", "respondida"].includes(d.status), pd = pode("demandas");
   const bt = (k, r, ic, cl = "btn v p") => `<button type="button" class="${cl}" data-ac="${k}">${ic ? svg(ic) : ""}${r}</button>`;
   const acoes = [bt("pdf", "PDF", "pdf")];
+  const noPortal = d.canal === "portal" && d.status !== "aberta";
+  if (pd && aberta && d.status === "aberta") acoes.push(bt("portal", "Liberar no portal", "globo2", "btn p"));
+  if (pd && aberta && noPortal) acoes.push(bt("pmsg", "Escrever pelo portal", "mensagem", "btn p"));
   if (pd && aberta) {
-    acoes.push(bt("enviar", d.status === "aberta" ? "Enviar por e-mail" : "Reenviar / escrever", "enviar", d.status === "aberta" ? "btn p" : "btn v p"));
+    if (!noPortal) acoes.push(bt("enviar", d.status === "aberta" ? "Enviar por e-mail" : "Reenviar / escrever", "enviar", d.status === "aberta" ? "btn v p" : "btn v p"));
     if (d.status === "aberta") acoes.push(bt("porfora", "Acionei por fora", "telefone"));
     acoes.push(bt("resposta", "Registrar resposta", "check"), bt("prazo", "Prorrogar prazo", "relogio"));
-    if (!d.servico || ["cancelado", "entregue"].includes(d.servico.status)) acoes.push(bt("servico", "Agendar serviço (WROUTER)", "caminhao"));
+    if (d.tipo !== "posicionamento" && (!d.servico || ["cancelado", "entregue"].includes(d.servico.status))) acoes.push(bt("servico", "Agendar serviço (WROUTER)", "caminhao"));
     acoes.push(bt("sucesso", "✓ Concluir SUCESSO", "", "btn p verde"), bt("falhou", "✕ FALHOU", "", "btn p verm"));
   }
   if (pd) acoes.push(bt("editar", "Editar", "lapis"), bt("nota", "Anotação", "mensagem"));
@@ -346,7 +360,7 @@ async function abrirDemanda(id) {
   if (pd && aberta) acoes.push(bt("cancelar", "Cancelar", "lixo", "btn v p"));
   const msgs = (d.mensagens || []).slice().sort((a, b) => (a.em || "").localeCompare(b.em || ""));
   const md = A.modal({ titulo: `DEM-${d.numero} · ${d.titulo}`, icone: "fabrica", cor: corDem(d), largura: 1000,
-    html: `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${etqSt(d)}${etqPrazo(d)}<span class="mini">${esc(d.tipo_nome)}</span>${d.respondida_em ? `<span class="mini c" style="--c:${d.no_prazo ? "#34d399" : "#fb923c"}">respondeu ${dhBR(d.respondida_em)} · ${d.no_prazo ? "no prazo" : "fora do prazo"}</span>` : ""}${d.ticket_id ? `<span class="mini c" style="--c:#22d3ee">ligada a um chamado do CX</span>` : ""}</div>
+    html: `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${etqSt(d)}${etqPrazo(d)}<span class="mini">${esc(d.tipo_nome)}</span>${d.respondida_em ? `<span class="mini c" style="--c:${d.no_prazo ? "#34d399" : "#fb923c"}">respondeu ${dhBR(d.respondida_em)} · ${d.no_prazo ? "no prazo" : "fora do prazo"}</span>` : ""}${d.ticket_id ? `<span class="mini c" style="--c:#22d3ee">ligada a um chamado do CX</span>` : ""}${noPortal ? `<span class="mini c" style="--c:#60a5fa">🌐 no portal${d.prazo_hora ? " · até " + esc(d.prazo_hora) : ""}</span>${d.ciente_em ? `<span class="mini c" style="--c:#34d399">👍 ciente ${dhBR(d.ciente_em)} · ${esc(d.ciente_por)}</span>` : `<span class="mini c" style="--c:#e8b33d">sem ciente</span>`}` : ""}</div>
       <div class="acoes">${acoes.join("")}</div>
       <div class="grade2"><div>
         <div class="bloco"><h3>${svg("usuario")} Cliente e produto</h3>
@@ -358,9 +372,14 @@ async function abrirDemanda(id) {
           ${d.enviada_em ? `<span class="sub">Enviada ${dhBR(d.enviada_em)}${(d.lembretes || []).length ? ` · ${d.lembretes.length} lembrete(s)` : ""}</span>` : ""}</div>
         ${d.servico ? `<div class="bloco" style="margin-top:10px;--c:#a78bfa"><h3>${svg("caminhao")} Serviço no WROUTER</h3><b>🔧 ${esc(d.servico.rotulo)} · pedido #${d.servico.numero}</b><span class="sub">${esc(d.servico.situacao)}${d.servico.data ? " · " + dBR(d.servico.data) : ""} — o SUCESSO/FALHOU do motorista atualiza esta demanda.</span></div>` : ""}
         ${d.resultado ? `<div class="aviso ${d.resultado === "sucesso" ? "ok" : "mal"}">${d.resultado === "sucesso" ? "✓ SUCESSO" : "✕ FALHOU"}${d.resultado_texto ? " — " + esc(d.resultado_texto) : ""}</div>` : ""}
+        ${(d.itens || []).length ? `<div class="bloco" style="margin-top:10px;--c:#60a5fa"><h3>${svg("caminhao")} Entregas (${d.itens.filter((i) => (i.respostas || []).length).length}/${d.itens.length} posicionadas)</h3>
+          ${d.itens.map((i) => { const r = (i.respostas || []).slice(-1)[0]; return `<p style="margin:0 0 8px;font-size:.82rem"><b>#${i.numero}</b> ${esc(i.cliente_nome || "")} <span class="mini">carga ${i.carga_numero} · ${esc(i.placa || "")}</span><br>${r ? `${esc(r.texto)} <small class="sub">${dhBR(r.em)} · ${esc(r.por)}${i.respostas.length > 1 ? ` · ${i.respostas.length} respostas` : ""}</small>` : '<small class="sub">aguardando posicionamento</small>'}</p>`; }).join("")}
+          ${(d.trocas_veiculo || []).map((x) => `<p class="sub" style="margin:4px 0 0">🔁 ${dhBR(x.em)} troca de caminhão ${esc(x.de_placa)} → ${esc(x.para_placa)} · ${esc(x.por)} · ${esc(x.motivo)}</p>`).join("")}</div>` : ""}
+        ${noPortal || (d.portal_msgs || []).length ? `<div class="bloco" style="margin-top:10px;--c:#60a5fa"><h3>${svg("globo2")} Portal do terceiro (${(d.portal_msgs || []).length})</h3>
+          <div class="msgs">${(d.portal_msgs || []).map((m) => `<div class="msg ${m.dir}"><span class="q">${m.dir === "out" ? "→ " + esc(m.por) : "← " + esc(m.por) + (m.empresa ? " (" + esc(m.empresa) + ")" : "")} · ${dhBR(m.em)}${m.ref ? " · " + esc(m.ref) : ""}</span>${esc(m.texto || "")}</div>`).join("") || `<p class="sub">Sem mensagens no portal ainda.</p>`}</div></div>` : ""}
         <div class="bloco" style="margin-top:10px"><h3>${svg("email")} Conversa (${msgs.length})</h3>
           <div class="msgs">${msgs.map((m) => `<div class="msg ${m.dir}"><span class="q">${m.dir === "out" ? "→ " + esc(m.para || "") : "← " + esc(m.de || "")} · ${dhBR(m.em)}${m.auto ? " · lembrete automático" : ""}</span>${esc(m.texto || "")}${(m.anexos || []).length ? `<span class="q" style="margin-top:6px">${m.anexos.map((a) => a.id && m.id ? `<a href="${API}/email/msg/${encodeURIComponent(m.id)}/anexo/${encodeURIComponent(a.id)}?nome=${encodeURIComponent(a.nome)}" target="_blank" rel="noopener">📎 ${esc(a.nome)}</a>` : "📎 " + esc(a.nome)).join(" · ")}</span>` : ""}</div>`).join("") || `<p class="sub">Sem e-mails ainda.</p>`}
-            ${(d.respostas || []).filter((r) => r.via !== "e-mail").map((r) => `<div class="msg in"><span class="q">← resposta por ${esc(r.via)} · ${dhBR(r.em)} · registrada por ${esc(r.por)}</span>${esc(r.texto)}</div>`).join("")}</div></div>
+            ${(d.respostas || []).filter((r) => r.via !== "e-mail" && r.via !== "portal").map((r) => `<div class="msg in"><span class="q">← resposta por ${esc(r.via)} · ${dhBR(r.em)} · registrada por ${esc(r.por)}</span>${esc(r.texto)}</div>`).join("")}</div></div>
       </div><div>
         ${(d.notas || []).length ? `<div class="bloco"><h3>${svg("mensagem")} Anotações internas</h3>${d.notas.map((n) => `<p style="margin:0 0 8px;font-size:.8rem">${esc(n.texto)}<small class="sub">${esc(n.por)} · ${dhBR(n.em)}</small></p>`).join("")}</div>` : ""}
         <div class="bloco" style="margin-top:${(d.notas || []).length ? 10 : 0}px"><h3>${svg("relogio")} Histórico</h3><ul class="linha-tempo">${d.hist.map((h) => `<li>${esc(h.evento)}<small>${dhBR(h.em)} · ${esc(h.por || "")}</small></li>`).join("")}</ul></div>
@@ -375,6 +394,10 @@ function acaoDemanda(a, d) {
   const post = (u, body) => api(`/demandas/${encodeURIComponent(d.id)}/${u}`, { method: "POST", body });
   if (a === "pdf") return window.open(`${API}/demandas/${encodeURIComponent(d.id)}/pdf`, "_blank", "noopener");
   if (a === "enviar") return enviarDemanda(d);
+  if (a === "portal") return post("portal", {}).then(() => feito(d, "Liberada no portal do terceiro.")).catch(falha);
+  if (a === "pmsg") return A.modal({ titulo: `Escrever pelo portal · DEM-${d.numero}`, icone: "mensagem", cor: "#60a5fa", largura: 520,
+    html: `<label class="campo">Mensagem para ${esc(d.terceiro_nome)}<textarea id="pmTx" rows="4"></textarea></label><p class="sub">Aparece no portal dele. Não manda e-mail.</p>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Enviar", classe: "btn", principal: true, acao: async () => { try { await post("portal-msg", { texto: $("#pmTx").value }); await feito(d, "Mensagem no portal."); } catch (e) { falha(e); return false; } } }] });
   if (a === "porfora") return A.modal({ titulo: `Acionei por fora · DEM-${d.numero}`, icone: "telefone", cor: "#60a5fa", largura: 480,
     html: `<label class="campo">Como?<select id="pfVia"><option>Telefone</option><option>WhatsApp</option><option>E-mail pessoal</option><option>Presencial</option></select></label><label class="campo" style="margin-top:8px">Observação<input id="pfTx" placeholder="ex.: falei com o Sr. Paulo, vai mandar o técnico"></label><p class="sub">O prazo passa a contar e a demanda vai para "Aguardando terceiro".</p>`,
     botoes: [{ rotulo: "Cancelar" }, { rotulo: "Registrar", classe: "btn", principal: true, acao: async () => { try { await post("marcar-enviada", { via: $("#pfVia").value, texto: $("#pfTx").value }); await feito(d, "Registrado."); } catch (e) { falha(e); return false; } } }] });
@@ -434,19 +457,42 @@ function agendarServico(d) {
 /* ══════ TERCEIROS ══════ */
 function rTerceiros() {
   const rk = Object.fromEntries(S.ranking.map((r) => [r.terceiro_id, r]));
-  $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("usuarios", "#f0cb4e")}<div><h2>Terceiros</h2><p>Prestadores (técnico, montador, transportadora) e fornecedores/fábricas parceiras. É o mesmo cadastro do ERP.</p></div>
+  $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("usuarios", "#f0cb4e")}<div><h2>Terceiros</h2><p>Prestadores (técnico, montador), fornecedores/fábricas e transportadoras. É o mesmo cadastro do ERP. Libere o <b>portal</b> para eles responderem dentro da plataforma — prazo e quem respondeu ficam medidos.</p></div>
       <div class="dir">${pode("terceiros") ? `<button type="button" class="btn" id="btTerc">${svg("mais")}Terceiro</button>` : ""}</div></div>
-    <div class="lst">${S.terceiros.map((t) => { const r = rk[t.id]; return `<div class="card-c" style="--c:${t.ativo ? (t.tipo === "fornecedor" ? "#22d3ee" : "#f0cb4e") : "#64748b"}" data-terc="${esc(t.id)}">${A.orbe(t.tipo === "fornecedor" ? "caixa" : "fabrica", t.tipo === "fornecedor" ? "#22d3ee" : "#f0cb4e")}
-      <span style="min-width:0"><b>${esc(t.nome)}</b>${t.ativo ? "" : " · inativo"}<span class="sub">${esc([t.tipo === "fornecedor" ? "Fornecedor / fábrica" : "Prestador", t.especialidade, t.contato].filter(Boolean).join(" · "))}</span><span class="sub">${esc([t.email || "sem e-mail", t.telefone].filter(Boolean).join(" · "))}</span></span>
+    <div class="lst">${S.terceiros.map((t) => { const r = rk[t.id], cor = t.tipo === "fornecedor" ? "#22d3ee" : t.tipo === "transportadora" ? "#a78bfa" : "#f0cb4e";
+      return `<div class="card-c" style="--c:${t.ativo ? cor : "#64748b"}" data-terc="${esc(t.id)}">${A.orbe(t.tipo === "fornecedor" ? "caixa" : t.tipo === "transportadora" ? "caminhao" : "fabrica", cor)}
+      <span style="min-width:0"><b>${esc(t.nome)}</b>${t.ativo ? "" : " · inativo"}<span class="sub">${esc([{ fornecedor: "Fornecedor / fábrica", transportadora: "Transportadora" }[t.tipo] || "Prestador", t.especialidade, t.contato].filter(Boolean).join(" · "))}${t.tipo === "transportadora" ? ` · ${t.veiculos || 0} veículo(s)` : ""}</span><span class="sub">${esc([t.email || "sem e-mail", t.telefone].filter(Boolean).join(" · "))}</span>
+        <span><button type="button" class="btn v p" data-portal="${esc(t.id)}" style="margin-top:6px">${svg("globo2")}Portal · ${t.portal ? t.portal + " acesso(s)" : "sem acesso"}</button></span></span>
       <span class="dirr">${r ? `<b style="color:${r.pct_no_prazo >= 80 ? "var(--verde)" : r.pct_no_prazo >= 50 ? "var(--ouro)" : "var(--rosa)"}">${r.pct_no_prazo != null ? r.pct_no_prazo + "% no prazo" : "—"}</b><small class="sub">${r.enviadas} enviada(s) · ${r.vencidas_agora} vencida(s)</small>` : `<small class="sub">sem demandas</small>`}</span></div>`; }).join("") || `<div class="vazio">${A.orbe("usuarios", "#f0cb4e")}<b>Nenhum terceiro</b>Cadastre o técnico, o montador ou a fábrica parceira.</div>`}</div></section>
     <section class="painel vidro"><div class="cab"><div><h2>Ranking</h2><p>Quem responde no prazo e quem perde.</p></div></div>${tabelaRanking()}</section>`;
   $("#btTerc")?.addEventListener("click", () => editarTerceiro(null, () => carregar()));
   $$("[data-terc]").forEach((b) => (b.onclick = () => pode("terceiros") && editarTerceiro(terc(b.dataset.terc), () => carregar())));
+  $$("[data-portal]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); acessoPortal(terc(b.dataset.portal)); }));
+}
+/* PORTAL DOS TERCEIROS: um login POR PESSOA (para saber quem respondeu). Senha inicial + troca obrigatória. */
+async function acessoPortal(t) {
+  let r; try { r = await api(`/terceiros/${encodeURIComponent(t.id)}/portal`); } catch (e) { return falha(e); }
+  const link = r.link.startsWith("http") ? r.link : location.origin + r.link;
+  const ed = pode("terceiros");
+  const md = A.modal({ titulo: `Portal · ${t.nome}`, icone: "globo2", cor: "#60a5fa", largura: 640,
+    html: `<p class="sub" style="margin-top:0">Endereço do portal: <b>${esc(link)}</b> <button type="button" class="btn v p" id="pCopia">${svg("copiar")}Copiar</button><br>Senha inicial: <b>${esc(r.senha_inicial)}</b> — no 1º acesso a pessoa troca. ${t.tipo === "transportadora" ? "A transportadora vê as cargas dos veículos dela, responde os posicionamentos e pode trocar o caminhão." : "Ele vê e responde só as demandas dele liberadas no portal."}</p>
+      <div id="pLista">${r.usuarios.map((u) => `<div class="linha"${u.ativo ? "" : ' style="opacity:.55"'}><span><b>${esc(u.login)}</b> · ${esc(u.nome)}${u.ativo ? "" : " · desativado"}<span class="sub">senha ${u.senha === "trocada" ? "própria" : "inicial"}${u.ultimo_acesso ? " · último acesso " + dhBR(u.ultimo_acesso) : " · nunca entrou"}</span></span>
+        ${ed ? `<span style="display:flex;gap:6px"><button type="button" class="btn v p" data-pr="${esc(u.login)}">Resetar senha</button><button type="button" class="btn v p" data-pa="${esc(u.login)}" data-v="${u.ativo ? 0 : 1}">${u.ativo ? "Desativar" : "Reativar"}</button></span>` : ""}</div>`).join("") || '<p class="sub">Ninguém com acesso ainda.</p>'}</div>
+      ${ed ? `<h4 style="margin:14px 0 6px">Novo acesso</h4><div class="g2"><label class="campo">Login<input id="pLogin" placeholder="ex.: ana.${esc(t.nome.toLowerCase().split(" ")[0].replace(/[^a-z0-9]/g, ""))}"></label><label class="campo">Nome da pessoa<input id="pNome" placeholder="ex.: Ana (expedição)"></label></div>` : ""}`,
+    botoes: ed ? [{ rotulo: "Fechar" }, { rotulo: "Criar acesso", classe: "btn", icone: "mais", principal: true, acao: async () => {
+      try { const x = await api(`/terceiros/${encodeURIComponent(t.id)}/portal`, { method: "POST", body: { login: $("#pLogin").value, nome: $("#pNome").value } });
+        ok(`Acesso ${x.usuario.login} criado — senha inicial ${x.senha_inicial}.`); await carregar(); acessoPortal(terc(t.id)); } catch (e) { falha(e); return false; } } }] : [{ rotulo: "Fechar", principal: true }],
+    aoAbrir(cx) {
+      $("#pCopia", cx).onclick = () => navigator.clipboard?.writeText(link).then(() => ok("Endereço copiado."));
+      const put = async (lg, body, msg) => { try { await api(`/terceiros/${encodeURIComponent(t.id)}/portal/${encodeURIComponent(lg)}`, { method: "PUT", body }); ok(msg); md.fechar(); await carregar(); acessoPortal(terc(t.id)); } catch (e) { falha(e); } };
+      $$("[data-pr]", cx).forEach((b) => (b.onclick = () => put(b.dataset.pr, { resetar: true }, `Senha de ${b.dataset.pr} voltou para a inicial.`)));
+      $$("[data-pa]", cx).forEach((b) => (b.onclick = () => put(b.dataset.pa, { ativo: b.dataset.v === "1" }, b.dataset.v === "1" ? "Acesso reativado." : "Acesso desativado (a sessão aberta cai).")));
+    } });
 }
 function editarTerceiro(t, depois) {
   const nv = !t; t = t || { tipo: "prestador", ativo: true };
   A.modal({ titulo: nv ? "Novo terceiro" : `Terceiro · ${t.nome}`, icone: "usuarios", cor: "#f0cb4e", largura: 620,
-    html: `<div class="g2"><label class="campo">Tipo<select id="tTipo"${nv ? "" : " disabled"}><option value="prestador"${t.tipo === "prestador" ? " selected" : ""}>Prestador de serviço</option><option value="fornecedor"${t.tipo === "fornecedor" ? " selected" : ""}>Fornecedor / fábrica</option></select></label>
+    html: `<div class="g2"><label class="campo">Tipo<select id="tTipo"${nv ? "" : " disabled"}><option value="prestador"${t.tipo === "prestador" ? " selected" : ""}>Prestador de serviço</option><option value="fornecedor"${t.tipo === "fornecedor" ? " selected" : ""}>Fornecedor / fábrica</option><option value="transportadora"${t.tipo === "transportadora" ? " selected" : ""}>Transportadora</option></select></label>
         <label class="campo">Nome *<input id="tNome" value="${esc(t.nome || "")}"></label></div>
       <div class="g2" style="margin-top:8px"><label class="campo">Especialidade<input id="tEsp" value="${esc(t.especialidade || "")}" placeholder="ex.: laudo de colchões · montagem de móveis"></label><label class="campo">Pessoa de contato<input id="tCont" value="${esc(t.contato || "")}"></label></div>
       <div class="g2" style="margin-top:8px"><label class="campo">E-mail <small style="font-weight:400">(para onde vai a demanda)</small><input id="tMail" type="email" value="${esc(t.email || "")}"></label><label class="campo">Telefone<input id="tTel" value="${esc(t.telefone || "")}"></label></div>

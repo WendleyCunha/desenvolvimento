@@ -99,6 +99,7 @@ import promocoes
 import agente
 import weduca
 import adm
+import portal_terceiros
 
 VERSAO = "3.28.0"
 
@@ -421,7 +422,7 @@ async def _so_web_na_origem_separada(request: Request, call_next):
 # API de cada módulo → módulos que a usam (se nenhum estiver ligado na empresa, a API fecha).
 API_MODULO = {"atelier": ["lila-closet"], "passagens": ["passagens"], "secretaria": ["secretaria"], "weduca": ["weduca"],
               "wlog": ["wlogistica"], "web": ["web"], "agente": ["agente"], "erp": ["erp", "tickets", "wrouter", "wlogistica"],
-              "tickets": ["tickets", "erp"], "promo": ["tickets"], "wrouter": ["wrouter"], "adm": ["adm"]}
+              "tickets": ["tickets", "erp"], "promo": ["tickets"], "wrouter": ["wrouter"], "adm": ["adm"], "terceiros": ["adm"]}
 
 
 def _api_desligada(caminho: str) -> bool:
@@ -438,8 +439,10 @@ def _api_desligada(caminho: str) -> bool:
 
 # LINKS PÚBLICOS POR EMPRESA: /<empresa>/relatorios/, /<empresa>/motorista/, /<empresa>/cliente/, /<empresa>/atendimento/, /<empresa>/entrega/<código>
 # (a principal continua sem prefixo). O app chama /<empresa>/api/… e aqui o endereço volta ao normal, já na empresa certa.
-APPS_PUBLICOS = {"cliente": ["tickets"], "atendimento": ["tickets"], "pesquisa": ["tickets"], "motorista": ["wrouter"], "entrega": ["wrouter"], "relatorios": ["secretaria"]}
-APIS_PUBLICAS = {"cliente": ["tickets"], "pesquisa": ["tickets"], "wrouter": ["wrouter"], "entrega": ["wrouter"], "relatorios-publico": ["secretaria"]}
+APPS_PUBLICOS = {"cliente": ["tickets"], "atendimento": ["tickets"], "pesquisa": ["tickets"], "motorista": ["wrouter"], "entrega": ["wrouter"], "relatorios": ["secretaria"],
+                 "terceiros": ["adm"]}
+APIS_PUBLICAS = {"cliente": ["tickets"], "pesquisa": ["tickets"], "wrouter": ["wrouter"], "entrega": ["wrouter"], "relatorios-publico": ["secretaria"],
+                 "terceiros": ["adm"]}
 _LINK_FECHADO = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link indisponível</title>
 <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#05060a;color:#eef0f5;font:15px Inter,system-ui,sans-serif">
 <div style="text-align:center;max-width:380px;padding:24px"><div style="font-size:2.4rem">🔗</div><h2 style="font-weight:600;margin:10px 0 6px">Link indisponível</h2>
@@ -547,6 +550,7 @@ app.include_router(cliente_app.router)   # App do cliente — /cliente/ e /api/c
 app.include_router(regua.router)   # Pesquisas CSAT/NPS — /pesquisa/<token> e /api/pesquisa/* (públicos, link assinado)
 app.include_router(sistema.router)   # /ping (DEV ↔ PQI se acordam) + painel Configurações › Sistema
 app.include_router(adm.router)   # ADM — demandas a terceiros (laudo, montagem, peça, visita) + e-mail Gmail
+app.include_router(portal_terceiros.router)   # Portal dos terceiros — /terceiros/ e /api/terceiros/* (públicos, sessão própria)
 app.include_router(weduca.router)   # WEDUCA — feed/aprendizagem; o conteúdo vira base da IA do topo
 agente.FONTES_EXTRAS.append(weduca.base_conhecimento)
 agente.ORIGENS["weduca"] = {"nao_resolveu": weduca.nao_resolveu, "ajustar": weduca.ajustar}

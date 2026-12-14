@@ -72,6 +72,12 @@ TIPOS_PADRAO = [
     {"id": "outro", "nome": "Outra demanda", "prazo_dias": 5, "servico": "outro", "modelo": "generico", "ativo": True,
      "texto": "Segue a nossa solicitação. Por favor, responda dentro do prazo indicado."},
 ]
+# Tipo FIXO do sistema (não some quando os tipos são editados): o WROUTER pede posicionamento à transportadora.
+TIPO_POSICIONAMENTO = {"id": "posicionamento", "nome": "Posicionamento de entrega", "prazo_dias": 0, "servico": "outro", "modelo": "generico",
+                       "ativo": True, "sistema": True,
+                       "texto": "Por favor, informe o POSICIONAMENTO da(s) entrega(s) abaixo (situação, previsão de chegada, problema na rota) dentro do prazo."}
+TIPOS_TERCEIRO = ("prestador", "fornecedor", "transportadora")
+CANAIS = ("email", "portal")
 CONFIG_PADRAO = {"tipos": TIPOS_PADRAO, "lembrete_auto": True, "lembrete_dias_antes": 1, "lembrete_vencida_cada_dias": 1,
                  "assinatura": "", "seq": 0, "copia_para": ""}
 SCOPE = "https://www.googleapis.com/auth/gmail.modify"
@@ -178,7 +184,10 @@ def _quem(u: dict) -> dict:
 
 
 def tipos() -> list[dict]:
-    return [t for t in ST.config.get("tipos") or TIPOS_PADRAO if t.get("id")]
+    ts = [t for t in ST.config.get("tipos") or TIPOS_PADRAO if t.get("id")]
+    if not any(t["id"] == TIPO_POSICIONAMENTO["id"] for t in ts):
+        ts = ts + [dict(TIPO_POSICIONAMENTO)]
+    return ts
 
 
 def tipo_de(tid: str) -> dict:
@@ -188,11 +197,21 @@ def tipo_de(tid: str) -> dict:
 def terceiros() -> list[dict]:
     out = []
     for k, v in E.ST.dados["parceiros"].items():
-        if v.get("tipo") in ("prestador", "fornecedor"):
+        if v.get("tipo") in TIPOS_TERCEIRO:
             out.append({"id": k, "tipo": v.get("tipo"), "nome": v.get("nome") or "", "email": v.get("email") or "", "telefone": v.get("telefone") or "",
                         "doc": v.get("doc") or "", "contato": v.get("contato") or "", "especialidade": v.get("especialidade") or "",
-                        "obs": v.get("obs") or "", "ativo": v.get("ativo", True)})
+                        "obs": v.get("obs") or "", "ativo": v.get("ativo", True), "portal": _portal_qtd(k),
+                        "veiculos": sum(1 for x in E.ST.dados["parceiros"].values() if x.get("tipo") == "veiculo" and x.get("transportadora_id") == k)
+                        if v.get("tipo") == "transportadora" else None})
     return sorted(out, key=lambda x: (not x["ativo"], x["nome"].lower()))
+
+
+def _portal_qtd(tid: str) -> int:
+    try:
+        import portal_terceiros as PT
+        return sum(1 for x in PT.usuarios_do_terceiro(tid) if x["ativo"])
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 def _hist(d: dict, q: dict, evento: str):
@@ -209,11 +228,20 @@ def situacao_prazo(d: dict, dia: str | None = None) -> str:
     if d.get("status") not in ("aberta", "aguardando") or not d.get("prazo"):
         return ""
     falta = _dias(dia, d["prazo"])
-    if falta < 0:
+    if falta < 0 or (falta == 0 and d.get("prazo_hora") and dia == hoje() and agora()[11:16] > d["prazo_hora"]):
         return "vencida"
     if falta <= int(ST.config.get("lembrete_dias_antes") or 1):
         return "vencendo"
     return "no_prazo"
+
+
+def dentro_do_prazo(d: dict, em: str) -> bool:
+    """Prazo é a data (e a hora, quando informada — posicionamento de entrega costuma ser para o mesmo dia)."""
+    if not d.get("prazo"):
+        return False
+    if em[:10] != d["prazo"]:
+        return em[:10] < d["prazo"]
+    return not d.get("prazo_hora") or em[11:16] <= d["prazo_hora"]
 
 
 def registrar_resposta(d: dict, q: dict, texto: str, via: str, em: str | None = None):
@@ -221,7 +249,7 @@ def registrar_resposta(d: dict, q: dict, texto: str, via: str, em: str | None = 
     em = em or agora()
     if not d.get("respondida_em"):
         d["respondida_em"] = em
-        d["no_prazo"] = bool(d.get("prazo")) and em[:10] <= d["prazo"]
+        d["no_prazo"] = dentro_do_prazo(d, em)
     if d.get("status") in ("aberta", "aguardando"):
         d["status"] = "respondida"
     d.setdefault("respostas", []).append({"em": em, "via": via, "texto": str(texto or "")[:4000], "por": q.get("nome") or ""})
@@ -240,6 +268,10 @@ def resumo(did: str, d: dict) -> dict:
             "produto": d.get("produto") or "", "ticket_id": d.get("ticket_id") or "", "criado_em": d.get("criado_em"), "criado_por": d.get("criado_por_nome") or "",
             "enviada_em": d.get("enviada_em") or "", "respondida_em": d.get("respondida_em") or "", "no_prazo": d.get("no_prazo"),
             "concluida_em": d.get("concluida_em") or "", "servico": _servico_resumo(d), "n_msgs": len(d.get("mensagens") or []),
+            "canal": d.get("canal") or "email", "prazo_hora": d.get("prazo_hora") or "", "escopo": d.get("escopo") or "",
+            "n_itens": len(d.get("itens") or []), "itens_respondidos": sum(1 for i in d.get("itens") or [] if i.get("respostas")),
+            "ciente_em": d.get("ciente_em") or "", "ciente_por": d.get("ciente_por") or "",
+            "portal_nao_lidas": sum(1 for m in d.get("portal_msgs") or [] if m.get("dir") == "in" and not m.get("lida")),
             "nao_lidas": sum(1 for m in d.get("mensagens") or [] if m.get("dir") == "in" and not m.get("lida")),
             "atualizado_em": d.get("atualizado_em") or ""}
 
@@ -264,7 +296,8 @@ def completo(did: str, d: dict) -> dict:
             "cliente_telefone": cli.get("telefone") or d.get("cliente_telefone") or "", "cliente_endereco": _end_txt(cli.get("endereco")),
             "hist": list(reversed(d.get("hist") or [])), "respostas": d.get("respostas") or [], "mensagens": d.get("mensagens") or [],
             "lembretes": d.get("lembretes") or [], "notas": d.get("notas") or [], "resultado_texto": d.get("resultado_texto") or "",
-            "gmail_thread": d.get("gmail_thread") or ""}
+            "gmail_thread": d.get("gmail_thread") or "", "itens": d.get("itens") or [], "portal_msgs": d.get("portal_msgs") or [],
+            "trocas_veiculo": d.get("trocas_veiculo") or []}
 
 
 def _end_txt(e) -> str:
@@ -394,7 +427,10 @@ def nova_demanda(q: dict, c: dict) -> tuple[str, dict]:
         if k:
             c["cliente_id"] = k
     ped = E.ST.dados["pedidos"].get(str(c.get("pedido_id") or "")) if c.get("pedido_id") else None
-    prazo = _data(c.get("prazo")) or _mais_dias(hoje(), int(t.get("prazo_dias") or 5))
+    pdias = t.get("prazo_dias")
+    prazo = _data(c.get("prazo")) or _mais_dias(hoje(), int(5 if pdias in (None, "") else pdias))
+    hora = str(c.get("prazo_hora") or "").strip()[:5]
+    hora = hora if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", hora) else ""
     with ST.trava:
         cfg = _copia(ST.config)
         cfg["seq"] = int(cfg.get("seq") or 0) + 1
@@ -409,14 +445,17 @@ def nova_demanda(q: dict, c: dict) -> tuple[str, dict]:
              "pedido_id": str(c.get("pedido_id") or "") if ped else "", "pedido_numero": (ped or {}).get("numero"),
              "produto": str(c.get("produto") or "").strip()[:300], "ticket_id": str(c.get("ticket_id") or ""),
              "origem": str(c.get("origem") or "adm"), "criado_em": agora(), "criado_por": q.get("login", ""), "criado_por_nome": q.get("nome", ""),
-             "hist": [], "mensagens": [], "respostas": [], "lembretes": [], "notas": []}
+             "hist": [], "mensagens": [], "respostas": [], "lembretes": [], "notas": [],
+             "canal": c.get("canal") if c.get("canal") in CANAIS else "email", "prazo_hora": hora,
+             "escopo": str(c.get("escopo") or "")[:20], "itens": list(c.get("itens") or [])[:300], "portal_msgs": []}
         if not d["produto"] and ped:
             d["produto"] = ", ".join(f"{i.get('qtd')}× {(E.ST.dados['produtos'].get(i.get('produto_id')) or {}).get('nome', 'Produto')}" for i in ped.get("itens") or [])[:300]
         _hist(d, q, f"Demanda criada ({t.get('nome')}) · prazo {prazo[8:10]}/{prazo[5:7]}" + (f" · terceiro {d['terceiro_nome']}" if d["terceiro_nome"] else ""))
         did = _id()
         ST.salvar_demanda(did, d)
-    _no_ticket(did, d, f"🏭 Demanda externa DEM-{d['numero']} aberta: {d['titulo']}" + (f" — terceiro {d['terceiro_nome']}" if d["terceiro_nome"] else "")
-               + f" · prazo de resposta {prazo[8:10]}/{prazo[5:7]}", q)
+    txt = (f"🏭 Demanda externa DEM-{d['numero']} aberta: {d['titulo']}" + (f" — terceiro {d['terceiro_nome']}" if d["terceiro_nome"] else "")
+           + f" · prazo de resposta {prazo[8:10]}/{prazo[5:7]}" + (f" às {hora}" if hora else ""))
+    _no_ticket(did, d, txt, q)
     return did, d
 
 
@@ -650,6 +689,100 @@ async def reabrir(did: str, request: Request):
     return {"ok": True, "demanda": completo(did, ST.demandas[did])}
 
 
+# ── PORTAL DOS TERCEIROS: a demanda é respondida DENTRO da plataforma (sem e-mail, sem redundância) ──
+def liberar_portal(did: str, q: dict) -> dict:
+    """Publica a demanda no portal do terceiro (/terceiros). O prazo passa a contar agora."""
+    import portal_terceiros as PT
+    with ST.trava:
+        d = _pegar(did)
+        if d.get("status") in ("concluida", "cancelada"):
+            raise HTTPException(409, "Demanda encerrada.")
+        if not d.get("terceiro_id"):
+            raise HTTPException(400, "Escolha o terceiro antes de liberar no portal.")
+        if not any(x["ativo"] for x in PT.usuarios_do_terceiro(d["terceiro_id"])):
+            raise HTTPException(400, f"{d.get('terceiro_nome') or 'Este terceiro'} ainda não tem acesso ao portal. Crie em ADM › Terceiros › Portal.")
+        ja = d.get("canal") == "portal" and d.get("status") != "aberta"
+        d["canal"] = "portal"
+        if d.get("status") == "aberta":
+            d["status"] = "aguardando"
+        d["enviada_em"] = d.get("enviada_em") or agora()
+        if not ja:
+            _hist(d, q, f"Liberada no portal de {d.get('terceiro_nome') or 'terceiro'}")
+        ST.salvar_demanda(did, d)
+    if not ja:
+        pz = d["prazo"]
+        _no_ticket(did, d, f"🌐 DEM-{d['numero']} liberada no portal de {d.get('terceiro_nome')} · resposta até {pz[8:10]}/{pz[5:7]}"
+                   + (f" às {d['prazo_hora']}" if d.get("prazo_hora") else ""), q)
+    return d
+
+
+@router.post("/demandas/{did}/portal")
+async def portal_liberar(did: str, request: Request):
+    u, p = _ctx(request, "demandas", "enviar demandas")
+    liberar_portal(did, _quem(u))
+    return {"ok": True, "demanda": completo(did, ST.demandas[did])}
+
+
+def msg_portal(did: str, q: dict, texto: str, dir_: str, item_pid: str = "") -> dict:
+    """Mensagem na conversa do portal. dir 'out' = a empresa escreveu · 'in' = o terceiro escreveu (conta como resposta)."""
+    texto = str(texto or "").strip()[:4000]
+    if not texto:
+        raise HTTPException(400, "Escreva a mensagem.")
+    with ST.trava:
+        d = _pegar(did)
+        if d.get("status") in ("concluida", "cancelada"):
+            raise HTTPException(409, "Demanda encerrada.")
+        m = {"id": _id(), "dir": dir_, "em": agora(), "por": q.get("nome") or q.get("login", ""), "login": q.get("login", ""), "texto": texto}
+        if item_pid:
+            m["pid"] = item_pid
+        if dir_ == "in" and q.get("terceiro_nome"):
+            m["empresa"] = q["terceiro_nome"]
+        d.setdefault("portal_msgs", []).append(m)
+        d["portal_msgs"] = d["portal_msgs"][-400:]
+        if dir_ == "out":
+            for x in d["portal_msgs"]:
+                if x.get("dir") == "in":
+                    x["lida"] = True
+            _hist(d, q, "Mensagem ao terceiro pelo portal")
+        ST.salvar_demanda(did, d)
+    return d
+
+
+@router.post("/demandas/{did}/portal-msg")
+async def portal_mensagem(did: str, request: Request):
+    u, p = _ctx(request, "demandas", "escrever ao terceiro")
+    c = await request.json()
+    q = _quem(u)
+    d = msg_portal(did, q, c.get("texto"), "out")
+    _no_ticket(did, d, f"💬 Para {d.get('terceiro_nome') or 'o terceiro'} (portal, DEM-{d['numero']}): {str(c.get('texto') or '')[:400]}", q)
+    return {"ok": True, "demanda": completo(did, ST.demandas[did])}
+
+
+@router.get("/terceiros/{tid}/portal")
+def portal_usuarios(tid: str, request: Request):
+    _ctx(request)
+    import portal_terceiros as PT
+    return {"usuarios": PT.usuarios_do_terceiro(tid), "senha_inicial": PT.SENHA_INICIAL, "link": PT.link_portal()}
+
+
+@router.post("/terceiros/{tid}/portal")
+async def portal_novo_usuario(tid: str, request: Request):
+    u, p = _ctx(request, "terceiros", "liberar acesso ao portal")
+    c = await request.json()
+    import portal_terceiros as PT
+    usr = PT.criar_usuario(tid, str(c.get("login") or ""), str(c.get("nome") or ""), _quem(u))
+    return {"ok": True, "usuario": usr, "senha_inicial": PT.SENHA_INICIAL, "usuarios": PT.usuarios_do_terceiro(tid)}
+
+
+@router.put("/terceiros/{tid}/portal/{login}")
+async def portal_editar_usuario(tid: str, login: str, request: Request):
+    u, p = _ctx(request, "terceiros", "alterar acesso ao portal")
+    c = await request.json()
+    import portal_terceiros as PT
+    PT.alterar_usuario(tid, login, c, _quem(u))
+    return {"ok": True, "usuarios": PT.usuarios_do_terceiro(tid)}
+
+
 # ── SERVIÇO: a demanda vira um ponto no WROUTER (pedido tipo serviço no ERP) ──
 @router.post("/demandas/{did}/servico")
 async def agendar_servico(did: str, request: Request):
@@ -746,10 +879,10 @@ async def _salvar_terceiro(request: Request, tid: str | None):
     c = await request.json()
     with E.ST.trava:
         atual = E.ST.dados["parceiros"].get(tid) if tid else None
-        if tid and (not atual or atual.get("tipo") not in ("prestador", "fornecedor")):
+        if tid and (not atual or atual.get("tipo") not in TIPOS_TERCEIRO):
             raise HTTPException(404, "Terceiro não encontrado.")
         dados = {k: c[k] for k in ("nome", "email", "telefone", "doc", "contato", "especialidade", "obs", "ativo", "endereco") if k in c}
-        dados["tipo"] = (atual or {}).get("tipo") or (c.get("tipo") if c.get("tipo") in ("prestador", "fornecedor") else "prestador")
+        dados["tipo"] = (atual or {}).get("tipo") or (c.get("tipo") if c.get("tipo") in TIPOS_TERCEIRO else "prestador")
         if dados.get("email") and not _email_ok(dados["email"]):
             raise HTTPException(400, "E-mail inválido.")
         tid, d = E.gravar_parceiro(u, tid, dados, True)
@@ -799,7 +932,42 @@ async def salvar_config(request: Request):
 # ══════════════════════════════════════════════════════════════════════════════
 # PONTE COM O CX — cada passo da demanda vira registro no chamado do cliente
 # ══════════════════════════════════════════════════════════════════════════════
-def _no_ticket(did: str, d: dict, texto: str, q: dict):
+def pids_da_demanda(d: dict) -> list[str]:
+    out = [d["pedido_id"]] if d.get("pedido_id") else []
+    for it in d.get("itens") or []:
+        if it.get("pid") and it["pid"] not in out:
+            out.append(it["pid"])
+    return out
+
+
+def no_cliente(d: dict, texto: str, q: dict, pids: list | None = None):
+    """HISTÓRICO DO CLIENTE: todo passo da demanda vira NOTA INTERNA no pedido do ERP (ponto de contato ADM).
+    Do pedido ela chega sozinha aos chamados abertos do CX — menos quando a demanda já é de um chamado
+    (aí o _no_ticket grava nele, sem repetir). Nunca derruba quem chamou."""
+    pids = [p for p in (pids_da_demanda(d) if pids is None else pids) if p in E.ST.dados["pedidos"]]
+    if not pids:
+        return
+
+    def fazer():
+        try:
+            quem = {"login": f"adm:{q.get('login') or 'adm'}", "nome": q.get("nome") or "ADM"}
+            with E.ST.trava:
+                tx = E.Tx(quem)
+                for pid in pids:
+                    ped = tx.get("pedidos", pid)
+                    if not ped:
+                        continue
+                    ped.setdefault("historico", []).append({"em": agora(), "por": quem["login"], "evento": f"[ADM] {texto}"[:600],
+                                                            "interno": True, "adm": f"DEM-{d.get('numero')}", **({"sem_ticket": True} if d.get("ticket_id") else {})})
+                    tx.put("pedidos", pid, ped)
+                tx.commit()
+        except Exception as ex:  # noqa: BLE001
+            print(f"[adm] não registrou no histórico do pedido: {ex}")
+    banco.thread(fazer)
+
+
+def _no_ticket(did: str, d: dict, texto: str, q: dict, pids: list | None = None):
+    no_cliente(d, texto, q, pids)
     tid = d.get("ticket_id")
     if not tid:
         return
@@ -1148,7 +1316,7 @@ def lembretes() -> int:
     cada = max(1, int(ST.config.get("lembrete_vencida_cada_dias") or 1))
     dia = hoje()
     for did, d0 in list(ST.demandas.items()):
-        if d0.get("status") != "aguardando" or not d0.get("prazo") or not _email_ok(d0.get("terceiro_email")):
+        if d0.get("status") != "aguardando" or not d0.get("prazo") or not _email_ok(d0.get("terceiro_email")) or d0.get("canal") == "portal":
             continue
         falta = _dias(dia, d0["prazo"])
         ult = max((x.get("em", "")[:10] for x in d0.get("lembretes") or []), default="")

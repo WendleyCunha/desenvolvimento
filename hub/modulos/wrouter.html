@@ -16,7 +16,8 @@
     "aovivo": "Ver o Ao vivo (cargas na rua, palavra-chave, km, links)",
     "tratar": "Tratar: chat com o motorista, liberar sem palavra, validar e reabrir registros",
     "historico": "Histórico de entregas e PDF do caso",
-    "motoristas": "Veículos e app (cadastro único: placa/identificador + nome, palavra, senha, motivos, prazos)"
+    "motoristas": "Veículos e app (cadastro único: placa/identificador + nome, palavra, senha, motivos, prazos)",
+    "transportadoras": "Transportadoras: pedir posicionamento das entregas (vira pendência no ADM e a transportadora responde no portal)"
   }
 }
 </script>
@@ -225,6 +226,7 @@ html .btn.ic .ponto{display:block!important}
 "use strict";
 const A = Aurora, esc = A.esc, svg = A.svg;
 Object.assign(A.ICONES, {
+  fabrica: '<path d="M3 21V10l6 4V10l6 4V6h6v15z"/><path d="M7 17h2M12 17h2M17 17h2"/>',
   caminhao: A.ICONES.caminhao || '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   pino: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="3"/>',
   historico: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
@@ -276,7 +278,7 @@ const falha = (e) => A.toast("⚠ " + esc(e.message), [], { cor: "var(--rosa)", 
 const ok = (t) => A.toast("✓ " + t, [], { cor: "var(--verde)" });
 
 /* ══════ NAVEGAÇÃO ══════ */
-const ABAS = [["aovivo", "pino", "Ao vivo", "aovivo"], ["historico", "historico", "Histórico de entregas", "historico"], ["motoristas", "caminhao", "Veículos e app", "motoristas"]];
+const ABAS = [["aovivo", "pino", "Ao vivo", "aovivo"], ["transportadoras", "fabrica", "Transportadoras", "transportadoras"], ["historico", "historico", "Histórico de entregas", "historico"], ["motoristas", "caminhao", "Veículos e app", "motoristas"]];
 function irPara(a) { V.aba = a; lsSet("wd.wr.aba", a); render(); scrollTo({ top: 0, behavior: "smooth" }); }
 function nav() {
   const ab = ABAS.filter((a) => pode(a[3]));
@@ -291,6 +293,7 @@ async function render() {
   if (V.aba === "aovivo") return rAoVivo();
   if (V.aba === "historico") return rHistorico();
   if (V.aba === "motoristas") return rMotoristas();
+  if (V.aba === "transportadoras") return rTransp();
 }
 async function carregarAoVivo() { const d = await api(`/ao-vivo${V.data ? "?data=" + V.data : ""}`); S.d = d; if (!V.data) V.data = d.data; return d; }
 
@@ -686,9 +689,71 @@ async function rHistorico() {
   ligarAcoes($("#main"));
 }
 
+/* ══════ TRANSPORTADORAS: pedir POSICIONAMENTO (entrega, carga ou geral) ══════
+   A pendência nasce no ADM (prazo, ranking, histórico do cliente) e a transportadora responde no portal /terceiros/. */
+const ST_POS = { aguardando: ["Aguardando a transportadora", "#e8b33d"], respondida: ["Respondida", "#22d3ee"], concluida: ["Concluída", "#34d399"], cancelada: ["Cancelada", "#64748b"], aberta: ["Não liberada no portal", "#fb7185"] };
+const prazoTxt = (x) => x.prazo ? `${dBR(x.prazo)}${x.prazo_hora ? " " + x.prazo_hora : ""}` : "—";
+async function rTransp() {
+  if (!V.tdata) V.tdata = V.data || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  let d; try { d = await api(`/transportadoras?data=${V.tdata}`); } catch (e) { return falha(e); }
+  S.tp = d;
+  const ult = {};   // última resposta de cada entrega
+  for (const x of d.posicionamentos) for (const i of x.itens) if (i.ultima && (!ult[i.pid] || i.ultima_em > ult[i.pid].em)) ult[i.pid] = { t: i.ultima, em: i.ultima_em, por: i.ultima_por };
+  const abertas = {};
+  for (const x of d.posicionamentos) if (["aguardando", "respondida"].includes(x.status)) for (const i of x.itens) abertas[i.pid] = (abertas[i.pid] || 0) + 1;
+  const porT = {}; const semT = [];
+  for (const c of d.cargas) { if (c.transportadora_id) (porT[c.transportadora_id] = porT[c.transportadora_id] || []).push(c); else semT.push(c); }
+  const pd = pode("transportadoras");
+  const blocoT = (t) => { const cs = porT[t.id] || []; if (!cs.length) return "";
+    return `<div class="bloco" style="margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3>${svg("fabrica")} ${esc(t.nome)} · ${cs.length} carga(s)</h3>
+      <span style="display:flex;gap:8px;align-items:center">${t.portal ? `<span class="sub">🌐 ${t.portal} acesso(s) ao portal</span>` : `<span class="etq" style="--c:#fb7185">sem acesso ao portal — crie em ADM › Terceiros</span>`}${pd ? `<button type="button" class="btn p" data-pg="${esc(t.id)}">${svg("mensagem")}Posicionamento geral</button>` : ""}</span></div>
+      ${cs.map((c) => `<details class="carga-t" style="margin-top:8px"${V.tAberta === c.id ? " open" : ""} data-cg="${c.id}"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <b>Carga ${c.numero}</b><span class="mini">${esc(c.placa)} · ${esc(c.veiculo)}</span>${etq(FASE[c.fase][0], FASE[c.fase][1])}
+          <span class="sub">${c.pedidos.filter((p) => p.desfecho).length}/${c.pedidos.length} feitas</span>${c.trocas.length ? `<span class="mini" title="${esc(c.trocas.map((x) => `${dhBR(x.em)} ${x.de_placa} → ${x.para_placa} · ${x.por} · ${x.motivo}`).join("\n"))}">🔁 ${esc(c.trocas[c.trocas.length - 1].de_placa)} → ${esc(c.trocas[c.trocas.length - 1].para_placa)}</span>` : ""}
+          ${pd ? `<button type="button" class="btn v p" data-pc="${c.id}" style="margin-left:auto">Posicionamento da carga</button>` : ""}</summary>
+        <div class="tab-w"><table class="t"><thead><tr>${pd ? "<th></th>" : ""}<th>Entrega</th><th>Situação</th><th>Último posicionamento</th></tr></thead><tbody>
+        ${c.pedidos.map((p) => `<tr>${pd ? `<td><input type="checkbox" data-pe="${c.id}|${p.pid}"${p.desfecho ? " disabled" : ""}></td>` : ""}<td><b>#${p.numero}</b> ${esc(p.cliente_nome)}<span class="sub">${esc(p.bairro)}</span></td>
+          <td>${p.desfecho ? etq(DESF[p.desfecho]?.[0] || p.desfecho, DESF[p.desfecho]?.[1] || "#94a3b8") : etq("Pendente", "#94a3b8")}${abertas[p.pid] ? ` <span class="mini" style="color:var(--ouro)">⏳ ${abertas[p.pid]} pedido(s) em aberto</span>` : ""}</td>
+          <td>${ult[p.pid] ? `${esc(ult[p.pid].t)}<span class="sub">${dhBR(ult[p.pid].em)} · ${esc(ult[p.pid].por)}</span>` : '<span class="sub">—</span>'}</td></tr>`).join("")}</tbody></table></div>
+        ${pd ? `<button type="button" class="btn v p" data-pm="${c.id}" style="margin-top:6px">Pedir posicionamento das marcadas</button>` : ""}</details>`).join("")}</div>`; };
+  $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("fabrica", "#a78bfa")}<div><h2>Transportadoras</h2><p>Peça o <b>posicionamento</b> das entregas — uma entrega, a carga inteira ou tudo do dia. A pendência fica no <b>ADM</b> (prazo, quem respondeu, ranking) e a transportadora responde no <b>portal</b> <code>${location.origin}${S.base || ""}/terceiros/</code>. Tudo vira nota interna no histórico do cliente.</p></div></div>
+    <div class="barra-ferr"><input type="date" class="entrada" id="tData" value="${d.data}" style="width:auto"></div>
+    ${d.transportadoras.map(blocoT).join("") || ""}
+    ${!d.cargas.some((c) => c.transportadora_id) ? `<div class="vazio">${A.orbe("fabrica", "#a78bfa")}<b>Nenhuma carga de transportadora neste dia</b>Ligue cada veículo à transportadora em <b>Veículos e app</b> (o cadastro da transportadora é no ADM › Terceiros).</div>` : ""}
+    ${semT.length ? `<p class="sub" style="margin-top:10px">${semT.length} carga(s) de veículos sem transportadora (frota própria/avulso): ${semT.map((c) => `carga ${c.numero} · ${esc(c.placa)}`).join(", ")}.</p>` : ""}</section>
+  <section class="painel vidro"><div class="cab"><div><h2>Solicitações de posicionamento</h2><p>Abertas e dos últimos 7 dias. Concluir, prorrogar e o ranking ficam no ADM.</p></div></div>
+    <div class="lst">${d.posicionamentos.map((x) => { const st = ST_POS[x.status] || [x.status, "#94a3b8"];
+      return `<div class="bloco" style="margin-top:8px;--c:${st[1]}"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(x.codigo)}</b> ${esc(x.titulo)} ${etq(x.resultado ? (x.resultado === "sucesso" ? "✓ SUCESSO" : "✕ FALHOU") : st[0], st[1])}
+          <span class="mini" style="color:${x.situacao === "vencida" ? "var(--rosa)" : "inherit"}">⏱ ${prazoTxt(x)}${x.situacao === "vencida" ? " · VENCIDA" : ""}</span>${x.ciente_em ? `<span class="mini">👍 ciente ${dhBR(x.ciente_em)}</span>` : `<span class="mini">sem ciente</span>`}
+          <span class="sub" style="margin-left:auto">${esc(x.terceiro_nome)} · ${x.itens_respondidos}/${x.n_itens} posicionada(s) · <a href="/m/adm#dem=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">abrir no ADM ↗</a></span></div>
+        ${x.itens.length ? `<div class="tab-w" style="margin-top:6px"><table class="t"><tbody>${x.itens.map((i) => `<tr><td><b>#${i.numero}</b> ${esc(i.cliente_nome || "")}<span class="sub">carga ${i.carga_numero} · ${esc(i.placa || "")}</span></td><td>${i.ultima ? `${esc(i.ultima)}<span class="sub">${dhBR(i.ultima_em)} · ${esc(i.ultima_por)}</span>` : '<span class="sub">aguardando</span>'}</td></tr>`).join("")}</tbody></table></div>` : ""}
+        ${x.conversa.filter((m) => !m.pid).length ? `<div class="sub" style="margin-top:6px">${x.conversa.filter((m) => !m.pid).slice(-4).map((m) => `${m.dir === "in" ? "←" : "→"} <b>${esc(m.por)}</b> ${dhBR(m.em)}: ${esc(m.texto)}`).join("<br>")}</div>` : ""}</div>`; }).join("") || '<p class="sub">Nenhuma solicitação ainda.</p>'}</div></section>`;
+  $("#tData").onchange = (e) => { V.tdata = e.target.value; rTransp(); };
+  $$("details[data-cg]").forEach((el) => el.addEventListener("toggle", () => { if (el.open) V.tAberta = el.dataset.cg; }));
+  $$("[data-pg]").forEach((b) => (b.onclick = () => pedirPos({ escopo: "geral", transportadora_id: b.dataset.pg, data: d.data }, `Tudo da ${(d.transportadoras.find((t) => t.id === b.dataset.pg) || {}).nome} em ${dBR(d.data)}`)));
+  $$("[data-pc]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const c = d.cargas.find((x) => x.id === b.dataset.pc); pedirPos({ escopo: "carga", carga_id: c.id }, `Carga ${c.numero} inteira (${c.pedidos.length} entregas)`); }));
+  $$("[data-pm]").forEach((b) => (b.onclick = () => { const pids = $$(`[data-pe^="${b.dataset.pm}|"]:checked`).map((i) => i.dataset.pe.split("|")[1]);
+    if (!pids.length) return A.toast("Marque a(s) entrega(s).", [], { cor: "var(--ouro)" });
+    const c = d.cargas.find((x) => x.id === b.dataset.pm); pedirPos({ escopo: "entrega", carga_id: c.id, pids }, `${pids.length} entrega(s) da carga ${c.numero}: ` + c.pedidos.filter((p) => pids.includes(p.pid)).map((p) => "#" + p.numero).join(", ")); }));
+}
+function pedirPos(corpo, oque) {
+  const hj = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  A.modal({ titulo: "Pedir posicionamento", icone: "mensagem", cor: "#a78bfa", largura: 560,
+    html: `<p style="margin:0 0 10px"><b>${esc(oque)}</b></p>
+      <label class="campo">O que você precisa saber <small style="font-weight:400">(em branco = texto padrão)</small><textarea class="entrada" id="ppTx" rows="3" placeholder="ex.: cliente ligou perguntando; qual a previsão de chegada?"></textarea></label>
+      <div class="g2" style="margin-top:8px"><label class="campo">Responder até (dia)<input class="entrada" type="date" id="ppD" value="${hj}" min="${hj}"></label><label class="campo">Hora <small style="font-weight:400">(vazio = até o fim do dia)</small><input class="entrada" type="time" id="ppH"></label></div>
+      <p class="sub">Vai para o portal da transportadora na hora (sem e-mail). O prazo conta para o ranking dela no ADM e cada resposta vira nota interna no pedido do cliente.</p>`,
+    botoes: [{ rotulo: "Cancelar" }, { rotulo: "Enviar ao portal", classe: "btn", icone: "enviar", principal: true, acao: async () => {
+      try { const r = await api("/posicionamento", { method: "POST", body: { ...corpo, texto: $("#ppTx").value, prazo: $("#ppD").value, prazo_hora: $("#ppH").value } });
+        if (r.aviso) A.toast("⚠ " + esc(r.aviso), [], { cor: "var(--ouro)", duracao: 9000 }); else ok(`${r.posicionamento.codigo} enviada ao portal.`);
+        rTransp(); } catch (e) { falha(e); return false; } } }] });
+}
+
 /* ══════ MOTORISTAS E APP ══════ */
 async function rMotoristas() {
   let d; try { d = await api("/motoristas"); } catch (e) { return falha(e); }
+  S.transp = d.transportadoras || [];
+  const tNome = (id) => (S.transp.find((t) => t.id === id) || {}).nome || "";
   const c = d.cfg;
   const lim = (v) => [v.capacidade && `${v.capacidade} vol.`, v.max_pontos && `${v.max_pontos} paradas`, v.max_m3 && `${String(v.max_m3).replace(".", ",")} m³`, v.max_kg && `${v.max_kg} kg`].filter(Boolean).join(" · ") || "sem limites (usa o padrão do ERP)";
   const ativos = (l) => l.filter((x) => x.ativo !== false).length;
@@ -697,7 +762,7 @@ async function rMotoristas() {
   $("#main").innerHTML = `<section class="painel vidro vidro-borda-viva"><div class="cab">${A.orbe("caminhao", "#a78bfa")}<div><h2>Veículos e app</h2><p>Um cadastro só: <b>placa ou identificador</b> + <b>nome</b> de quem leva (motorista, motoboy, Correios, Uber, terceirizado…). Ele entra no app <b>${location.origin}${S.base || ""}/motorista/</b> com a placa/identificador e a senha; na montagem da carga (ERP) basta escolher o veículo.</p></div></div>
     <div class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3>${svg("caminhao")} Veículos · ${ativos(d.veiculos)}</h3><button type="button" class="btn p" data-novo="veiculo">${svg("mais")}Veículo</button></div>
       <span class="sub">Senha inicial ${d.senha_inicial_padrao ? "<b>Rota@2026</b> (troque em WROUTER_SENHA_INICIAL no Render)" : "definida em WROUTER_SENHA_INICIAL"} — o app obriga a trocar no 1º acesso. Resetar volta para a inicial e derruba o celular. 🔑 Palavra-chave ligada: só registra Entregue/Sucesso com a palavra do pedido.</span>
-      ${d.veiculos.map((v) => `<div class="linha"${v.ativo === false ? ' style="opacity:.55"' : ""}><span><b>${esc(v.placa || "sem placa")}</b> · ${esc(v.nome || "")}${v.ativo === false ? " · inativo" : ""}<span class="sub">${esc(v.telefone || "")}${v.telefone ? " · " : ""}${lim(v)}</span><span class="sub">senha ${v.senha === "trocada" ? "própria" : "inicial"}${v.senha_em ? " · " + dhBR(v.senha_em) : ""}${v.na_rua ? " · 🟢 app com GPS agora" : ""}</span></span>
+      ${d.veiculos.map((v) => `<div class="linha"${v.ativo === false ? ' style="opacity:.55"' : ""}><span><b>${esc(v.placa || "sem placa")}</b> · ${esc(v.nome || "")}${v.transportadora_id ? ` <span class="mini">🏭 ${esc(tNome(v.transportadora_id))}</span>` : ""}${v.ativo === false ? " · inativo" : ""}<span class="sub">${esc(v.telefone || "")}${v.telefone ? " · " : ""}${lim(v)}</span><span class="sub">senha ${v.senha === "trocada" ? "própria" : "inicial"}${v.senha_em ? " · " + dhBR(v.senha_em) : ""}${v.na_rua ? " · 🟢 app com GPS agora" : ""}</span></span>
         <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center"><label class="chk" title="Exigir palavra-chave" style="display:flex;gap:6px;align-items:center;font-size:12.5px">🔑<input type="checkbox" data-pal="${v.id}"${v.palavra ? " checked" : ""}></label><button type="button" class="btn v p" data-ed="${v.id}">Editar</button>${v.placa && v.ativo !== false ? `<button type="button" class="btn v p" data-reset="${esc(v.placa)}">Resetar senha</button>` : ""}</span></div>`).join("") || '<p class="sub">Nenhum veículo. Clique em + Veículo.</p>'}
       ${d.motoristas.length ? `<details style="margin-top:12px"><summary class="sub" style="cursor:pointer">Motoristas do cadastro antigo (${d.motoristas.length}) — só para cargas que já os usam</summary>
         ${d.motoristas.map((m) => `<div class="linha"${m.ativo === false ? ' style="opacity:.55"' : ""}><span><b>${esc(m.nome)}</b>${m.ativo === false ? " · inativo" : ""}<span class="sub">${esc([m.telefone, m.doc].filter(Boolean).join(" · ") || "sem telefone")}</span></span>
@@ -731,7 +796,9 @@ function editarCad(x) {
     titulo: nv ? (vei ? "Novo veículo" : "Novo motorista") : `${vei ? "Veículo" : "Motorista"} · ${x.placa || x.nome}`, icone: vei ? "caminhao" : "usuarios", cor: "#a78bfa", largura: 620,
     html: `${vei ? `<div class="g2"><label class="campo">Placa ou identificador * <small style="font-weight:400">(login do app)</small><input class="entrada" id="fPlaca" value="${esc(x.placa || "")}" placeholder="ABC1D23 · CORREIOS · UBER01" maxlength="8" style="text-transform:uppercase"></label>
         <label class="campo">Nome * <small style="font-weight:400">(quem leva)</small><input class="entrada" id="fNome" value="${esc(x.nome && x.nome !== x.placa ? x.nome : "")}" placeholder="ex.: João (Furgão HR) · Correios · Motoboy Zé"></label></div>
-      <label class="campo" style="margin-top:10px">Telefone<input class="entrada" id="fTel" value="${esc(x.telefone || "")}" inputmode="tel"></label>
+      <div class="g2" style="margin-top:10px"><label class="campo">Telefone<input class="entrada" id="fTel" value="${esc(x.telefone || "")}" inputmode="tel"></label>
+        <label class="campo">Transportadora <small style="font-weight:400">(de quem é o veículo)</small><select class="entrada" id="fTransp"><option value="">— frota própria / avulso —</option>${(S.transp || []).map((t) => `<option value="${esc(t.id)}"${x.transportadora_id === t.id ? " selected" : ""}>${esc(t.nome)}</option>`).join("")}</select></label></div>
+      <p class="sub">A transportadora vê as cargas deste veículo no portal dela, responde os posicionamentos e pode trocar o caminhão. Cadastre a transportadora em ADM › Terceiros (tipo Transportadora).</p>
       <p class="sub">Sem placa (Correios, Uber, motoboy)? Use um identificador de 3 a 8 letras/números. Só letras e números contam.${!nv && x.placa ? " Trocar a placa/identificador muda o login: o celular sai e começa com a senha inicial." : ""}</p>
       <h4 style="margin:14px 0 6px">Capacidade para o planejamento de cargas <small style="font-weight:400">(0 = sem limite / usa o padrão do ERP)</small></h4>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px"><label class="campo">Volumes<input class="entrada" type="number" min="0" id="fCap" value="${x.capacidade || 0}"></label>
@@ -744,7 +811,7 @@ function editarCad(x) {
     botoes: [{ rotulo: "Cancelar" }, { rotulo: "Salvar", classe: "btn", icone: "check", principal: true, acao: async (cx) => {
       const v = (q) => $(q, cx)?.value ?? "";
       const body = { tipo: x.tipo, nome: v("#fNome").trim(), obs: v("#fObs"), ativo: $("#fAtivo", cx).checked, telefone: v("#fTel") };
-      if (vei) { if (!body.nome) { falha(new Error("Informe o nome de quem leva.")); return false; } Object.assign(body, { placa: v("#fPlaca"), capacidade: +v("#fCap") || 0, max_pontos: +v("#fPts") || 0, max_m3: +String(v("#fM3")).replace(",", ".") || 0, max_kg: +v("#fKg") || 0 }); }
+      if (vei) { if (!body.nome) { falha(new Error("Informe o nome de quem leva.")); return false; } Object.assign(body, { placa: v("#fPlaca"), transportadora_id: v("#fTransp"), capacidade: +v("#fCap") || 0, max_pontos: +v("#fPts") || 0, max_m3: +String(v("#fM3")).replace(",", ".") || 0, max_kg: +v("#fKg") || 0 }); }
       else Object.assign(body, { doc: v("#fDoc") });
       try { await api(nv ? "/cadastros" : `/cadastros/${x.id}`, { method: nv ? "POST" : "PUT", body }); ok(vei ? "Veículo salvo." : "Motorista salvo."); rMotoristas(); }
       catch (e) { falha(e); return false; }
@@ -757,7 +824,7 @@ $("#btAtualizar").innerHTML = svg("repetir");
 $("#btAtualizar").onclick = () => render();
 (async () => {
   try { const eu = await api("/eu"); S.perm = eu.perm; S.base = eu.base || ""; } catch (e) { $("#main").innerHTML = `<section class="painel vidro"><div class="vazio">${esc(e.message)}</div></section>`; return; }
-  if (!["aovivo", "historico", "motoristas"].some(pode)) { $("#main").innerHTML = `<section class="painel vidro"><div class="vazio">Sem permissão nas abas do WROUTER. Peça ao administrador (Configurações → Usuários → WROUTER).</div></section>`; return; }
+  if (!["aovivo", "historico", "motoristas", "transportadoras"].some(pode)) { $("#main").innerHTML = `<section class="painel vidro"><div class="vazio">Sem permissão nas abas do WROUTER. Peça ao administrador (Configurações → Usuários → WROUTER).</div></section>`; return; }
   render();
   irHash();
 })();

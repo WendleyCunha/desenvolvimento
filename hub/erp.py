@@ -228,7 +228,7 @@ class Tx:
         for (col, i), d in self.mud.items():
             if col == "pedidos" and d:
                 antes = len((ST.dados["pedidos"].get(i) or {}).get("historico") or [])
-                novos = [h.get("evento", "") for h in (d.get("historico") or [])[antes:] if h.get("evento")]
+                novos = [h.get("evento", "") for h in (d.get("historico") or [])[antes:] if h.get("evento") and not h.get("sem_ticket")]
                 if novos:
                     eventos.append({"pid": i, "numero": d.get("numero"), "cliente_id": d.get("cliente_id"), "eventos": novos})
         db = banco.db()
@@ -411,8 +411,8 @@ def kardex(pid: str, request: Request):
 # ══════════════════════════════════════════════════════════════════════════════
 CAMPOS_PRODUTO = ["sku", "nome", "categoria", "unidade", "custo", "preco", "fornecedor_id", "minimo", "volumes", "ean", "ativo", "obs", "cubagem", "peso"]   # cubagem m³ e peso kg por unidade (planejamento de cargas)
 CAMPOS_PARCEIRO = ["tipo", "nome", "codigo", "doc", "telefone", "email", "nascimento", "endereco", "capacidade", "placa", "ativo", "obs", "max_pontos", "max_m3", "max_kg",
-                   "especialidade", "contato"]   # codigo = código do cliente (liga com os Tickets)
-TIPOS_PARCEIRO = ["cliente", "fornecedor", "motorista", "veiculo", "prestador"]   # prestador = terceiro de serviço (ADM › Terceiros)
+                   "especialidade", "contato", "transportadora_id"]   # codigo = código do cliente (liga com os Tickets) · transportadora_id = de quem é o veículo
+TIPOS_PARCEIRO = ["cliente", "fornecedor", "motorista", "veiculo", "prestador", "transportadora"]   # prestador/fornecedor/transportadora = terceiros (ADM › Terceiros)
 
 
 def _limpar_produto(c: dict, p: dict, atual: dict | None) -> dict:

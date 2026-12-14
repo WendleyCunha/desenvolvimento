@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060a">
+<meta name="robots" content="noindex">
+<title>Portal do Parceiro</title>
+<script>/* EMPRESAS: aberto como /<empresa>/terceiros/ → as chamadas /api/… vão para /<empresa>/api/… */
+(function () { var m = location.pathname.match(/^\/([a-z0-9][a-z0-9-]{1,30})\/terceiros(\/|$)/); if (m && m[1] === "terceiros") m = null; window.HUB_BASE = m ? "/" + m[1] : "";
+  if (!m) return; var f = window.fetch; window.fetch = function (u, o) { return f.call(this, typeof u === "string" && u.indexOf("/api/") === 0 ? window.HUB_BASE + u : u, o); }; })();</script>
+<link rel="icon" href="/static/app/icone-192.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Portal do Parceiro (wendleyservice) — visual Aurora. Transportadoras, prestadores e fornecedores respondem aqui. */
+:root{--paper:#05060a;--sheet:rgba(255,255,255,.055);--ink:#eef0f5;--ink-2:#c3c8d4;--ink-3:#8b92a3;--rule:rgba(255,255,255,.12);--rule-2:rgba(255,255,255,.07);
+  --azul:#60a5fa;--azul-s:rgba(96,165,250,.13);--ouro:#e8b33d;--ouro-s:rgba(232,179,61,.13);--ok:#34d399;--ok-s:rgba(52,211,153,.13);--mal:#f97316;--mal-s:rgba(249,115,22,.14);--vio:#a78bfa;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.5 "Inter",system-ui,sans-serif;
+  background:radial-gradient(1200px 600px at 10% -10%,rgba(139,92,246,.18),transparent 60%),radial-gradient(900px 500px at 110% 10%,rgba(34,211,238,.12),transparent 60%),var(--paper);background-attachment:fixed}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;margin:0;line-height:1.2}
+.bar{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,rgba(14,17,26,.96),rgba(8,10,16,.94));border-bottom:1px solid var(--rule);backdrop-filter:blur(18px);
+  padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 10px;display:flex;align-items:center;gap:12px}
+.bar .marca{font-family:"Space Grotesk";font-weight:700;font-size:18px;flex:1}.bar .marca b{color:var(--ouro)}.bar small{display:block;font:500 12px Inter;color:var(--ink-3)}
+main{max-width:860px;margin:0 auto;padding:16px 16px 80px;display:grid;gap:12px}
+.card{background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid var(--rule);border-radius:18px;padding:16px;display:grid;gap:10px;box-shadow:0 18px 40px -24px rgba(0,0,0,.8)}
+label.f{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--ink-2)}
+input,select,textarea{font:inherit;padding:11px 12px;border:1px solid var(--rule);border-radius:10px;background:rgba(0,0,0,.28);color:var(--ink);width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--ouro);outline-offset:1px}
+button{font:inherit;cursor:pointer;border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:11px;padding:10px 14px;font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+.pri{background:linear-gradient(135deg,#f5d27a,#e8b33d 55%,#a77a1c);color:#1a1206;border-color:transparent}
+.ok{background:var(--ok);color:#04140b;border-color:var(--ok)}
+.ghost{background:transparent;border-color:transparent;color:var(--azul);padding:6px 4px}
+.tabs{display:flex;gap:8px}.tabs button{flex:1}.tabs button.on{background:var(--azul-s);border-color:var(--azul);color:#fff}
+.bolha{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:99px;background:var(--ouro);color:#1a1206;font-size:12px;margin-left:6px;padding:0 6px}
+.etq{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+.item{cursor:pointer;display:grid;gap:4px;border-left:4px solid var(--c,var(--rule))}
+.item:hover{border-color:var(--rule);background:rgba(255,255,255,.08)}
+.sub{color:var(--ink-3);font-size:13px}
+.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi{background:var(--sheet);border:1px solid var(--rule);border-radius:14px;padding:10px}.kpi b{display:block;font:700 22px "Space Grotesk"}
+.parada{border:1px solid var(--rule-2);border-radius:12px;padding:10px;display:grid;gap:6px}
+.msgs{display:grid;gap:8px;max-height:360px;overflow:auto}
+.msg{background:var(--rule-2);border-radius:12px 12px 12px 4px;padding:8px 10px;max-width:88%;justify-self:start;white-space:pre-wrap;word-break:break-word}
+.msg.in{background:var(--azul-s);border-radius:12px 12px 4px 12px;justify-self:end}.msg small{display:block;font-size:11px;color:var(--ink-3)}
+.vazio{text-align:center;color:var(--ink-3);padding:30px 10px}
+.aviso{background:var(--ouro-s);border:1px solid color-mix(in srgb,var(--ouro) 40%,transparent);border-radius:12px;padding:10px 12px;font-size:13.5px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111827;border:1px solid var(--rule);border-radius:12px;padding:10px 16px;z-index:50;max-width:90vw}
+.fundo{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:20;display:grid;place-items:center;padding:14px}
+.fundo .card{width:min(560px,100%);max-height:92vh;overflow:auto}
+</style>
+</head>
+<body>
+<div class="bar"><div class="marca">Portal do <b>Parceiro</b><small id="quem">Responda as solicitações dentro da plataforma</small></div><button class="ghost" id="btSair" hidden>Sair</button></div>
+<main id="main"><div class="vazio">Carregando…</div></main>
+<script>
+(() => {
+"use strict";
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dBR = (i) => i ? `${i.slice(8, 10)}/${i.slice(5, 7)}` : "—";
+const dhBR = (i) => i ? `${i.slice(8, 10)}/${i.slice(5, 7)} ${i.slice(11, 16)}` : "—";
+const etq = (t, c) => `<span class="etq" style="--c:${c}">${esc(t)}</span>`;
+const SIT = { entregue: ["Entregue", "#34d399"], retorno: ["Retorno", "#f97316"], parcial: ["Parcial", "#e8b33d"] };
+const ST = { aguardando: "#e8b33d", respondida: "#60a5fa", concluida: "#34d399", cancelada: "#64748b" };
+const V = { aba: "dem", me: null, dem: null };
+async function api(url, op = {}) {
+  const r = await fetch("/api/terceiros" + url, { method: op.method || "GET", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: op.body ? JSON.stringify(op.body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && url !== "/login") { V.me = null; telaLogin(); throw new Error(j.detail || "Entre de novo."); }
+  if (!r.ok) throw new Error(j.detail || "Erro " + r.status);
+  return j;
+}
+function toast(t) { const el = document.createElement("div"); el.className = "toast"; el.innerHTML = t; document.body.appendChild(el); setTimeout(() => el.remove(), 4500); }
+const falha = (e) => toast("⚠ " + esc(e.message));
+function janela(html, ligar) { const f = document.createElement("div"); f.className = "fundo"; f.innerHTML = `<div class="card">${html}</div>`; document.body.appendChild(f);
+  f.onclick = (e) => { if (e.target === f) f.remove(); }; ligar && ligar(f, () => f.remove()); return f; }
+
+/* ── entrar ── */
+function telaLogin() {
+  $("#btSair").hidden = true; $("#quem").textContent = "Responda as solicitações dentro da plataforma";
+  $("#main").innerHTML = `<form class="card" id="fLogin" style="max-width:420px;margin:30px auto"><h2>Entrar</h2><p class="sub" style="margin:0">Use o login que a empresa liberou para você.</p>
+    <label class="f">Login<input id="lLogin" autocomplete="username" autocapitalize="none" required></label><label class="f">Senha<input id="lSenha" type="password" autocomplete="current-password" required></label>
+    <button class="pri" type="submit">Entrar</button></form>`;
+  $("#fLogin").onsubmit = async (e) => { e.preventDefault();
+    try { const r = await api("/login", { method: "POST", body: { login: $("#lLogin").value, senha: $("#lSenha").value } }); r.trocar_senha ? telaSenha() : iniciar(); } catch (er) { falha(er); } };
+}
+function telaSenha() {
+  $("#main").innerHTML = `<form class="card" id="fSenha" style="max-width:420px;margin:30px auto"><h2>Crie a sua senha</h2><p class="sub" style="margin:0">No primeiro acesso a senha inicial precisa ser trocada. Mínimo 8 caracteres.</p>
+    <label class="f">Nova senha<input id="sN" type="password" autocomplete="new-password" required></label><label class="f">Repita<input id="sR" type="password" autocomplete="new-password" required></label>
+    <button class="pri" type="submit">Salvar e entrar</button></form>`;
+  $("#fSenha").onsubmit = async (e) => { e.preventDefault(); try { await api("/senha", { method: "POST", body: { nova: $("#sN").value, repetir: $("#sR").value } }); iniciar(); } catch (er) { falha(er); } };
+}
+async function iniciar() {
+  let me; try { me = await api("/me"); } catch (_) { return telaLogin(); }
+  if (!me.logado) return telaLogin();
+  if (me.trocar_senha) return telaSenha();
+  V.me = me; $("#btSair").hidden = false; $("#quem").textContent = `${me.empresa} · ${me.nome}`;
+  render();
+}
+$("#btSair").onclick = async () => { try { await api("/sair", { method: "POST" }); } catch (_) {} V.me = null; telaLogin(); };
+
+/* ── telas ── */
+async function render() {
+  if (!V.me) return;
+  if (V.aba === "cargas" && V.me.transportadora) return rCargas();
+  return rDemandas();
+}
+function abas(nAbertas) {
+  return V.me.transportadora ? `<div class="tabs"><button class="${V.aba === "dem" ? "on" : ""}" data-aba="dem">Solicitações${nAbertas ? `<span class="bolha">${nAbertas}</span>` : ""}</button><button class="${V.aba === "cargas" ? "on" : ""}" data-aba="cargas">Minhas cargas</button></div>` : "";
+}
+function ligarAbas() { $$("[data-aba]").forEach((b) => (b.onclick = () => { V.aba = b.dataset.aba; render(); })); }
+async function rDemandas() {
+  let r; try { r = await api("/demandas"); } catch (e) { return falha(e); }
+  const prazo = (d) => `${dBR(d.prazo)}${d.prazo_hora ? " às " + d.prazo_hora : ""}`;
+  $("#main").innerHTML = `${abas(r.kpi.abertas)}
+    <div class="kpis"><div class="kpi"><span class="sub">Em aberto</span><b>${r.kpi.abertas}</b></div><div class="kpi" style="color:${r.kpi.vencidas ? "var(--mal)" : "inherit"}"><span class="sub">Vencidas</span><b>${r.kpi.vencidas}</b></div><div class="kpi"><span class="sub">Sem ciente</span><b>${r.kpi.sem_ciente}</b></div></div>
+    ${r.demandas.map((d) => `<div class="card item" style="--c:${d.situacao === "vencida" ? "var(--mal)" : ST[d.status] || "var(--rule)"}" data-d="${esc(d.id)}">
+      <div class="linha"><b>${esc(d.codigo)}</b> ${etq(d.resultado ? (d.resultado === "sucesso" ? "Concluída ✓" : "Encerrada") : d.status_rot, ST[d.status] || "#94a3b8")}${d.situacao === "vencida" ? etq("PRAZO VENCIDO", "#f97316") : ""}${d.nao_lidas ? etq(d.nao_lidas + " mensagem(ns) nova(s)", "#60a5fa") : ""}</div>
+      <div>${esc(d.titulo)}</div>
+      <div class="sub">Responder até <b>${prazo(d)}</b>${d.cliente ? " · cliente " + esc(d.cliente) : ""}${d.n_itens ? ` · ${d.itens_respondidos}/${d.n_itens} entrega(s) posicionada(s)` : ""} · ${d.ciente_em ? "ciente ✓" : "sem ciente"}</div></div>`).join("") || `<div class="card vazio">Nenhuma solicitação para você. 🙂</div>`}`;
+  ligarAbas();
+  $$("[data-d]").forEach((b) => (b.onclick = () => abrir(b.dataset.d)));
+}
+async function abrir(id) {
+  let d; try { d = await api("/demandas/" + encodeURIComponent(id)); } catch (e) { return falha(e); }
+  V.dem = id;
+  const aberta = ["aguardando", "respondida"].includes(d.status);
+  $("#main").innerHTML = `<div><button class="ghost" id="btVoltar">← Voltar</button></div>
+    <div class="card"><div class="linha"><h2>${esc(d.codigo)}</h2>${etq(d.status_rot, ST[d.status] || "#94a3b8")}${d.situacao === "vencida" ? etq("PRAZO VENCIDO", "#f97316") : ""}</div>
+      <div><b>${esc(d.titulo)}</b></div>
+      <div class="sub">${esc(d.tipo)} · responder até <b>${dBR(d.prazo)}${d.prazo_hora ? " às " + d.prazo_hora : ""}</b>${d.cliente ? " · cliente " + esc(d.cliente) : ""}${d.pedido ? " · pedido #" + d.pedido : ""}</div>
+      <div style="white-space:pre-wrap">${esc(d.descricao)}</div>${d.produto ? `<div class="sub">${esc(d.produto)}</div>` : ""}
+      ${aberta ? (d.ciente_em ? `<div class="sub">👍 Ciente em ${dhBR(d.ciente_em)} · ${esc(d.ciente_por)}</div>` : `<button class="ok" id="btCiente">👍 Estou ciente — vou providenciar</button>`) : ""}
+      ${d.trocas.map((x) => `<div class="sub">🔁 ${dhBR(x.em)} troca de caminhão ${esc(x.de_placa)} → ${esc(x.para_placa)} · ${esc(x.motivo)}</div>`).join("")}</div>
+    ${d.itens.length ? `<div class="card"><h3>Entregas (${d.itens.filter((i) => i.respostas.length).length}/${d.itens.length} posicionadas)</h3>
+      ${d.itens.map((i) => `<div class="parada"><div class="linha"><b>#${i.numero}</b> ${esc(i.cliente)} <span class="sub">${esc([i.bairro, i.cidade].filter(Boolean).join(" · "))} · carga ${esc(i.carga)} · ${esc(i.placa)}</span>${i.situacao ? etq(SIT[i.situacao]?.[0] || i.situacao, SIT[i.situacao]?.[1] || "#94a3b8") : ""}</div>
+        ${i.respostas.map((x) => `<div class="sub">↳ ${esc(x.texto)} <small>(${dhBR(x.em)} · ${esc(x.por)})</small></div>`).join("")}
+        ${aberta ? `<input data-it="${esc(i.pid)}" placeholder="Posicionamento desta entrega (ex.: chega às 15h; cliente ausente, volta amanhã)">` : ""}</div>`).join("")}</div>` : ""}
+    <div class="card"><h3>Conversa</h3><div class="msgs">${d.conversa.map((m) => `<div class="msg ${m.dir}"><small>${m.dir === "out" ? "Empresa" : esc(m.por)} · ${dhBR(m.em)}${m.pid ? " · entrega" : ""}</small>${esc(m.texto)}</div>`).join("") || '<p class="sub">Nenhuma mensagem ainda.</p>'}</div>
+      ${aberta ? `<label class="f">${d.itens.length ? "Resposta geral (opcional)" : "Sua resposta"}<textarea id="tResp" rows="3" placeholder="Escreva aqui"></textarea></label><button class="pri" id="btResp">Enviar resposta</button>
+        <p class="sub" style="margin:0">A resposta fica registrada com o seu nome e o horário — é isso que conta para o prazo.</p>` : `<p class="sub">Solicitação encerrada pela empresa.</p>`}</div>`;
+  $("#btVoltar").onclick = () => { V.dem = null; render(); };
+  const bc = $("#btCiente"); if (bc) bc.onclick = async () => { try { await api(`/demandas/${encodeURIComponent(id)}/ciente`, { method: "POST" }); toast("Ciente registrado."); abrir(id); } catch (e) { falha(e); } };
+  const br = $("#btResp"); if (br) br.onclick = async () => {
+    const itens = $$("[data-it]").map((i) => ({ pid: i.dataset.it, texto: i.value.trim() })).filter((x) => x.texto);
+    br.disabled = true;
+    try { await api(`/demandas/${encodeURIComponent(id)}/responder`, { method: "POST", body: { texto: $("#tResp").value, itens } }); toast("Resposta enviada. Obrigado!"); abrir(id); } catch (e) { falha(e); br.disabled = false; } };
+}
+async function rCargas() {
+  let r; try { r = await api("/cargas"); } catch (e) { return falha(e); }
+  V.vei = r.veiculos;
+  const FASE = { aguardando: ["Aguardando saída", "#60a5fa"], rua: ["Na rua", "#e8b33d"], chegou: ["Encerrada", "#34d399"] };
+  $("#main").innerHTML = `${abas(0)}
+    <div class="aviso">Trocou o caminhão de uma carga? Faça a troca aqui: a placa antiga deixa de ver as entregas e a placa nova assume as que faltam. As já feitas continuam com quem fez.</div>
+    ${r.cargas.map((c) => `<div class="card"><div class="linha"><h3>Carga ${esc(c.numero)}</h3>${etq(FASE[c.fase][0], FASE[c.fase][1])}<span class="sub">${dBR(c.data)} · <b>${esc(c.placa)}</b> ${esc(c.veiculo)}</span>
+        ${c.pode_trocar ? `<button style="margin-left:auto" data-tr="${esc(c.id)}">🔁 Trocar caminhão</button>` : ""}</div>
+      ${c.trocas.map((x) => `<div class="sub">🔁 ${dhBR(x.em)} ${esc(x.de_placa)} → ${esc(x.para_placa)} · ${esc(x.por)} · ${esc(x.motivo)}</div>`).join("")}
+      ${c.paradas.map((p) => `<div class="linha" style="border-top:1px solid var(--rule-2);padding-top:6px"><b>#${p.numero}</b> ${esc(p.cliente)} <span class="sub">${esc([p.bairro, p.cidade].filter(Boolean).join(" · "))}</span>${p.situacao ? etq(SIT[p.situacao]?.[0] || p.situacao, SIT[p.situacao]?.[1] || "#94a3b8") + (p.placa ? ` <span class="sub">por ${esc(p.placa)}</span>` : "") : etq("Pendente", "#94a3b8")}</div>`).join("")}</div>`).join("") || `<div class="card vazio">Nenhuma carga dos seus veículos agora.</div>`}`;
+  ligarAbas();
+  $$("[data-tr]").forEach((b) => (b.onclick = () => trocar(r.cargas.find((c) => c.id === b.dataset.tr))));
+}
+function trocar(c) {
+  const outros = (V.vei || []).filter((v) => v.placa !== c.placa);
+  janela(`<h3>Trocar o caminhão · carga ${esc(c.numero)}</h3><p class="sub" style="margin:0">Hoje: <b>${esc(c.placa)}</b> ${esc(c.veiculo)} · ${c.paradas.filter((p) => !p.situacao).length} entrega(s) pendente(s) vão para o caminhão novo.</p>
+      <label class="f">Caminhão novo<select id="tvSel"><option value="">— placa nova (cadastrar) —</option>${outros.map((v) => `<option value="${esc(v.id)}">${esc(v.placa)} · ${esc(v.nome)}</option>`).join("")}</select></label>
+      <div id="tvNovo" style="display:grid;gap:8px"><label class="f">Placa<input id="tvPl" placeholder="ABC1D23" style="text-transform:uppercase" maxlength="8"></label><label class="f">Motorista<input id="tvNome" placeholder="Nome de quem vai dirigir"></label><label class="f">Telefone<input id="tvTel" inputmode="tel"></label>
+        <p class="sub" style="margin:0">A placa nova entra no app do motorista com a senha inicial da empresa.</p></div>
+      <label class="f">Motivo *<input id="tvMot" placeholder="ex.: caminhão quebrou; troca de motorista"></label>
+      <div class="linha"><button id="tvCanc">Cancelar</button><button class="pri" id="tvOk" style="margin-left:auto">Confirmar troca</button></div>`, (f, fechar) => {
+    const sel = $("#tvSel", f); sel.onchange = () => ($("#tvNovo", f).style.display = sel.value ? "none" : "grid");
+    $("#tvCanc", f).onclick = fechar;
+    $("#tvOk", f).onclick = async () => {
+      const body = { motivo: $("#tvMot", f).value, veiculo_id: sel.value, placa: $("#tvPl", f).value, nome: $("#tvNome", f).value, telefone: $("#tvTel", f).value };
+      try { await api(`/cargas/${encodeURIComponent(c.id)}/veiculo`, { method: "POST", body }); fechar(); toast("Caminhão trocado. A placa nova já vê as entregas."); rCargas(); } catch (e) { falha(e); } };
+  });
+}
+iniciar();
+setInterval(() => { if (document.visibilityState === "visible" && V.me && !V.dem && !document.querySelector(".fundo")) render(); }, 60000);
+})();
+</script>
+</body>
+</html>
