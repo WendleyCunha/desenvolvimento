@@ -860,6 +860,8 @@ async def app_desfecho(cid: str, pid: str, request: Request):
         ev = ev_de(car, pid)
         ev.update(cid=str(c.get("cid") or "")[:40], desfecho=desf, motivo=motivo if desf != "entregue" else "", linhas=linhas,
                   obs=str(c.get("obs") or "")[:300], foto=foto, em=agora(), mid=q["mid"], por=q["nome"], lat=c.get("lat"), lng=c.get("lng"),
+                  placa=q.get("placa") or "", veiculo_id=car.get("veiculo_id") or "",   # quem EXECUTOU (pagamento por entrega)
+                  transportadora_id=(E.ST.dados["parceiros"].get(car.get("veiculo_id") or "") or {}).get("transportadora_id") or "",
                   palavra_ok=palavra_ok, validar_palavra=validar, offline_em=str(c.get("offline_em") or "")[:40] or None, baixa_erp=resultado,
                   itens_saida=ev.get("itens_saida") or [dict(i) for i in ped.get("pendentes") or []])
         if desf in ("entregue", "parcial"):
@@ -1668,19 +1670,19 @@ def motoristas_app(request: Request):
             pla = norm_placa(v.get("placa"))
             info = pl.get(pla) or {}
             veics.append({"id": k, "nome": v.get("nome") or "", "placa": pla, "ativo": v.get("ativo", True), "obs": v.get("obs") or "",
-                          "telefone": v.get("telefone") or "", "palavra": bool(c["palavra"].get(k)),
+                          "telefone": v.get("telefone") or "", "palavra": bool(c["palavra"].get(k)), "transportadora_id": v.get("transportadora_id") or "",
                           **{x: v.get(x) or 0 for x in ("capacidade", "max_pontos", "max_m3", "max_kg")},
                           "senha": "trocada" if info.get("hash") and not info.get("trocar") else "inicial", "senha_em": info.get("em"),
                           "na_rua": bool(pla and GPS.get(pla))})
     return {"motoristas": sorted(mots, key=lambda x: (not x["ativo"], str(x["nome"] or "").lower())),
-            "veiculos": sorted(veics, key=lambda x: (not x["ativo"], x["placa"] or x["nome"])),
+            "veiculos": sorted(veics, key=lambda x: (not x["ativo"], x["placa"] or x["nome"])), "transportadoras": transportadoras(),
             "cfg": {k: v for k, v in c.items() if k != "palavra"}, "senha_inicial_padrao": not os.environ.get("WROUTER_SENHA_INICIAL")}
 
 
 # ── CADASTRO de motoristas e veículos (mudou do ERP para cá; os dados continuam nos
 #    cadastros do ERP, porque a carga escolhe motorista e veículo de lá) ──
 CAMPOS_CAD = {"motorista": ("nome", "telefone", "doc", "obs", "ativo"),
-              "veiculo": ("nome", "placa", "telefone", "capacidade", "max_pontos", "max_m3", "max_kg", "obs", "ativo")}
+              "veiculo": ("nome", "placa", "telefone", "capacidade", "max_pontos", "max_m3", "max_kg", "obs", "ativo", "transportadora_id")}
 
 
 @router.post("/api/wrouter/cadastros")
@@ -1712,6 +1714,8 @@ async def _salvar_cadastro(request: Request, pid: str | None):
             if any(v.get("tipo") == "veiculo" and k != pid and norm_placa(v.get("placa")) == pla for k, v in E.ST.dados["parceiros"].items()):
                 raise HTTPException(409, f"A placa {pla} já está cadastrada.")
             dados["placa"] = pla
+            if dados.get("transportadora_id") and (E.ST.dados["parceiros"].get(dados["transportadora_id"]) or {}).get("tipo") != "transportadora":
+                raise HTTPException(400, "Transportadora não encontrada (cadastre em ADM › Terceiros, tipo Transportadora).")
             if not str(dados.get("nome", (atual or {}).get("nome")) or "").strip():
                 dados["nome"] = pla
         pid, d = E.gravar_parceiro(q, pid, dados, True)
@@ -1909,3 +1913,113 @@ def acompanhamento_do_pedido(pid: str) -> dict | None:
     t = link_do_pedido(car, pid)
     pids = ((car.get("rota") or {}).get("links") or {}).get(t, {}).get("pids") or [pid]
     return {**entrega_pub(car, pids), "token": t}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TRANSPORTADORAS — pedir POSICIONAMENTO (entrega, carga ou geral). A pendência é do ADM
+# (prazo, ranking, histórico) e a transportadora responde no portal /terceiros/.
+# ══════════════════════════════════════════════════════════════════════════════
+def transportadoras() -> list[dict]:
+    import portal_terceiros as PT
+    out = []
+    for k, v in E.ST.dados["parceiros"].items():
+        if v.get("tipo") == "transportadora":
+            out.append({"id": k, "nome": v.get("nome") or "", "ativo": v.get("ativo", True),
+                        "portal": sum(1 for x in PT.usuarios_do_terceiro(k) if x["ativo"])})
+    return sorted(out, key=lambda x: (not x["ativo"], x["nome"].lower()))
+
+
+def transportadora_da_carga(car: dict) -> str:
+    return (E.ST.dados["parceiros"].get(car.get("veiculo_id") or "") or {}).get("transportadora_id") or ""
+
+
+def _item_pos(cid: str, car: dict, pid: str) -> dict:
+    ped = E.ST.dados["pedidos"].get(pid) or {}
+    return {"pid": pid, "numero": ped.get("numero"), "cliente_id": ped.get("cliente_id") or "", "cliente_nome": ped.get("cliente_nome") or "",
+            "carga_id": cid, "carga_numero": car.get("numero"), "placa": placa_da_carga(car)}
+
+
+def _pos_resumo(adm, did: str, d: dict) -> dict:
+    r = adm.resumo(did, d)
+    r["itens"] = [{**{k: i.get(k) for k in ("pid", "numero", "cliente_nome", "carga_id", "carga_numero", "placa")},
+                   "ultima": (i.get("respostas") or [{}])[-1].get("texto") or "", "ultima_em": (i.get("respostas") or [{}])[-1].get("em") or "",
+                   "ultima_por": (i.get("respostas") or [{}])[-1].get("por") or ""} for i in d.get("itens") or []]
+    r["conversa"] = [{k: m.get(k) for k in ("dir", "em", "por", "texto", "pid", "ref")} for m in (d.get("portal_msgs") or [])[-20:]]
+    return r
+
+
+@router.get("/api/wrouter/transportadoras")
+def painel_transportadoras(request: Request, data: str = ""):
+    q, p = _ctx(request, "transportadoras", "ver as transportadoras")
+    import adm
+    adm.ST.carregar()
+    dia = data if re.fullmatch(r"\d{4}-\d{2}-\d{2}", data or "") else E.hoje()
+    with E.ST.trava:
+        cargas = []
+        for cid, car in _cargas_do_dia(dia):
+            v = E.ST.dados["parceiros"].get(car.get("veiculo_id") or "") or {}
+            r = rota(car)
+            cargas.append({"id": cid, "numero": car.get("numero"), "data": car.get("data"), "placa": placa_da_carga(car), "veiculo": v.get("nome") or "",
+                           "transportadora_id": v.get("transportadora_id") or "",
+                           "fase": "chegou" if r.get("chegada") else ("rua" if r.get("saida") or car.get("status") == "em_rota" else "aguardando"),
+                           "trocas": [{k: x.get(k) for k in ("em", "de_placa", "para_placa", "por", "motivo")} for x in car.get("trocas_veiculo") or []],
+                           "pedidos": [{**_item_pos(cid, car, pid), "bairro": ((E.ST.dados["pedidos"].get(pid) or {}).get("endereco") or {}).get("bairro") or "",
+                                        "desfecho": _desfecho_de(car, pid)} for pid in car.get("pedidos") or []]})
+        tps = transportadoras()
+    lim = adm._mais_dias(dia, -7)
+    with adm.ST.trava:
+        pos = [_pos_resumo(adm, k, v) for k, v in adm.ST.demandas.items() if v.get("tipo") == adm.TIPO_POSICIONAMENTO["id"]
+               and (v.get("status") in adm.ABERTAS or str(v.get("criado_em") or "")[:10] >= lim)]
+    pos.sort(key=lambda x: (x["status"] not in adm.ABERTAS, -(x["numero"] or 0)))
+    return {"data": dia, "transportadoras": tps, "cargas": cargas, "posicionamentos": pos, "pode_pedir": True}
+
+
+@router.post("/api/wrouter/posicionamento")
+async def pedir_posicionamento(request: Request):
+    """escopo: entrega (pids de uma carga) · carga (todas as paradas) · geral (todas as cargas da transportadora no dia)."""
+    q, p = _ctx(request, "transportadoras", "pedir posicionamento às transportadoras")
+    c = await request.json()
+    import adm
+    adm.ST.carregar()
+    escopo = c.get("escopo") if c.get("escopo") in ("entrega", "carga", "geral") else "carga"
+    dia = c.get("data") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(c.get("data") or "")) else E.hoje()
+    with E.ST.trava:
+        itens, tid, rotulo = [], "", ""
+        if escopo in ("entrega", "carga"):
+            cid = str(c.get("carga_id") or "")
+            car = E.ST.dados["cargas"].get(cid)
+            if not car:
+                raise HTTPException(404, "Carga não encontrada.")
+            tid = transportadora_da_carga(car)
+            pids = car.get("pedidos") or []
+            if escopo == "entrega":
+                pids = [x for x in (c.get("pids") or []) if x in pids]
+                if not pids:
+                    raise HTTPException(400, "Escolha a(s) entrega(s).")
+            itens = [_item_pos(cid, car, pid) for pid in pids]
+            rotulo = (f"pedido #{itens[0]['numero']} · {itens[0]['cliente_nome']}" if len(itens) == 1 else f"{len(itens)} entregas") + f" · carga {car.get('numero')}"
+            if escopo == "carga":
+                rotulo = f"carga {car.get('numero')} ({len(itens)} entregas) · placa {placa_da_carga(car)}"
+        else:
+            tid = str(c.get("transportadora_id") or "")
+            cs = [(cid, car) for cid, car in _cargas_do_dia(dia) if transportadora_da_carga(car) == tid]
+            if not cs:
+                raise HTTPException(400, "Esta transportadora não tem cargas neste dia.")
+            itens = [_item_pos(cid, car, pid) for cid, car in cs for pid in car.get("pedidos") or []]
+            rotulo = f"geral {dia[8:10]}/{dia[5:7]} · {len(cs)} carga(s), {len(itens)} entregas"
+        t = E.ST.dados["parceiros"].get(tid) or {}
+        if not tid or t.get("tipo") != "transportadora":
+            raise HTTPException(400, "O veículo desta carga não está ligado a uma transportadora (WROUTER › Veículos e app).")
+    corpo = {"tipo": adm.TIPO_POSICIONAMENTO["id"], "terceiro_id": tid, "titulo": f"Posicionamento · {rotulo}"[:160],
+             "descricao": str(c.get("texto") or "").strip()[:3000] or adm.TIPO_POSICIONAMENTO["texto"], "prazo": c.get("prazo"),
+             "prazo_hora": c.get("prazo_hora"), "canal": "portal", "escopo": escopo, "itens": itens, "origem": "wrouter"}
+    if len(itens) == 1:
+        corpo.update(cliente_id=itens[0]["cliente_id"], pedido_id=itens[0]["pid"])
+    did, d = adm.nova_demanda(q, corpo)
+    try:
+        adm.liberar_portal(did, q)
+        aviso = ""
+    except HTTPException as ex:
+        aviso = f"Pendência criada no ADM, mas ainda não está no portal: {ex.detail}"
+    with adm.ST.trava:
+        return {"ok": True, "aviso": aviso, "posicionamento": _pos_resumo(adm, did, adm.ST.demandas[did])}

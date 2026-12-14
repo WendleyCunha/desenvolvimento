@@ -158,6 +158,8 @@ ABAS: dict[str, dict] = {
             "motoristas": {"rotulo": "Veículos e app", "campos": {}, "rotas": [
                 _r("GET", "/api/wrouter/motoristas", "ver"), _r("POST", "/api/wrouter/cadastros", "incluir"), _r("PUT", "/api/wrouter/cadastros/*", "editar"),
                 _r("PUT", "/api/wrouter/motoristas/*", "editar"), _r("POST", "/api/wrouter/placas/*/resetar", "editar"), _r("PUT", "/api/wrouter/cfg", "editar")]},
+            "transportadoras": {"rotulo": "Transportadoras (posicionamento)", "campos": {}, "rotas": [
+                _r("GET", "/api/wrouter/transportadoras", "ver"), _r("POST", "/api/wrouter/posicionamento", "incluir")]},
         },
     },
     "tickets": {
@@ -243,7 +245,9 @@ ABAS: dict[str, dict] = {
                 _r("GET", "/api/adm/demandas/*/pdf", "ver"), _r("GET", "/api/adm/demandas/*", "ver"), _r("GET", "/api/adm/busca/*", "ver"),
                 _r("POST", "/api/adm/demandas/*/cancelar", "excluir"), _r("POST", "/api/adm/demandas/*/*", "editar"),
                 _r("POST", "/api/adm/demandas", "incluir"), _r("PUT", "/api/adm/demandas/*", "editar")]},
-            "terceiros": {"rotulo": "Terceiros", "campos": {}, "rotas": [_r("POST", "/api/adm/terceiros", "incluir"), _r("PUT", "/api/adm/terceiros/*", "editar")]},
+            "terceiros": {"rotulo": "Terceiros e acesso ao portal", "campos": {}, "rotas": [
+                _r("GET", "/api/adm/terceiros/*/portal", "ver"), _r("POST", "/api/adm/terceiros/*/portal", "incluir"),
+                _r("PUT", "/api/adm/terceiros/*/portal/*", "editar"), _r("POST", "/api/adm/terceiros", "incluir"), _r("PUT", "/api/adm/terceiros/*", "editar")]},
             "email": {"rotulo": "E-mail", "campos": {}, "rotas": [
                 _r("GET", "/api/adm/email/caixa", "ver"), _r("GET", "/api/adm/email/msg/*", "ver"), _r("POST", "/api/adm/email/sincronizar", "ver"),
                 _r("POST", "/api/adm/email/msg/*/demanda", "incluir"), _r("POST", "/api/adm/email/msg/*/vincular", "editar"),

@@ -31,3 +31,12 @@ Testes: `pytest tests` (test_pedido_pdf, test_wlogistica, test_wrouter).
 - **Etiquetas NF** (ERP › Cargas e WLOGISTICA › montagem): um PDF com o DANFE Simplificado – Etiqueta (100 × 150 mm, térmica) de cada pedido, na ordem das paradas. A palavra-chave nunca vai na etiqueta. O motorista abre a NF simplificada no app.
 - **Comprovante de entrega** (app do motorista, Entregue/Parcial): palavra-chave + nome de quem recebeu + parentesco + final do documento + assinatura na tela + foto com marca d'água + GPS/distância, selados com SHA-256 (`entrega_prova.py`). O resumo fica no pedido (`ped.entrega`): ERP, CX e app do cliente mostram e baixam o PDF; o cliente recebe notificação no app.
 - A palavra só é exigida para o motorista com a chave ligada em WROUTER › Motoristas e app (o comprovante registra "não exigida" quando não está).
+
+## Transportadoras e Portal do Parceiro (`/terceiros/`)
+- **Cadastro**: transportadora é um terceiro (ADM › Terceiros, tipo *Transportadora*). Cada veículo diz de quem é (WROUTER › Veículos e app › Transportadora).
+- **WROUTER › Transportadoras**: pedir **posicionamento** de uma entrega (marcar), da carga inteira ou **geral** (todas as cargas da transportadora no dia), com prazo (dia e hora).
+- A pendência é do **ADM** (tipo fixo *Posicionamento de entrega*, canal *portal*): prazo, ciente, quem respondeu, ranking. Sem e-mail e sem lembrete por e-mail.
+- **Portal do Parceiro** (`/terceiros/`, `/<empresa>/terceiros/`): login por pessoa criado em ADM › Terceiros › Portal (senha inicial `Parceiro@2026` ou `TERCEIROS_SENHA_INICIAL`, troca obrigatória). Serve para qualquer terceiro: no ADM, "Liberar no portal" em qualquer demanda.
+- O terceiro dá **ciente**, responde **parada por parada** e conversa. Só a empresa conclui.
+- **Histórico do cliente**: cada passo da demanda vira nota interna `[ADM]` no pedido do ERP (e daí nos chamados abertos do CX); o posicionamento também entra no histórico da carga (Ao vivo).
+- **Trocar caminhão** (portal da transportadora): a placa antiga deixa de ver as entregas e a nova assume só as pendentes. A troca fica na carga (`trocas_veiculo`), nos pedidos e nos posicionamentos abertos. Cada baixa do app grava a **placa que executou** (`placa`, `veiculo_id`, `transportadora_id`) — base para o pagamento por entrega.
