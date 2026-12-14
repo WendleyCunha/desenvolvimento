@@ -291,6 +291,7 @@ class _Base:
             snap = _cong().collection("config").document("secretaria").get(timeout=banco.TIMEOUT)
             self.leituras += 1
             self.cfg = {**CONFIG_PADRAO, **((snap.to_dict() or {}) if snap.exists else {})}
+            self.cfg["grupos"] = grupos_unicos(self.cfg.get("grupos") or [])   # conserta código repetido já gravado
         return self.cfg
 
     def salvar_config(self, novo: dict):
@@ -906,6 +907,28 @@ async def editar_membro(mid: str, request: Request):
     return {"ok": True, "id": mid}
 
 
+@router.post("/membros-grupo")
+async def mover_grupo(request: Request):
+    """Troca o grupo de campo de várias fichas de uma vez (marcar na lista → Mover para o grupo…).
+    Só mexe no campo grupo — nada mais da ficha muda, e nada é apagado."""
+    u, p = _contexto(request)
+    _exigir(p, "membros", "editar membros")
+    c = await request.json()
+    BASE.atualizar()
+    grupo = str(c.get("grupo") or "")
+    if grupo and grupo not in {g["id"] for g in BASE.config().get("grupos", [])}:
+        raise HTTPException(400, "Grupo não encontrado — recarregue a página.")
+    ids = [str(x) for x in (c.get("ids") or []) if str(x) in (BASE.membros or {})][:500]
+    if not ids:
+        raise HTTPException(400, "Marque pelo menos uma pessoa.")
+    for mid in ids:
+        governanca.aplicar_campos(p, MOD, {"grupo": BASE.membros[mid].get("grupo") or ""}, {"grupo": grupo})
+    for mid in ids:
+        if (BASE.membros[mid].get("grupo") or "") != grupo:
+            BASE.gravar_membro(mid, {"grupo": grupo, "atualizado_por": u["login"], "atualizado_em": _agora()})
+    return {"ok": True, "qtd": len(ids)}
+
+
 @router.delete("/membros/{mid}")
 def excluir_membro(mid: str, request: Request):
     """Manda a ficha para a LIXEIRA. Nada é apagado: a ficha fica guardada (excluido_em) e os relatórios ficam.
@@ -1410,6 +1433,39 @@ def uso_app() -> dict:
     return out
 
 
+def _slug_grupo(t) -> str:
+    return re.sub(r"[^a-z0-9-]", "", R.normalizar(t).replace(" ", "-"))[:40]
+
+
+def grupos_unicos(grupos: list) -> list[dict]:
+    """Cada grupo de campo tem um código (id) ÚNICO — é por ele que a ficha guarda o grupo e o filtro separa.
+    Código repetido (ex.: renomeou "Rosas" para "Cohab" e depois criou outro "Rosas") misturava os dois grupos.
+    Na repetição, fica com o código o grupo cujo nome bate com ele (as fichas já gravadas continuam nesse grupo);
+    os outros ganham um código novo tirado do próprio nome (cohab, cohab-2…). Código existente nunca muda à toa."""
+    itens = []
+    for i, g in enumerate(grupos or []):
+        nome = str(g.get("nome", ""))[:60]
+        gid = re.sub(r"[^a-z0-9-]", "", str(g.get("id") or "").lower())[:40] or _slug_grupo(nome) or f"g{i + 1}"
+        itens.append({"id": gid, "nome": nome, "dirigente": str(g.get("dirigente", ""))[:80], "_tinha": bool(str(g.get("id") or "").strip())})
+    # prioridade para ficar com o código: já tinha esse código gravado > nome bate com o código > vem antes na lista
+    prio = lambda i: (not itens[i]["_tinha"], _slug_grupo(itens[i]["nome"]) != itens[i]["id"], i)  # noqa: E731
+    dono: dict[str, int] = {}
+    for i, g in enumerate(itens):
+        if g["id"] not in dono or prio(i) < prio(dono[g["id"]]):
+            dono[g["id"]] = i
+    usados = set(dono)
+    for i, g in enumerate(itens):
+        if dono[g["id"]] == i:
+            continue
+        base = _slug_grupo(g["nome"]) or "grupo"
+        novo, n = base, 2
+        while novo in usados:
+            novo, n = f"{base[:36]}-{n}", n + 1
+        usados.add(novo)
+        g["id"] = novo
+    return [{"id": g["id"], "nome": g["nome"], "dirigente": g["dirigente"]} for g in itens]
+
+
 @router.put("/config")
 async def salvar_config(request: Request):
     _, p = _contexto(request)
@@ -1426,9 +1482,7 @@ async def salvar_config(request: Request):
     if "meta_regular" in c:
         novo["meta_regular"] = _int(c["meta_regular"], 1, 2000)
     if "grupos" in c:
-        novo["grupos"] = [{"id": re.sub(r"[^a-z0-9-]", "", str(g.get("id") or R.normalizar(g.get("nome", "")).replace(" ", "-")))[:40] or f"g{i}",
-                           "nome": str(g.get("nome", ""))[:60], "dirigente": str(g.get("dirigente", ""))[:80]}
-                          for i, g in enumerate(c["grupos"] or []) if str(g.get("nome", "")).strip()][:40]
+        novo["grupos"] = grupos_unicos([g for g in (c["grupos"] or []) if isinstance(g, dict) and str(g.get("nome", "")).strip()][:40])
     if "pastas" in c:
         novo["pastas"] = [{"caminho": str(x.get("caminho", ""))[:150], "membros": [str(m) for m in (x.get("membros") or [])][:400]}
                           for x in (c["pastas"] or []) if str(x.get("caminho", "")).strip()][:60]
