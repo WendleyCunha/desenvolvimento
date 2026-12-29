@@ -389,6 +389,7 @@ def estado_nucleo() -> dict:
 # ══════════════════════════════════════════════════════════════════════════════
 COLECOES_TEOCRACIA = ("membros_v2", "relatorios_parque_alianca", "congregacoes", "anuncios",
                       "relatorios_lembretes", "relatorios_lembretes_envios",   # Secretário + app de Relatórios
+                      "secretaria_arquivos", "secretaria_arquivos_partes",     # arquivos da ficha (carta recebida)
                       "eventos", "cadastro_geral")                              # Passagens
 _teo = {"pronto": False, "trava": threading.Lock(), "erro": "", "falhou_em": 0.0, "copia": {}}
 

@@ -52,7 +52,7 @@ CAMPOS_SENSIVEIS = ["data_nascimento", "data_batismo", "telefone_emergencia"]
 CAMPOS_MEMBRO = ["nome_oficial", "categoria", "genero", "classe", "cargo", "status", "grupo", "data_nascimento",
                  "data_batismo", "telefone_emergencia", "surdo", "cego", "preso", "saiu_em", "saiu_motivo",
                  "inicio_chave", "mes_inicio", "observacao", "inativo_desde", "status_manual", "informado_publicador",
-                 "transferencia", "carta_recebida", "batismo_ok"]
+                 "transferencia", "carta_recebida", "carta_arquivos", "batismo_ok"]
 GENEROS = ["", "Masculino", "Feminino"]
 CLASSES = ["", "Outras ovelhas", "Ungido"]
 CARGOS = ["Ancião", "Servo ministerial", "Pioneiro regular", "Pioneiro especial", "Missionário em campo"]
@@ -572,6 +572,8 @@ def _membro_saida(mid: str, m: dict, p: dict, part: set[str], atual: str) -> dic
     for c, nv in (p.get("campos_nivel") or {}).items():   # governança: campo Oculto não sai do servidor
         if nv == "oculto" and c not in ("nome_oficial",):
             out.pop(c, None)
+            if c == "carta_recebida":
+                out.pop("carta_arquivos", None)   # os arquivos da carta seguem o campo da carta
     out.update(id=mid, nome_oficial=m.get("nome_oficial") or mid, regular=R.eh_regular(m), cargo=R.cargos(m),
                situacao=R.situacao_tela(m, part, atual), situacao_s1=R.situacao(m, part, atual),
                situacao_anterior=R.situacao(m, part, R.somar(atual, -1)),
@@ -907,6 +909,59 @@ async def editar_membro(mid: str, request: Request):
     return {"ok": True, "id": mid}
 
 
+# ── CARTA DE APRESENTAÇÃO RECEBIDA: além do texto, ARQUIVOS (PDF, foto, DOCX, HTML…) — secretaria_arquivos.py ──
+def _ids_da_pessoa(mid: str) -> set[str]:
+    m = (BASE.membros or {}).get(mid) or {}
+    return {mid, *[str(x) for x in (m.get("nomes_anteriores") or []) if x]}
+
+
+@router.post("/membros/{mid}/carta-arquivo")
+async def carta_arquivo_subir(mid: str, request: Request):
+    u, p = _contexto(request)
+    _exigir(p, "membros", "editar membros")
+    c = await request.json()
+    BASE.atualizar()
+    if mid not in (BASE.membros or {}):
+        raise HTTPException(404, "Membro não encontrado.")
+    governanca.aplicar_campos(p, MOD, {"carta_recebida": ""}, {"carta_recebida": "arquivo"})
+    import secretaria_arquivos as SA
+    lista = list(BASE.membros[mid].get("carta_arquivos") or [])
+    if len(lista) >= SA.MAX_POR_MEMBRO:
+        raise HTTPException(400, f"No máximo {SA.MAX_POR_MEMBRO} arquivos na carta. Remova algum antes.")
+    arq, texto = SA.salvar(c.get("dados"), c.get("nome"), mid, u["login"])
+    lista.append(arq)
+    BASE.gravar_membro(mid, {"carta_arquivos": lista, "atualizado_por": u["login"], "atualizado_em": _agora()})
+    return {"ok": True, "arquivo": arq, "arquivos": lista, "texto": texto}
+
+
+@router.get("/membros/{mid}/carta-arquivo/{aid}")
+def carta_arquivo_abrir(mid: str, aid: str, request: Request, baixar: int = 0):
+    u, p = _contexto(request)
+    BASE.atualizar()
+    if mid not in (BASE.membros or {}) or not any(a.get("id") == aid for a in BASE.membros[mid].get("carta_arquivos") or []):
+        raise HTTPException(404, "Arquivo não encontrado.")
+    if (p.get("campos_nivel") or {}).get("carta_recebida") == "oculto":
+        raise HTTPException(403, "Sem permissão para ver a carta recebida.")
+    import secretaria_arquivos as SA
+    return SA.abrir(aid, _ids_da_pessoa(mid), bool(baixar))
+
+
+@router.delete("/membros/{mid}/carta-arquivo/{aid}")
+def carta_arquivo_remover(mid: str, aid: str, request: Request):
+    u, p = _contexto(request)
+    _exigir(p, "membros", "editar membros")
+    BASE.atualizar()
+    lista = list(((BASE.membros or {}).get(mid) or {}).get("carta_arquivos") or [])
+    if not any(a.get("id") == aid for a in lista):
+        raise HTTPException(404, "Arquivo não encontrado.")
+    governanca.aplicar_campos(p, MOD, {"carta_recebida": "arquivo"}, {"carta_recebida": ""})   # tirar = apagar o valor
+    import secretaria_arquivos as SA
+    SA.apagar([aid])
+    lista = [a for a in lista if a.get("id") != aid]
+    BASE.gravar_membro(mid, {"carta_arquivos": lista, "atualizado_por": u["login"], "atualizado_em": _agora()})
+    return {"ok": True, "arquivos": lista}
+
+
 @router.post("/membros-grupo")
 async def mover_grupo(request: Request):
     """Troca o grupo de campo de várias fichas de uma vez (marcar na lista → Mover para o grupo…).
@@ -1024,6 +1079,10 @@ def _apagar_tudo_de(mid: str) -> dict:
         LB._esquecer()
     except Exception:   # sem lembretes configurados: segue
         pass
+    arqs = [a.get("id") for i in ids for a in (((BASE.membros or {}).get(i) or exc.get(i) or ren.get(i) or {}).get("carta_arquivos") or [])]
+    if arqs:   # os arquivos da carta recebida também saem do banco
+        import secretaria_arquivos as SA
+        SA.apagar(arqs)
     for i in range(0, len(refs), 400):   # o Firestore aceita até 500 operações por lote
         lote = _db().batch()
         for ref in refs[i:i + 400]:
