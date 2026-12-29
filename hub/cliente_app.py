@@ -268,7 +268,8 @@ def service_worker():
 @router.get("/api/cliente/info")
 def info():
     c = cfg_app()
-    return {"ativo": bool(c.get("ativo")), "empresa": c.get("empresa"), "exigir_palavra": c["exigir_palavra"]}
+    return {"ativo": bool(c.get("ativo")), "empresa": c.get("empresa"), "exigir_palavra": c["exigir_palavra"],
+            "marca": acesso.marca_empresa()}   # o logo DESTA empresa (o app do cliente não usa o W da principal)
 
 
 @router.post("/api/cliente/entrar")

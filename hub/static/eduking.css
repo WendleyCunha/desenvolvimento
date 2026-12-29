@@ -71,9 +71,10 @@ html[data-eduking][data-claro] .vidro{box-shadow:var(--sombra),inset 0 1px 0 rgb
 html[data-eduking] .vidro-borda-viva::after,html[data-eduking] .luz::after{display:none!important}
 html[data-eduking][data-leve] .vidro{background:var(--leve-vidro)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
-/* ═════════ 5. MARCA (átomo W) → a "bolinha" dourada que gira ═════════ */
+/* ═════════ 5. MARCA (átomo W) → a "bolinha" dourada que gira ═════════
+   O LOGO DA EMPRESA (.atomo.marca) nunca ganha moldura: ele aparece igual em todo lugar (Configurações → Aparência). */
 html[data-eduking] .atomo .halo,html[data-eduking] .atomo .anel{display:none!important}
-html[data-eduking] .atomo{border-radius:50%;background:conic-gradient(from 0deg,#f0cb4e,#fff6cf,#d2ae34,#1a1a1a,#f0cb4e);
+html[data-eduking] .atomo:not(.marca){border-radius:50%;background:conic-gradient(from 0deg,#f0cb4e,#fff6cf,#d2ae34,#1a1a1a,#f0cb4e);
   box-shadow:0 0 0 3px rgba(240,203,78,.18),0 10px 30px -6px rgba(240,203,78,.6);animation:edkGira 9s linear infinite}
 html[data-eduking] .atomo .nucleo{inset:10%!important;background:#0b0b0d!important;box-shadow:none!important;animation:edkGira 9s linear infinite reverse!important}
 html[data-eduking] .atomo .nucleo b{color:#f0cb4e!important;mix-blend-mode:normal!important;opacity:1!important;text-shadow:none!important;font-family:var(--titulo)!important;font-size:calc(var(--s) * .36)!important}
@@ -211,6 +212,10 @@ html[data-eduking] .hub-casca .edk-bolinha{display:grid;position:fixed;top:14px;
   animation:edkGira 9s linear infinite;transition:transform .3s var(--mola)}
 html[data-eduking] .hub-casca .edk-bolinha span{width:38px;height:38px;border-radius:50%;background:#0b0b0d;display:grid;place-items:center;font:800 17px var(--titulo);color:#f0cb4e;animation:edkGira 9s linear infinite reverse}
 html[data-eduking] .hub-casca .edk-bolinha:hover{transform:scale(1.1)}
+/* com o logo da empresa a bolinha É o logo: sem anel girando por fora, sem miniatura dentro */
+html[data-eduking] .hub-casca .edk-bolinha.com-logo{background:none;box-shadow:none;animation:none;border-radius:0;width:50px;height:50px}
+html[data-eduking] .hub-casca .edk-bolinha.com-logo .edk-logo{display:block;width:100%;height:100%;animation:none;background:none;border-radius:0}
+html[data-eduking] .hub-casca .edk-bolinha .edk-logo svg{display:block;width:100%;height:100%;overflow:visible}
 html[data-eduking] .hub-casca .app.sis-aberto~.edk-bolinha,html[data-eduking] .hub-casca .edk-bolinha.aberta{animation-duration:2.5s}
 @keyframes edkGira{to{transform:rotate(360deg)}}
 
@@ -231,7 +236,7 @@ html[data-eduking] .hub-casca .veu{display:block!important;position:fixed;inset:
 html[data-eduking][data-claro] .hub-casca .veu{background:rgba(0,0,0,.15)}
 html[data-eduking] .hub-casca .app.sis-aberto .veu{opacity:1;pointer-events:auto}
 html[data-eduking] .hub-casca .sb-topo{position:absolute;top:22px;left:80px;right:18px;padding:0}
-html[data-eduking] .hub-casca .sb-topo .atomo{display:none}
+html[data-eduking] .hub-casca .sb-topo .atomo,html[data-eduking] .hub-casca .sb-topo .sb-logo{display:none}   /* a bolinha já é o logo */
 html[data-eduking] .hub-casca .marca-txt{display:block!important}
 html[data-eduking] .hub-casca .marca-txt b{font:800 22px var(--titulo)}
 html[data-eduking] .hub-casca .marca-txt b i{font-style:normal;color:var(--edk-texto-ouro)}

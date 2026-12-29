@@ -329,7 +329,7 @@ def ver_pesquisa(tk: str):
     rid = hashlib.sha256(tk.encode()).hexdigest()[:24]
     titulo = {"compra": "Como foi a sua compra?", "atendimento": "Como foi o seu atendimento?", "entrega": "Como foi a entrega?"}.get(d["t"], "Sua opinião")
     return {"tipo": d["t"], "titulo": titulo, "empresa": _empresa() or "nossa loja", "pedido": d.get("p"),
-            "respondida": rid in respostas()}
+            "respondida": rid in respostas(), "marca": acesso.marca_empresa()}
 
 
 @router.post("/api/pesquisa/{tk}")

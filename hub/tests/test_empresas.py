@@ -214,3 +214,26 @@ def test_estado_em_memoria_e_cookies_separados_por_empresa():
     assert cliente_app._ck() == "cli_sessao" and wrouter._ck() == "hub_motorista"
     wrouter.GPS.clear()
     promocoes._EST["vapid"] = None
+
+
+def test_logo_e_da_empresa_nunca_da_principal(hub):
+    """Logo (Configurações → Aparência): cada empresa tem o seu; empresa nova nasce com as iniciais DELA."""
+    assert acesso.iniciais_do_nome("Loja Bela Vista") == "LBV"
+    assert acesso.iniciais_do_nome("KingStar Colchões Ltda") == "KC"
+    assert acesso.iniciais_do_nome("Casa de Pães") == "CP"
+    chefe = entrar(hub(), "chefe", "senha-forte")
+    assert chefe.get("/api/marca").json()["iniciais"] == ""          # principal sem logo = o W original
+    r = chefe.post("/api/super/empresas", json={"nome": "Loja Exemplo", "admin": {"login": "joao", "nome": "João", "senha": "123456"}})
+    eid = r.json()["empresa"]["id"]
+    joao = entrar(hub(), "joao", "123456")
+    m = joao.get("/api/marca").json()
+    assert m == {"empresa": eid, "iniciais": "LE", "estilo": "vidro", "escolhido": False}   # o padrão é o DELA, não o W
+    assert joao.put("/api/marca", json={"iniciais": "lx", "estilo": "neon"}).json()["iniciais"] == "LX"
+    assert joao.get("/api/marca").json() == {"empresa": eid, "iniciais": "LX", "estilo": "neon", "escolhido": True}
+    assert chefe.get("/api/marca").json()["iniciais"] == ""          # a principal não muda
+    assert chefe.put("/api/marca", json={"iniciais": "W", "estilo": "ouro"}).json()["estilo"] == "ouro"
+    assert joao.get("/api/marca").json()["iniciais"] == "LX"         # e a loja não muda com a principal
+    voltar = joao.put("/api/marca", json={"iniciais": "", "estilo": "vidro"}).json()
+    assert voltar["iniciais"] == "LE" and voltar["escolhido"] is False   # "Voltar ao padrão" = iniciais da empresa
+    with banco.usar_empresa(eid):                                   # o app do cliente e a pesquisa recebem o mesmo logo
+        assert acesso.marca_empresa()["iniciais"] == "LE"

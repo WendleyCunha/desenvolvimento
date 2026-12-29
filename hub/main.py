@@ -636,21 +636,21 @@ def api_modulos(request: Request):
 
 
 # LOGO DA EMPRESA: iniciais + estilo (Configurações → Aparência). O desenho é feito na tela (Aurora.marca).
-ESTILOS_LOGO = {"vidro", "grafite", "ouro", "aurora", "oceano", "esmeralda", "coral", "neon"}
+# Fonte única: acesso.marca_empresa() — a mesma resposta para o hub e para os apps públicos (cliente, pesquisa…).
+ESTILOS_LOGO = acesso.ESTILOS_LOGO
 
 
 @app.get("/api/marca")
 def api_marca(request: Request):
     acesso.exigir_usuario(request)
-    m = (acesso.EMPRESAS.obter(banco.empresa_atual()) or {}).get("marca") or {}
-    return JSONResponse({"iniciais": m.get("iniciais") or "", "estilo": m.get("estilo") or "vidro"}, headers=SEM_CACHE)
+    return JSONResponse(acesso.marca_empresa(), headers=SEM_CACHE)
 
 
 @app.put("/api/marca")
 async def api_marca_salvar(request: Request):
     acesso.exigir_admin(request)
     c = await request.json()
-    ini = re.sub(r"[^A-Z0-9&]", "", unicodedata.normalize("NFD", str(c.get("iniciais") or "")).encode("ascii", "ignore").decode().upper())[:3]
+    ini = acesso.limpar_iniciais(c.get("iniciais"))
     est = c.get("estilo") if c.get("estilo") in ESTILOS_LOGO else "vidro"
     eid = banco.empresa_atual()
     e = dict(acesso.EMPRESAS.obter(eid) or {})
@@ -660,7 +660,7 @@ async def api_marca_salvar(request: Request):
         if e.get("nome") == "Empresa principal":
             e.pop("nome", None)
     acesso.EMPRESAS.salvar(eid, e)
-    return {"iniciais": ini, "estilo": est}
+    return acesso.marca_empresa(eid)
 
 
 @app.get("/m/{slug}")

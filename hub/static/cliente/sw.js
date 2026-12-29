@@ -3,8 +3,8 @@
    Os dados do cliente NÃO passam por aqui: o próprio app guarda o último
    carregamento e a fila de envios no aparelho (localStorage) e reenvia
    sozinho quando a internet volta. Escopo: só /cliente/. */
-const CACHE = "wd-cli-v9";
-const CASCA = ["/cliente/", "/static/aurora.css?v=9", "/static/claro.css?v=1", "/static/retro.css?v=1", "/static/eduking.css?v=1", "/static/aurora.js?v=10",
+const CACHE = "wd-cli-v10";
+const CASCA = ["/cliente/", "/static/aurora.css?v=10", "/static/claro.css?v=1", "/static/retro.css?v=1", "/static/eduking.css?v=3", "/static/aurora.js?v=11",
   "/static/app/icone-192.png?v=2", "/static/app/icone-512.png?v=2", "/static/app/icone-180.png?v=2"];
 
 self.addEventListener("install", (e) => {

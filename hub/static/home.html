@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/claro.css?v=1">
 <link rel="stylesheet" href="/static/retro.css?v=1">
-<link rel="stylesheet" href="/static/eduking.css?v=2">
+<link rel="stylesheet" href="/static/eduking.css?v=3">
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
  home.html — Wendley Desenvolvimento · Hub (Menu Túnel) · v2 "Aurora Glass"
@@ -570,7 +570,7 @@ html[data-eduking] .hub-casca .app.mm .edk-bolinha,html[data-eduking] .hub-casca
             </div>
             <div class="holo" aria-hidden="true">
               <div class="halo"></div>
-              <img class="holo-marca" src="/static/app/marca.svg" alt="" data-marca-hub>
+              <img class="holo-marca" src="/static/app/marca.svg" alt="" data-marca data-marca-hub>
             </div>
           </section>
 
@@ -606,16 +606,19 @@ html[data-eduking] .hub-casca .app.mm .edk-bolinha,html[data-eduking] .hub-casca
 
 <div class="aviso vidro" id="aviso" role="status" aria-live="polite"></div>
 
-<script src="/static/aurora.js?v=10"></script>
+<script src="/static/aurora.js?v=11"></script>
 <script>
-/* logo da empresa (iniciais, Configurações → Aparência): menu lateral, destaque do início, bolinha e ícone da aba */
+/* logo da empresa (Configurações → Aparência): menu lateral, destaque do início, bolinha e ícone da aba.
+   Tudo sai do MESMO desenho (Aurora.marca.desenho): o logo da empresa, ou o W original na principal sem logo. */
 (function () {
   function pintarMarca() {
-    var M = window.Aurora && Aurora.marca, m = M && M.ler(), lg = document.getElementById("sbLogo");
-    if (lg) { lg.hidden = !m; lg.innerHTML = m ? M.svg(m.iniciais, m.estilo, "sbl" + Date.now()) : ""; }
-    var h = document.querySelector("[data-marca-hub]"); if (h) h.src = m ? Aurora.ATOMO_SVG : "/static/app/marca.svg";
-    var b = document.querySelector("#edkBolinha span"); if (b) b.textContent = m ? m.iniciais : "W";
-    var ic = document.querySelector('link[rel="icon"]'); if (ic && m) ic.href = Aurora.ATOMO_SVG;
+    var M = window.Aurora && Aurora.marca; if (!M) return;
+    var m = M.ler(), lg = document.getElementById("sbLogo");
+    if (lg) { lg.hidden = false; lg.innerHTML = M.desenho("sbl" + Date.now()); }
+    var h = document.querySelector("[data-marca-hub]"); if (h) h.src = Aurora.ATOMO_SVG;
+    var b = document.getElementById("edkBolinha");
+    if (b) { b.classList.add("com-logo"); b.innerHTML = '<span class="edk-logo">' + M.desenho("edk" + Date.now()) + '</span>'; b.setAttribute("aria-label", "Abrir os sistemas" + (m ? " — " + m.iniciais : "")); }
+    document.querySelectorAll('link[rel="icon"]').forEach(function (ic) { ic.type = "image/svg+xml"; ic.href = Aurora.ATOMO_SVG; });
   }
   addEventListener("wd-marca", pintarMarca);
   pintarMarca();
