@@ -1,12 +1,12 @@
 @import url("/static/claro.css?v=1");
 @import url("/static/retro.css?v=1");
-@import url("/static/eduking.css?v=1");
+@import url("/static/eduking.css?v=3");
 /* ═══════════════════════════════════════════════════════════════════════════
    aurora.css — Kit visual "Aurora Glass" · Wendley Desenvolvimento
    ───────────────────────────────────────────────────────────────────────────
    O padrão visual de TODOS os módulos do hub. Em cada módulo:
-     <link rel="stylesheet" href="/static/aurora.css?v=9">
-     <script src="/static/aurora.js?v=10"></script>
+     <link rel="stylesheet" href="/static/aurora.css?v=10">
+     <script src="/static/aurora.js?v=11"></script>
 
    Recursos:
      Glassmorphism (vidro fosco)  → .vidro            backdrop-filter: blur + saturate

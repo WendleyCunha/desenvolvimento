@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/aurora.css?v=9">
+<link rel="stylesheet" href="/static/aurora.css?v=10">
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
  configuracoes.html — a engrenagem do hub
@@ -207,7 +207,7 @@ select.nv-sel{border-radius:8px;padding:3px 6px;font-size:.74rem;background:tran
   <main class="conteudo" id="conteudo"></main>
 </div>
 
-<script src="/static/aurora.js?v=10"></script>
+<script src="/static/aurora.js?v=11"></script>
 <script>
 (() => {
 "use strict";
@@ -327,6 +327,8 @@ async function logoEmpresa() {
   try { atual = await api("/api/marca"); } catch (_) {}
   ini.value = atual.iniciais || "";
   let estilo = atual.estilo || "vidro", n = 0;
+  const principal = !atual.empresa || atual.empresa === "principal";   // empresa nova: o padrão são as iniciais DELA, não o W
+  if (!principal) elC.querySelector("#lgW").textContent = "Voltar ao padrão";
   const pintar = () => {
     const L = M.limpar(ini.value) || "W";
     prev.innerHTML = M.svg(L, estilo, "lgp" + (++n));
@@ -341,7 +343,8 @@ async function logoEmpresa() {
     catch (e) { A.toast(e.message, [], { cor: "var(--rosa)" }); }
   };
   elC.querySelector("#lgW").onclick = async () => {
-    try { await api("/api/marca", { method: "PUT", body: { iniciais: "", estilo: "vidro" } }); M.aplicar(null); ini.value = ""; pintar(); A.toast("Voltou ao W.", [], { cor: "var(--ciano)" }); }
+    try { const r = await api("/api/marca", { method: "PUT", body: { iniciais: "", estilo: "vidro" } }); M.aplicar(r); ini.value = r.iniciais || ""; estilo = r.estilo || "vidro"; pintar();
+      A.toast(principal ? "Voltou ao W." : "Voltou ao logo padrão (iniciais da empresa).", [], { cor: "var(--ciano)" }); }
     catch (e) { A.toast(e.message, [], { cor: "var(--rosa)" }); }
   };
 }

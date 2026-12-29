@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/aurora.css?v=9">
+<link rel="stylesheet" href="/static/aurora.css?v=10">
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
  static/cliente/index.html — APP DO CLIENTE (servido em /cliente/)
@@ -218,7 +218,7 @@ html[data-claro] .pref.off small{color:#be123c}
 <body>
 <div class="app" id="app"><div class="carregando"><span id="logo0"></span></div></div>
 
-<script src="/static/aurora.js?v=10"></script>
+<script src="/static/aurora.js?v=11"></script>
 <script src="/static/chatfmt.js?v=1"></script>
 <script src="/static/vendor/qrcode.js" defer></script>
 <script>
@@ -236,6 +236,9 @@ const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 A.fundo();
 document.querySelector('link[rel="icon"]').href = A.ATOMO_SVG;
 { const l = $("#logo0"); if (l) l.outerHTML = A.atomo(72); }
+/* o logo é o DESTA empresa (vem com /api/cliente/info) — nunca o W da principal */
+(async () => { try { const c = JSON.parse(localStorage.getItem("cli.info") || "null"); if (c && c.marca) A.marca.aplicar(c.marca, false); } catch (_) {}
+  try { const r = await fetch("/api/cliente/info", { credentials: "same-origin", cache: "no-store" }); if (r.ok) { const i = await r.json(); if (i && i.marca) A.marca.aplicar(i.marca, false); } } catch (_) {} })();
 const ICO = { chat: svg("mensagem"), caixa: svg("caixa"), lista: svg("lista"), enviar: svg("seta"), voltar: svg("voltar"), cal: svg("calendario"),
   escudo: svg("escudo"), sair: svg("sair"), estrela: svg("estrela"), sino: svg("sino"), mais: svg("mais"), onda: svg("onda"), atencao: svg("atencao"), relogio: svg("relogio") };
 const SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];

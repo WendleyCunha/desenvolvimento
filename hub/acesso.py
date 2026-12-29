@@ -625,6 +625,42 @@ async def admin_permissao(request: Request):
 
 
 # ── super ADM: empresas ("Duplicar sistema") ────────────────────────────────
+# ══════ LOGO DA EMPRESA (Configurações → Aparência) — a fonte única do logo, para o hub e os apps públicos ══════
+ESTILOS_LOGO = {"vidro", "grafite", "ouro", "aurora", "oceano", "esmeralda", "coral", "neon"}
+_PALAVRAS_MIUDAS = {"DE", "DA", "DO", "DAS", "DOS", "E", "A", "O", "LTDA", "ME", "EIRELI", "SA"}
+
+
+def limpar_iniciais(t) -> str:
+    import unicodedata
+    return re.sub(r"[^A-Z0-9&]", "", unicodedata.normalize("NFD", str(t or "")).encode("ascii", "ignore").decode().upper())[:3]
+
+
+def iniciais_do_nome(nome) -> str:
+    """'Loja Bela Vista' → 'LBV' · 'KingStar Colchões' → 'KC' · 'Atelier' → 'A' (sem 'de', 'da', 'Ltda'…)."""
+    import unicodedata
+    txt = unicodedata.normalize("NFD", str(nome or "")).encode("ascii", "ignore").decode().upper()
+    ps = [w for w in re.split(r"[^A-Z0-9&]+", txt) if w and w not in _PALAVRAS_MIUDAS]
+    return "".join(w[0] for w in ps)[:3]
+
+
+def marca_empresa(eid: str | None = None) -> dict:
+    """O logo da empresa: as iniciais e o estilo escolhidos em Configurações. Empresa nova que ainda não
+    escolheu nasce com o logo DELA (as iniciais do nome, estilo Vidro) — nunca com o W da principal.
+    {"iniciais": "" } só na principal sem logo escolhido = o W original do hub."""
+    eid = eid or banco.empresa_atual()
+    try:
+        e = EMPRESAS.obter(eid) or {}
+    except Exception:  # noqa: BLE001
+        e = {}
+    m = e.get("marca") or {}
+    ini = limpar_iniciais(m.get("iniciais"))
+    est = m.get("estilo") if m.get("estilo") in ESTILOS_LOGO else "vidro"
+    escolhido = bool(ini)
+    if not ini and eid != banco.PRINCIPAL:
+        ini = iniciais_do_nome(e.get("nome") or eid) or limpar_iniciais(eid) or "E"
+    return {"empresa": eid, "iniciais": ini, "estilo": est, "escolhido": escolhido}
+
+
 def _empresa_publica(eid: str, e: dict) -> dict:
     us = [u for u in USUARIOS.todos().values() if empresa_de(u) == eid] if banco.configurado() else []
     pre = banco.prefixo_publico(eid)

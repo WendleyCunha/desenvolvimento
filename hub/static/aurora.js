@@ -272,25 +272,40 @@
 <rect x="10.75" y="8.75" width="98.5" height="98.5" rx="27.3" fill="none" stroke="${e.borda}" stroke-width="1.5"/>
 <text x="60" y="${58 + fs * 0.36}" text-anchor="middle" font-family="'Space Grotesk','Inter',system-ui,sans-serif" font-weight="700" font-size="${fs}" letter-spacing="${ls}" fill="url(#IDl)" filter="url(#${e.brilho ? "IDg" : "IDf"})">${esc(L)}</text></svg>`.replace(/ID/g, id);
   }
-  const lerMarca = () => { try { const m = JSON.parse(localStorage.getItem("wd.marca") || "null"); return m && m.iniciais ? m : null; } catch (_) { return null; } };
+  /* FONTE ÚNICA DO LOGO: a resposta de /api/marca (a empresa de quem está logado) ou, nos apps públicos,
+     a que vem junto da página (Aurora.marca.aplicar(info.marca, false)). Tudo o que mostra a marca —
+     .atomo.marca, img[data-marca], ícone da aba, e quem ouve "wd-marca" — desenha a partir daqui.
+     Sem logo escolhido: a principal usa o W original; empresa nova já chega com as iniciais dela. */
+  const _normMarca = (m) => (m && limparIniciais(m.iniciais) ? { empresa: m.empresa || "", iniciais: limparIniciais(m.iniciais), estilo: ESTILOS_LOGO[m.estilo] ? m.estilo : "vidro" } : null);
+  let _marcaMem;   // undefined = ainda não veio do servidor nesta página → vale o que o navegador guardou
+  const lerMarca = () => { if (_marcaMem !== undefined) return _marcaMem; try { return _normMarca(JSON.parse(localStorage.getItem("wd.marca") || "null")); } catch (_) { return null; } };
   const svgDaMarca = (id) => { const m = lerMarca(); return m ? LOGO_SVG(m.iniciais, m.estilo, id) : MARCA_SVG(id); };
   const atomo = (px = 44) => `<span class="atomo marca" style="--s:${px}px" aria-hidden="true">${svgDaMarca("wm" + (++_marcaN))}</span>`;
   let ATOMO_SVG = "data:image/svg+xml," + encodeURIComponent(svgDaMarca("f"));
-  /** troca o W pelo logo da empresa em tudo o que já está na tela (e no ícone da aba) */
+  /** o ícone da aba é sempre o logo da empresa (todas as telas e módulos, não só as que já se atualizaram) */
+  function pintarIconeAba() {
+    document.querySelectorAll('link[rel="icon"],link[rel="shortcut icon"]').forEach((ic) => { ic.type = "image/svg+xml"; ic.href = ATOMO_SVG; });
+  }
+  /** troca a marca em tudo o que já está na tela (e no ícone da aba). gravar=false: só nesta página (apps públicos) */
   function aplicarMarca(m, gravar = true) {
-    if (gravar) { try { if (m && m.iniciais) localStorage.setItem("wd.marca", JSON.stringify({ iniciais: m.iniciais, estilo: m.estilo || "vidro" })); else localStorage.removeItem("wd.marca"); } catch (_) {} }
+    m = _normMarca(m);
+    _marcaMem = m;
+    if (gravar) { try { if (m) localStorage.setItem("wd.marca", JSON.stringify(m)); else localStorage.removeItem("wd.marca"); } catch (_) {} }
     ATOMO_SVG = "data:image/svg+xml," + encodeURIComponent(svgDaMarca("f"));
     if (window.Aurora) window.Aurora.ATOMO_SVG = ATOMO_SVG;
     document.querySelectorAll(".atomo.marca").forEach((el) => { el.innerHTML = svgDaMarca("wm" + (++_marcaN)); });
     document.querySelectorAll("img[data-marca]").forEach((im) => { im.src = ATOMO_SVG; });
-    const ic = document.querySelector('link[rel="icon"]'); if (ic && (/marca\.svg/.test(ic.href) || ic.href.startsWith("data:image/svg"))) ic.href = ATOMO_SVG;
-    dispatchEvent(new CustomEvent("wd-marca", { detail: m || null }));
+    pintarIconeAba();
+    dispatchEvent(new CustomEvent("wd-marca", { detail: m }));
   }
   const marca = { ESTILOS: ESTILOS_LOGO, svg: LOGO_SVG, limpar: limparIniciais, ler: lerMarca, aplicar: aplicarMarca,
+    /** o desenho da marca atual (logo da empresa ou o W original), pronto para pôr em qualquer lugar */
+    desenho: (id) => svgDaMarca(id || "wd" + (++_marcaN)),
     async carregar() { try { const r = await fetch("/api/marca", { credentials: "same-origin", cache: "no-store" }); if (!r.ok) return; const m = await r.json();
-      const atual = lerMarca(); if (JSON.stringify(atual) !== JSON.stringify(m && m.iniciais ? { iniciais: m.iniciais, estilo: m.estilo || "vidro" } : null)) aplicarMarca(m); } catch (_) {} } };
+      if (JSON.stringify(_normMarca(m)) !== JSON.stringify(lerMarca()) || _marcaMem === undefined) aplicarMarca(m); } catch (_) {} } };
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", pintarIconeAba, { once: true }); else pintarIconeAba();
   if (!/\/(cliente|motorista|relatorios|entrega|atendimento|pesquisa)(\/|$)/.test(location.pathname)) setTimeout(() => marca.carregar(), 0);
-  addEventListener("storage", (e) => { if (e.key === "wd.marca") aplicarMarca(lerMarca(), false); });   // outra aba/janela do hub trocou o logo
+  addEventListener("storage", (e) => { if (e.key === "wd.marca") { _marcaMem = undefined; aplicarMarca(lerMarca(), false); } });   // outra aba/janela do hub trocou o logo
 
   /* ══════ FUNDO ══════ */
   function fundo() {
