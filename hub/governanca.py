@@ -59,6 +59,8 @@ ABAS: dict[str, dict] = {
                 "observacao": "Observações da ficha", "surdo": "S-10: surdo", "cego": "S-10: cego", "preso": "S-10: preso",
                 "carta_recebida": "Carta de apresentação recebida"},
                 "rotas": [
+                _r("POST", f"{S}/membros/*/carta-arquivo", "editar"), _r("GET", f"{S}/membros/*/carta-arquivo/*", "ver"),
+                _r("DELETE", f"{S}/membros/*/carta-arquivo/*", "editar"),
                 _r("GET", f"{S}/membro/*", "ver"), _r("GET", f"{S}/lembretes/membros", "ver"), _r("POST", f"{S}/membros/*/status", "editar"),
                 _r("PUT", f"{S}/membros/*/transferencia", "editar"), _r("POST", f"{S}/membros/*/batismo-ok", "editar"),
                 _r("GET", f"{S}/pdf/transferencia/*", "ver"), _r("GET", f"{S}/carta/assinaturas", "ver"), _r("GET", f"{S}/contatos-emergencia", "ver"), _r("POST", f"{S}/membros", "incluir"),
