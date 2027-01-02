@@ -62,6 +62,25 @@ def manifesto():
     return r
 
 
+# APK do Android (android-relatorios/): é o próprio app Relatórios, em tela cheia, com as mesmas notificações.
+# Só da congregação principal (o endereço fica gravado dentro do APK).
+PACOTE_APK = "br.com.wendleyservice.relatorios"
+ASSINATURA_APK = "AD:D8:7F:DA:76:C8:EE:D5:D5:ED:8C:08:23:42:C9:FE:93:A2:F4:BC:6E:DB:E8:45:3B:40:01:AD:02:3D:19:7E"
+
+
+@router.get("/relatorios/Relatorios.apk", include_in_schema=False)
+def apk():
+    return FileResponse(PASTA / "Relatorios.apk", media_type="application/vnd.android.package-archive", filename="Relatorios.apk",
+                        headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/.well-known/assetlinks.json", include_in_schema=False)
+def assetlinks():
+    """Prova para o Android que o APK é deste site: sem isto aparece a barra de endereço no alto."""
+    return [{"relation": ["delegate_permission/common.handle_all_urls"],
+             "target": {"namespace": "android_app", "package_name": PACOTE_APK, "sha256_cert_fingerprints": [ASSINATURA_APK]}}]
+
+
 @router.get("/relatorios/sw.js", include_in_schema=False)
 def service_worker():
     return FileResponse(PASTA / "sw.js", media_type="application/javascript",

@@ -73,6 +73,75 @@ def normalizar(t) -> str:
     return " ".join(sem_acento(t).lower().split())
 
 
+_LIGA = {"de", "da", "do", "das", "dos", "e"}
+
+
+def _troca(a: str, b: str) -> int:
+    """Quantos erros de digitação separam duas palavras (letra a mais, a menos, trocada ou invertida: mirima × miriam = 1)."""
+    if abs(len(a) - len(b)) > 2:
+        return 9
+    ant2, ant = [], list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        at = [i]
+        for j, y in enumerate(b, 1):
+            v = min(ant[j] + 1, at[j - 1] + 1, ant[j - 1] + (x != y))
+            if i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                v = min(v, ant2[j - 2] + 1)
+            at.append(v)
+        ant2, ant = ant, at
+    return ant[-1]
+
+
+def _palavra_parecida(a: str, b: str) -> bool:
+    if a == b:
+        return True
+    menor = min(len(a), len(b))
+    if menor < 4 or (a[:-1] == b[:-1] and {a[-1], b[-1]} == {"a", "o"}):   # Paulo × Paula são pessoas diferentes
+        return False
+    return _troca(a, b) <= (2 if menor >= 8 else 1)
+
+
+def _nota_digitacao(entrada: list[str], oficial: list[str]) -> float:
+    """Parte das palavras enviadas que existe na ficha, tolerando erro de digitação. 0 se o primeiro nome não bate."""
+    if not entrada or not oficial or not _palavra_parecida(entrada[0], oficial[0]):
+        return 0.0
+    livres, n = oficial[1:], 1
+    for t in entrada[1:]:
+        x = next((o for o in livres if o == t), None) or next((o for o in livres if _palavra_parecida(t, o)), None)
+        if x:
+            livres.remove(x)
+            n += 1
+    return n / len(entrada)
+
+
+def _palavras(t) -> list[str]:
+    return [p for p in _norm_memo(str(t or "")).split() if p not in _LIGA]
+
+
+def achar_por_digitacao(nome_recebido, nomes) -> str | None:
+    """Nome + sobrenome com erro de digitação: só vale quando UMA única ficha serve (na dúvida fica na triagem)."""
+    ent = _palavras(nome_recebido)
+    if len(ent) < 2:
+        return None
+    achados = [o for o in nomes if _nota_digitacao(ent, _palavras(o)) == 1.0]
+    return achados[0] if len(achados) == 1 else None
+
+
+def sugestoes(nome_recebido, nomes, limite: int = 3) -> list[str]:
+    """Fichas mais parecidas com o nome enviado, da melhor para a pior (para a triagem oferecer com um toque)."""
+    ent, n = _palavras(nome_recebido), normalizar(nome_recebido)
+    if not ent:
+        return []
+    notas = []
+    for o in nomes:
+        of = _palavras(o)
+        bate = sum(1 for t in ent if any(_palavra_parecida(t, x) for x in of)) / len(ent)
+        nota = max(_nota_digitacao(ent, of) + 0.2, bate, SequenceMatcher(None, n, _norm_memo(o)).ratio())
+        if nota >= 0.6 or (nota >= 0.5 and _palavra_parecida(ent[0], of[0] if of else "")):
+            notas.append((-nota, o))
+    return [o for _, o in sorted(notas)[:limite]]
+
+
 def achar_membro(nome_recebido, nomes) -> str | None:
     """Mesmo algoritmo do Streamlit (utilitarios.normalizar_nome_no_banco),
     para os dois sistemas reconhecerem as mesmas pessoas."""
@@ -107,6 +176,12 @@ def achar_membro(nome_recebido, nomes) -> str | None:
         s = sm.ratio()
         if s > maior:
             maior, melhor = s, oficial
+    # [jan/2027] nome e sobrenome com erro de digitação ("Mirima Oliveira" → Miriam … Oliveira). Entra quando o método
+    # antigo não achou ninguém, ou achou só pelo primeiro nome (0,88).
+    if maior < 0.82 or maior == 0.88:
+        certo = achar_por_digitacao(nome_recebido, nomes)
+        if certo:
+            return certo
     return melhor if maior >= 0.82 else None
 
 
@@ -322,10 +397,11 @@ def classificar(membro: dict, rel: dict, limite: int = LIMITE_AUX_PADRAO) -> str
 
 
 def preparar(relatorios: list[dict], membros: dict[str, dict], limite: int = LIMITE_AUX_PADRAO,
-             cache_nome: dict | None = None) -> list[dict]:
+             cache_nome: dict | None = None, apelidos: dict | None = None) -> list[dict]:
     """Uma linha por relatório, já com mês, membro, categoria e duplicidade resolvidos.
     cache_nome: nome enviado → membro, guardado ENTRE chamadas (achar o nome é a parte cara;
-    quem chama zera quando a lista de membros muda)."""
+    quem chama zera quando a lista de membros muda).
+    apelidos: {nome enviado (normalizado): membro} que o secretário já vinculou na triagem."""
     nomes = list(membros.keys())
     cache_nome = {} if cache_nome is None else cache_nome
     linhas = []
@@ -337,7 +413,8 @@ def preparar(relatorios: list[dict], membros: dict[str, dict], limite: int = LIM
         if not mid:
             nome = str(r.get("nome", ""))
             if nome not in cache_nome:
-                cache_nome[nome] = achar_membro(nome, nomes)
+                mid = (apelidos or {}).get(normalizar(nome))
+                cache_nome[nome] = mid if mid in membros else achar_membro(nome, nomes)
             mid = cache_nome[nome]
         situacao = "SEM_MES" if not ch else ("IDENTIFICADO" if mid else "TRIAGEM")
         cat = classificar(membros[mid], r, limite) if mid else None

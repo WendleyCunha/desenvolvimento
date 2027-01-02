@@ -257,7 +257,8 @@ class _Base:
     def linhas(self) -> list[dict]:
         with self.trava:
             if self._linhas is None:
-                assin = tuple(sorted(self.membros or {}))
+                apel = self.apelidos()
+                assin = (tuple(sorted(self.membros or {})), tuple(sorted(apel.items())))
                 if getattr(self, "_assin_nomes", None) != assin:   # mudou a lista de membros → reconhece os nomes de novo
                     self._assin_nomes, self._cache_nome = assin, {}
                     for antigo, r in (getattr(self, "renomeados", None) or {}).items():   # relatório com o nome antigo → a ficha nova
@@ -267,8 +268,24 @@ class _Base:
                         if alvo in (self.membros or {}):
                             self._cache_nome[antigo] = alvo
                 self._linhas = R.preparar(list(self.rels.values()), self.membros or {}, self.config().get("limite_aux", 15),
-                                          cache_nome=self._cache_nome)
+                                          cache_nome=self._cache_nome, apelidos=apel)
             return self._linhas
+
+    def apelidos(self) -> dict[str, str]:
+        """Nomes escritos de outro jeito que o secretário já vinculou: {nome normalizado: ficha}."""
+        return {a: mid for mid, m in (self.membros or {}).items() for a in (m.get("nomes_enviados") or []) if a}
+
+    def aprender_nome(self, enviado: str, mid: str):
+        """Vinculou na triagem → o próximo relatório com esse nome já entra sozinho na ficha certa."""
+        n = R.normalizar(enviado)
+        if len(n.split()) < 2 or len(n) > 80 or n in {R.normalizar(x) for x in (self.membros or {})}:
+            return   # só o primeiro nome, ou nome igual ao de uma ficha: não dá para saber de quem é
+        for outro, m in list((self.membros or {}).items()):
+            if outro != mid and n in (m.get("nomes_enviados") or []):
+                self.gravar_membro(outro, {"nomes_enviados": [x for x in m["nomes_enviados"] if x != n]})
+        atuais = list(self.membros[mid].get("nomes_enviados") or [])
+        if n not in atuais:
+            self.gravar_membro(mid, {"nomes_enviados": (atuais + [n])[-20:]})
 
     def gravar_rel(self, rid: str, dados: dict, merge=True):
         ref = _db().collection(COL_REL).document(rid)
@@ -452,6 +469,9 @@ def membro_certo(nome: str) -> str | None:
         if R.normalizar(antigo) == n:
             alvo = r.get("renomeado_para")
             return alvo if alvo in membros else None
+    ap = BASE.apelidos().get(n)   # já vinculado pelo secretário na triagem
+    if ap in membros:
+        return ap
     tok = n.split()
     if len(tok) < 2:
         return None
@@ -647,7 +667,7 @@ def base(request: Request, mes: str = "", recarregar: int = 0):
         "opcoes": {"generos": GENEROS, "classes": CLASSES, "cargos": CARGOS, "categorias": R.CATEGORIAS},
         "membros": [_membro_saida(mid, m, p, part.get(mid, set()), ch) for mid, m in membros.items()],
         "relatorios": [_linha_saida(ln, p) for ln in do_mes if ln["situacao"] == "IDENTIFICADO"],
-        "triagem": [_linha_saida(ln, p) for ln in linhas if ln["situacao"] in ("TRIAGEM", "SEM_MES")],
+        "triagem": [{**_linha_saida(ln, p), "sugestoes": [] if ln["membro_id"] else R.sugestoes(ln["nome_enviado"], list(membros))} for ln in linhas if ln["situacao"] in ("TRIAGEM", "SEM_MES")],
         "pendencias": R.pendencias(ch, linhas, membros, part),
         "s1": R.s1(ch, linhas, membros, _media_fim(ch), part),
         "fechamento": fech,
@@ -759,7 +779,7 @@ async def editar_relatorio(rid: str, request: Request):
     if not atual:
         raise HTTPException(404, "Relatório não encontrado (pode ter sido excluído).")
     vincular = "membro_id" in c and c["membro_id"] != atual.get("membro_id")
-    _exigir(p, "triagem" if vincular and set(c) <= {"membro_id", "chave"} else "lancar", "alterar relatórios")
+    _exigir(p, "triagem" if vincular and set(c) <= {"membro_id", "chave", "aprender"} else "lancar", "alterar relatórios")
     novo: dict = {"atualizado_por": u["login"], "atualizado_em": _agora()}
     if "membro_id" in c:
         mid = str(c["membro_id"])
@@ -784,6 +804,11 @@ async def editar_relatorio(rid: str, request: Request):
         from google.cloud import firestore
         novo["categoria_mes"] = c["categoria_mes"] if c["categoria_mes"] in R.CATEGORIAS else firestore.DELETE_FIELD
     BASE.gravar_rel(rid, novo)
+    if c.get("aprender") and vincular:
+        try:   # aprender nunca atrapalha o vínculo, que já foi gravado
+            BASE.aprender_nome(str(atual.get("nome") or ""), novo["membro_id"])
+        except Exception:  # noqa: BLE001
+            pass
     if "categoria_mes" in novo and novo["categoria_mes"] not in R.CATEGORIAS:
         with BASE.trava:
             BASE.rels[rid].pop("categoria_mes", None)
