@@ -363,7 +363,7 @@ const iosNaoSafari = ios && /CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
    sozinhos e o Play Protect avisa "criado para uma versão mais antiga do Android". Pelo Chrome não há aviso. */
 const android = /Android/i.test(ua);
 const androidNaoChrome = android && !embutido && (/SamsungBrowser|MiuiBrowser|XiaoMi|OPR\/|EdgA|Firefox|HuaweiBrowser|HeyTapBrowser|YaBrowser|UCBrowser|VivoBrowser|Brave/i.test(ua) || !/Chrome\//.test(ua));
-const LINK_CHROME = "intent://" + location.host + window.HUB_BASE + "/relatorios/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent("https://play.google.com/store/apps/details?id=com.android.chrome") + ";end";
+const LINK_CHROME = "intent://" + location.host + window.HUB_BASE + "/relatorios/?instalar=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent("https://play.google.com/store/apps/details?id=com.android.chrome") + ";end";
 function mostrarPassos(html) {
   passos.hidden = false; passos.innerHTML = html;
   passos.classList.remove("pisca"); void passos.offsetWidth; passos.classList.add("pisca");
@@ -377,15 +377,18 @@ function mostrarPassos(html) {
 }
 const BT_COPIAR = '<button type="button" class="btn v" data-copiar style="width:100%;margin-top:10px">Copiar o link</button>';
 function passosManuais() {
+  if (embutido && android) return mostrarPassos("<b>Instale pelo Chrome.</b><br>O link abriu dentro de outro aplicativo, que não instala apps. Toque em <b>Abrir no Chrome</b> e depois em <b>Instalar</b>." +
+    '<a class="btn" href="' + LINK_CHROME + '" style="display:block;text-align:center;margin-top:10px">Abrir no Chrome</a>' + BT_COPIAR);
   if (embutido) return mostrarPassos("<b>Este navegador não instala apps.</b><br>Você abriu o link dentro de outro aplicativo. Copie o link e abra no <b>Chrome</b> (Android ou computador) ou no <b>Safari</b> (iPhone) — lá o botão instala na hora." + BT_COPIAR);
-  if (androidNaoChrome) return mostrarPassos("<b>Instale pelo Chrome.</b><br>Neste navegador o Android mostra um aviso de risco (falso alarme do Play Protect). Pelo <b>Chrome</b> instala direto, sem aviso." +
+  if (androidNaoChrome) return mostrarPassos("<b>Instale pelo Chrome.</b><br>Por este navegador o Android costuma bloquear a instalação. Toque em <b>Abrir no Chrome</b> e depois em <b>Instalar</b>." +
     '<a class="btn" href="' + LINK_CHROME + '" style="display:block;text-align:center;margin-top:10px">Abrir no Chrome</a>' + BT_COPIAR);
   if (iosNaoSafari) return mostrarPassos("<b>No iPhone, a instalação é pelo Safari.</b><br>Copie o link, abra no <b>Safari</b> e toque em <b>Compartilhar ⬆ → Adicionar à Tela de Início</b>." + BT_COPIAR);
   if (ios) return mostrarPassos("<b>No iPhone, pelo Safari:</b><ol><li>Toque em <b>Compartilhar</b> (o quadrado com a seta ⬆ embaixo da tela)</li><li>Role e toque em <b>Adicionar à Tela de Início</b></li><li>Toque em <b>Adicionar</b> — o ícone W aparece na sua tela</li></ol>");
   const pc = !/Android|Mobi/i.test(ua);
   mostrarPassos(pc
     ? "<b>No computador (Chrome ou Edge):</b><ol><li>Na barra de endereço, clique no ícone de <b>instalar</b> (um monitor com seta ⤓), à direita</li><li>Ou abra o menu <b>⋮</b> → <b>Transmitir, salvar e compartilhar</b> → <b>Instalar página como app</b></li><li>Confirme — o app Relatórios abre na própria janela</li></ol>"
-    : "<b>No Android (Chrome):</b><ol><li>Toque no menu <b>⋮</b> (canto de cima, à direita)</li><li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b></li><li>Confirme — o ícone W aparece na sua tela</li></ol>");
+    : "<b>O Chrome não liberou a instalação agora.</b><br>Se o app Relatórios já está no celular, abra pelo ícone dele. Se não está, toque abaixo para abrir a página direto no Chrome e instalar por lá." +
+      '<a class="btn" href="' + LINK_CHROME + '" style="display:block;text-align:center;margin-top:10px">Abrir no Chrome</a>');
 }
 /* Chrome/Edge (Android e computador) avisam "pode instalar" uns segundos depois de abrir (beforeinstallprompt).
    Esperamos esse aviso: com ele, o botão abre direto a janela "Instalar app" do navegador — um clique. */
@@ -393,32 +396,66 @@ const esperarPedido = (ms) => pedido ? Promise.resolve(pedido) : new Promise((ok
   const t = setTimeout(() => ok(pedido), ms);
   addEventListener("beforeinstallprompt", () => { clearTimeout(t); setTimeout(() => ok(pedido), 0); }, { once: true });
 });
-const instalaDireto = !ios && !embutido;   // Chrome, Edge, Samsung Internet e outros do Android/computador: tenta o 1 clique
+/* Android:
+   · Samsung Internet, navegador do WhatsApp etc.: o Android bloqueia ou falha → o botão já abre a página no Chrome.
+   · Chrome: só libera a instalação depois de 1 toque e uns 30 s de página aberta (regra do Chrome). O botão
+     espera essa liberação contando o tempo; antes desistia em 4 s e sobravam só as instruções. */
+const instalaDireto = !ios && !embutido && !androidNaoChrome;
+const ESPERA_ANDROID = 40;
+let esperando = false, cancelou = false;
+async function pedirInstalacao(p) {
+  pedido = null;
+  try {
+    await p.prompt();
+    const r = await p.userChoice;
+    if (r && r.outcome === "accepted") { if (popAberto) popAberto(); caixa.hidden = true; }
+    else { cancelou = true; if (popAberto) popAberto(); }          // tocou em "Cancelar": só fecha, sem instruções
+    return true;
+  } catch (_) { pedido = p; return false; }
+}
 $("#btInstalar").onclick = async () => {
-  if (instalaDireto) {
-    const bt = $("#btInstalar"), txt = bt.textContent;
-    if (!pedido) { bt.textContent = "Preparando…"; bt.disabled = true; }
-    const p = await esperarPedido(4000);
-    bt.textContent = txt; bt.disabled = false;
-    if (p) {
-      pedido = null;
-      try {
-        await p.prompt();
-        const r = await p.userChoice;
-        if (r && r.outcome === "accepted") { if (popAberto) popAberto(); caixa.hidden = true; }
-        else if (popAberto) popAberto();          // tocou em "Cancelar": só fecha, sem instruções
-        return;
-      } catch (_) {}
-    }
+  const bt = $("#btInstalar");
+  if (esperando) return;
+  if (android && !instalaDireto) {          // vai para o Chrome; se não abrir, mostra como fazer
+    location.href = LINK_CHROME;
+    setTimeout(() => { if (document.visibilityState === "visible") passosManuais(); }, 1800);
+    return;
   }
-  passosManuais();   // Safari/iPhone, navegador de dentro do WhatsApp etc.: lá não existe instalação em um clique
+  if (!instalaDireto) return passosManuais();   // iPhone e navegador de dentro de outro app: não existe instalação em um clique
+  if (pedido) { if (!(await pedirInstalacao(pedido))) { pedido = null; passosManuais(); } return; }
+  esperando = true; bt.disabled = true;
+  const seg = android && !cancelou ? ESPERA_ANDROID : 4;
+  let falta = seg;
+  const conta = () => { bt.textContent = seg > 4 ? `Preparando… ${falta} s` : "Preparando…"; };
+  conta();
+  if (seg > 4) { passos.hidden = false; passos.innerHTML = "O Chrome está liberando a instalação. <b>Deixe esta tela aberta</b>: o botão avisa quando estiver pronto."; }
+  const rel = setInterval(() => { if (falta > 1) { falta--; conta(); } }, 1000);
+  const p = await esperarPedido(seg * 1000);
+  clearInterval(rel); esperando = false; bt.disabled = false; bt.textContent = "Instalar";
+  if (!p) return passosManuais();
+  passos.hidden = true;
+  if (navigator.userActivation && !navigator.userActivation.isActive) {   // o toque já venceu: o navegador exige outro
+    bt.textContent = "Pronto! Toque para instalar"; return;
+  }
+  if (!(await pedirInstalacao(p))) bt.textContent = "Pronto! Toque para instalar";
 };
-/* popup ao abrir: no Chrome/Edge espera o navegador estar pronto para instalar (até 5 s); nos outros, mostra logo */
+/* popup:
+   · Chrome do Android: aparece quando a instalação JÁ está liberada → tocou em Instalar, instala. Não corta quem está digitando.
+     Quem veio de outro navegador pelo botão (?instalar=1) vê na hora.
+   · computador: espera o navegador até 5 s; iPhone e outros: aparece logo. */
+const veioInstalar = new URLSearchParams(location.search).get("instalar") === "1";
+function popupQuandoDer() {
+  const f = document.activeElement;
+  if ((f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) || document.querySelector(".veu")) return setTimeout(popupQuandoDer, 1500);
+  popupInstalar();
+}
 if (!instalado) {
-  if (instalaDireto) esperarPedido(5000).then(popupInstalar);
+  if (instalaDireto && android && !veioInstalar) { if (pedido) popupQuandoDer(); else addEventListener("beforeinstallprompt", () => setTimeout(popupQuandoDer, 0), { once: true }); }
+  else if (instalaDireto && !android) esperarPedido(5000).then(popupInstalar);
   else setTimeout(popupInstalar, 900);
 }
-if (embutido) $("#btInstalar").textContent = "Como instalar o app";
+if (android && !instalaDireto) $("#btInstalar").textContent = "Instalar pelo Chrome";
+else if (embutido) $("#btInstalar").textContent = "Como instalar o app";
 
 /* ═══ abas ═══ */
 let aba = location.hash === "#anuncios" ? "an" : "rel";
