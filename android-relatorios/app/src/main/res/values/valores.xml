@@ -3,5 +3,5 @@
     <string name="app">Relatórios</string>
     <string name="url" translatable="false">https://wendleyservice.onrender.com/relatorios/?app=1</string>
     <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://wendleyservice.onrender.com\"}}]</string>
-    <color name="fundo">#F6F1E6</color>
+    <color name="fundo">#FFFFFF</color>
 </resources>
