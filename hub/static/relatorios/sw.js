@@ -41,6 +41,8 @@ self.addEventListener("notificationclick", (e) => {
   recibo(e.notification.data && e.notification.data.id, "abriu");
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
     const w = ws.find((x) => x.url.startsWith(self.registration.scope));
-    return w ? w.focus() : self.clients.openWindow(url);
+    if (!w) return self.clients.openWindow(url);
+    /* aviso de designação: o app já aberto também vai para a aba certa */
+    return w.focus().then((x) => (String(url).includes("#") && x && x.navigate ? x.navigate(url).catch(() => {}) : x));
   }));
 });

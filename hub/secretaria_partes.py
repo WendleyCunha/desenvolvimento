@@ -74,7 +74,8 @@ def config() -> dict:
             s = _col().document("config").get(timeout=banco.TIMEOUT)
             d = (s.to_dict() or {}) if s.exists else {}
             _cache["config"] = {"catalogo": d.get("catalogo") or [dict(x) for x in CATALOGO_PADRAO], "membros": d.get("membros") or {},
-                                "nomes_pdf": d.get("nomes_pdf") or {}, "programa": d.get("programa") or {}}
+                                "nomes_pdf": d.get("nomes_pdf") or {}, "programa": d.get("programa") or {},
+                                "avulsos": d.get("avulsos") or {}}
         return _cache["config"]
 
 
@@ -251,10 +252,28 @@ def gerar(ch: str, membros: dict, cfg_partes: dict, dia_meio: int, dia_fim: int,
 # ══════════════════════════════════════════════════════════════════════════════
 # serviço
 # ══════════════════════════════════════════════════════════════════════════════
+def _avulsos(todos: bool = False) -> dict:
+    """Quem faz parte mas não está na lista de publicadores (não envia relatório). Só existe aqui em Partes.
+    Quem saiu (fora) continua com nome nas designações antigas."""
+    return {i: {"nome_oficial": x.get("nome") or i, "genero": x.get("genero") or "", "avulso": True}
+            for i, x in (config().get("avulsos") or {}).items() if todos or not x.get("fora")}
+
+
 def _membros_no_quadro() -> dict:
     SEC.BASE.atualizar()
     atual = SEC._mes_atual()
-    return {mid: m for mid, m in (SEC.BASE.membros or {}).items() if R.no_quadro(m, atual)}
+    return {**{mid: m for mid, m in (SEC.BASE.membros or {}).items() if R.no_quadro(m, atual)}, **_avulsos()}
+
+
+def _todas() -> dict:
+    if SEC.BASE.membros is None:
+        SEC.BASE.atualizar()
+    return {**(SEC.BASE.membros or {}), **_avulsos(True)}
+
+
+def _validas() -> dict:
+    """Quem pode receber designação agora (ficha qualquer ou pessoa sem ficha ativa)."""
+    return {**(SEC.BASE.membros or {}), **_avulsos()}
 
 
 def _dias() -> tuple[int, int, list[str]]:
@@ -290,13 +309,18 @@ def _mes_civil() -> str:
 
 def _saida_mes(ch: str, d: dict | None) -> dict:
     import copy
-    nomes = {mid: (m.get("nome_oficial") or mid) for mid, m in (SEC.BASE.membros or {}).items()}
+    import secretaria_designacoes as D
+    nomes = {mid: (m.get("nome_oficial") or mid) for mid, m in _todas().items()}
     d = copy.deepcopy(d)
     if d:
+        resp = D.respostas(ch)
         for r in d.get("reunioes") or []:
             for it in r.get("itens") or []:
                 it["titular_nome"] = nomes.get(it.get("titular"), it.get("titular") or it.get("titular_txt") or "")
                 it["ajudante_nome"] = nomes.get(it.get("ajudante"), it.get("ajudante") or it.get("ajudante_txt") or "") if it.get("ajudante") is not None else None
+                for k in ("titular", "ajudante"):
+                    if it.get(k):
+                        it[k + "_resp"] = D.estado(resp.get(D.chave(r["data"], it, k)))
     return {"mes": ch, "dados": d}
 
 
@@ -317,7 +341,8 @@ def ver_partes(request: Request, mes: str = ""):
     if d is None and automatico and faz >= 2:
         d = montar_mes(ch, "automático")
     lista = sorted(({"id": mid, "nome": m.get("nome_oficial") or mid, "genero": m.get("genero") or "",
-                     "faz": bool((cfg["membros"].get(mid) or {}).get("faz")), "nao": (cfg["membros"].get(mid) or {}).get("nao") or []}
+                     "faz": bool((cfg["membros"].get(mid) or {}).get("faz")), "nao": (cfg["membros"].get(mid) or {}).get("nao") or [],
+                     "avulso": bool(m.get("avulso"))}
                     for mid, m in membros.items()), key=lambda x: R.normalizar(x["nome"]))
     return SEC._json({"catalogo": cfg["catalogo"], "membros": lista, "atual": atual, "proximo": somar_mes(atual, 1),
                       "faz_parte": faz, "programa": {"publicado": bool((cfg.get("programa") or {}).get("publicado")), "tem": bool(_semanas_publicaveis())},
@@ -344,7 +369,7 @@ async def salvar_partes_config(request: Request):
         novo["catalogo"] = cat
     if isinstance(c.get("membros"), dict):   # {mid: {faz, nao}} — só quem mudou
         m = dict(cfg["membros"])
-        validos = set(SEC.BASE.membros or {})
+        validos = set(_validas())
         for mid, v in list(c["membros"].items())[:600]:
             if mid not in validos or not isinstance(v, dict):
                 continue
@@ -379,7 +404,7 @@ async def trocar(mes: str, request: Request):
         raise HTTPException(404, "Mês sem designações.")
     papel = "ajudante" if c.get("papel") == "ajudante" else "titular"
     mid = str(c.get("membro_id") or "")
-    if mid and mid not in (SEC.BASE.membros or {}):
+    if mid and mid not in _validas():
         raise HTTPException(404, "Membro não encontrado.")
     for r in d.get("reunioes") or []:
         if r.get("data") != c.get("data"):
@@ -465,6 +490,7 @@ async def apostila_ler(request: Request):
     lista.sort(key=lambda x: ({"nenhum": 0, "escolher": 0}.get(x["confianca"], 1), R.normalizar(x["nome"])))
     ja = [s["data"] for s in r["semanas"] if s["data"] in _da_apostila(mes_doc(s["data"][:7]))]
     return SEC._json({"semanas": r["semanas"], "nomes": lista, "sobras": r["sobras"], "ja": ja,
+                      "avulsos": [{"id": i, "nome": x["nome_oficial"]} for i, x in _avulsos().items()],
                       "vazios": [f"{s['periodo'].lower()}: {it['titulo']}" for s in r["semanas"] for it in s["itens"] if not it["nomes"]]})
 
 
@@ -478,7 +504,7 @@ async def apostila_aplicar(request: Request):
     if publicar:
         SEC._exigir(p, "anuncios", "publicar anúncios")
     SEC.BASE.atualizar()
-    membros = SEC.BASE.membros or {}
+    membros = _validas()
     escolha = {str(k)[:60]: str(v) for k, v in (c.get("nomes") or {}).items() if v in membros} if isinstance(c.get("nomes"), dict) else {}
     tx = lambda v, n: " ".join(str(v or "").split())[:n]  # noqa: E731
     por_mes: dict[str, dict] = {}
@@ -562,7 +588,7 @@ def _choques(d: dict, membros: dict) -> list[str]:
 def _semanas_publicaveis(hoje: date | None = None) -> list[dict]:
     """Semanas da apostila que ainda não passaram, prontas para o app público (só nomes curtos, sem id de ninguém)."""
     hoje = hoje or datetime.now(R.FUSO).date()
-    membros = SEC.BASE.membros or {}
+    membros = _todas()
     nome = lambda it, k: _curto(it.get(k + "_txt")) or (_curto((membros.get(it[k]) or {}).get("nome_oficial") or it[k]) if it.get(k) else "")  # noqa: E731
     out = []
     for i in range(-1, 3):
@@ -588,4 +614,6 @@ def programa_publico() -> dict | None:
 
 
 def ligar(app):
+    import secretaria_designacoes
+    app.include_router(secretaria_designacoes.router)
     app.include_router(router)

@@ -227,6 +227,11 @@ html[data-grande] .linha2{grid-template-columns:1fr}
 .desig{padding:14px;border-radius:18px;margin-bottom:12px;border:1px dashed rgba(var(--ouro-rgb),.5);background:rgba(var(--ouro-rgb),.07)}
 .desig small{display:block;font:600 .66rem var(--titulo);letter-spacing:.14em;text-transform:uppercase;color:var(--ouro2)}
 .desig b{display:block;font:700 1rem var(--titulo);margin:3px 0 2px}
+.dsn{font:700 .95rem var(--titulo);margin:14px 2px 8px}
+.dsc{padding:14px 16px;border-radius:18px;margin-bottom:12px;border:1px solid var(--vidro-borda);border-left:4px solid var(--ouro);background:var(--noite)}.dsc.sim{border-left-color:#3f9a6b}.dsc.nao{border-left-color:#d2485f}
+.dsc small{display:block;font-size:.84rem;color:var(--ouro2);font-weight:600}.dsc>b{display:block;font:700 1.08rem var(--titulo);margin:3px 0 2px;line-height:1.35}.dsc>span{font-size:.86rem;color:var(--txt2)}
+.dsb{display:flex;gap:10px;margin-top:12px}.dsb button{flex:1;min-height:46px;border-radius:13px;font:600 .96rem var(--corpo,inherit);cursor:pointer;border:1px solid var(--vidro-borda);background:none;color:var(--txt)}.dsb .sim{background:#2f7f57;border-color:#2f7f57;color:#fff}.dsb button:disabled{opacity:.5}
+.dsr{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}.dsr em{font-style:normal;font-weight:600}.dsc.sim em{color:#3f9a6b}.dsc.nao em{color:#d2485f}.dsr button{border:0;background:none;color:var(--txt2);text-decoration:underline;font:inherit;font-size:.86rem;min-height:44px;cursor:pointer}
 .desig span{font-size:.82rem;color:var(--txt2);line-height:1.45}
 .item-menu{display:flex;align-items:center;gap:10px;width:100%;padding:13px 12px;border-radius:14px;border:1px solid var(--vidro-borda);background:rgba(255,255,255,.5);color:var(--txt);font:500 .92rem var(--corpo);margin-bottom:8px;cursor:pointer;text-align:left}
 .item-menu svg{width:18px;height:18px;color:var(--ouro2)}
@@ -362,7 +367,7 @@ document.querySelector('link[rel="icon"]').href = A.ATOMO_SVG;
 $("#cxPart").innerHTML = svg("check");
 const ab = document.querySelectorAll("#abas button");
 ab[0].innerHTML = svg("documento") + "Relatório";
-ab[2].innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10.500h16M9 15.500l2.200 2.200 4-4.200"/></svg>Designações';
+ab[2].innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10.500h16M9 15.500l2.200 2.200 4-4.200"/></svg>Designações<span class="novo oculto" id="desNovos"></span>';
 ab[1].innerHTML = svg("sino") + 'Anúncios<span class="novo oculto" id="novos"></span>';
 
 async function api(url, op = {}) {
@@ -520,13 +525,53 @@ ab.forEach((b) => (b.onclick = () => irPara(b.dataset.aba)));
 $("#btCfg").onclick = () => irPara("cfg");
 $("#cfgVolta").onclick = () => history.back();
 addEventListener("popstate", () => { if (aba === "cfg") irPara(abaAntes); });
-/* Designações: por enquanto só avisa. Quando o envio das partes existir, a lista da pessoa entra aqui. */
-function desenharDesignacoes() {
-  const nome = ls.get("wd.rel.nome", "");
-  $("#telaDes").innerHTML = `<div class="des"><h2>Minhas designações</h2></div><div class="desig"><small>Em breve</small><b>${nome ? esc(nome.split(" ")[0]) + ", suas partes" : "Suas partes"} da reunião vão aparecer aqui</b><span>Você vai receber um aviso no celular e confirmar por esta tela. ${nome ? "" : "Para isso, envie o relatório com o seu nome e "}${nome ? "Deixe" : "deixe"} os avisos ativados.</span></div>
-    <button type="button" class="item-menu" id="desLemb">${svg("sino")} Ativar avisos neste celular</button>`;
-  $("#desLemb").onclick = () => lembrar();
+/* ═══ DESIGNAÇÕES: cada um vê e confirma só as suas. Quem é: o passe que o aparelho ganhou ao enviar o relatório
+   ou o link pessoal (#d=passe) que o secretário mandou. ═══ */
+let DESIG = null, desErro = "";
+const desLinks = () => { try { return JSON.parse(ls.get("wd.rel.desig", "[]")) || []; } catch (_) { return []; } };
+const desPasses = () => [...new Set([...desLinks(), ...lembPasses().map((x) => x.passe)])].filter(Boolean).slice(0, 20);
+function desLinkPessoal() {
+  const m = location.hash.match(/^#d=([\w.=-]+)$/); if (!m) return false;
+  ls.set("wd.rel.desig", JSON.stringify([m[1], ...desLinks().filter((p) => p !== m[1])].slice(0, 10)));
+  return true;
 }
+async function carregarDesignacoes(abriu) {
+  const passes = desPasses(); desErro = "";
+  if (!passes.length) { DESIG = []; return; }
+  try { DESIG = (await api("/api/relatorios-publico/designacoes", { method: "POST", body: { passes, abriu: !!abriu } })).pessoas.map((p) => ({ ...p, passe: passes[p.passe] })); }
+  catch (e) { desErro = e.message; }
+  desContar();
+}
+function desContar() {
+  const n = (DESIG || []).reduce((t, p) => t + p.itens.filter((i) => !i.resposta).length, 0), b = $("#desNovos");
+  b.textContent = n; b.classList.toggle("oculto", !n);
+}
+async function desenharDesignacoes(semBuscar) {
+  const t = $("#telaDes"), cab = `<div class="des"><h2>Minhas designações</h2></div>`;
+  if (!semBuscar) { if (DESIG === null) t.innerHTML = cab + `<div class="vazio">Carregando…</div>`; await carregarDesignacoes(true); if (aba !== "des") return; }
+  const lemb = lembLigado() && lembAtivo() ? "" : `<button type="button" class="item-menu" id="desLemb">${svg("sino")} Ativar avisos neste celular</button>`;
+  const P = DESIG || [], tem = P.filter((p) => p.itens.length);
+  const dia = (d) => { const x = new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); return x[0].toUpperCase() + x.slice(1); };
+  const cartao = (p, i) => `<div class="dsc ${i.resposta}"><small>${esc(dia(i.data))}</small><b>${esc(i.parte)}</b><span>${[i.papel === "ajudante" ? "Você é ajudante" + (i.com ? " de " + esc(i.com) : "") : i.com ? "Com " + esc(i.com) : "", i.min ? i.min + " min" : ""].filter(Boolean).join(" · ")}</span>
+    ${i.resposta && !i.mudar ? `<div class="dsr"><em>${i.resposta === "sim" ? "✓ Confirmado" : "Você avisou que não pode"}</em><button type="button" data-dm="${i.id}">Mudar resposta</button></div>`
+      : `<div class="dsb"><button type="button" class="sim" data-dr="sim" data-di="${i.id}">Confirmo</button><button type="button" class="nao" data-dr="nao" data-di="${i.id}">Não posso</button></div>`}</div>`;
+  t.innerHTML = cab + (desErro ? `<div class="desig"><small>Sem conexão</small><b>Não deu para carregar agora</b><span>${esc(desErro)}</span></div>`
+    : !P.length ? `<div class="desig"><small>Falta ligar ao seu nome</small><b>Este celular ainda não sabe quem é você</b><span>Envie o seu relatório por este app uma vez. Se você não envia relatório, peça o seu link pessoal ao secretário.</span></div>`
+    : !tem.length ? `<div class="desig"><small>Tudo certo</small><b>Nenhuma designação por enquanto</b><span>Quando houver, aparece aqui para você confirmar.</span></div>`
+    : tem.map((p) => `${P.length > 1 ? `<h3 class="dsn">${esc(p.nome)}</h3>` : ""}${p.itens.map((i) => cartao(p, i)).join("")}`).join("")) + lemb;
+  const acha = (id) => { for (const p of P) for (const i of p.itens) if (i.id === id) return [p, i]; return []; };
+  t.querySelectorAll("[data-dm]").forEach((b) => (b.onclick = () => { acha(b.dataset.dm)[1].mudar = true; desenharDesignacoes(true); }));
+  t.querySelectorAll("[data-dr]").forEach((b) => (b.onclick = async () => {
+    const [p, i] = acha(b.dataset.di), bs = b.parentNode.querySelectorAll("button"); bs.forEach((x) => (x.disabled = true));
+    try {
+      await api("/api/relatorios-publico/designacoes/responder", { method: "POST", body: { passe: p.passe, id: i.id, resposta: b.dataset.dr } });
+      i.resposta = b.dataset.dr; i.mudar = false; desContar(); desenharDesignacoes(true);
+      A.toast(i.resposta === "sim" ? "Confirmado ✓ Obrigado!" : "O secretário foi avisado.", [], { cor: i.resposta === "sim" ? "var(--verde)" : "var(--ouro)" });
+    } catch (e) { bs.forEach((x) => (x.disabled = false)); A.toast(esc(e.message)); if (/mudou/.test(e.message)) desenharDesignacoes(); }
+  }));
+  const dl = $("#desLemb"); if (dl) dl.onclick = () => lembrar();
+}
+addEventListener("hashchange", () => { if (desLinkPessoal() || location.hash === "#designacoes") { DESIG = null; irPara("des"); } });
 
 /* ═══ formulário ═══ */
 let INFO = { mes: "" };
@@ -850,7 +895,9 @@ async function carregarAnuncios(silencioso) {
   } catch (e) { if (aba === "an") $("#telaAn").innerHTML = `<div class="vazio vidro" style="border-radius:22px"><b>Sem conexão</b><br><small>${esc(e.message)}</small></div>`; }
 }
 carregarAnuncios(true);
+if (desLinkPessoal()) aba = "des";
 if (aba !== "rel") irPara(aba);
+if (aba !== "des" && desPasses().length) carregarDesignacoes(false);
 })();
 </script>
 </body>
