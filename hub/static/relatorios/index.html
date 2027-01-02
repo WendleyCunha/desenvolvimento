@@ -80,6 +80,8 @@ body{margin:0;background:var(--noite,#ffffff);color:var(--txt);font-family:var(-
 .instalar img{box-shadow:0 0 0 1px rgba(128,138,155,.25)}
 .pag .btn:not(.v),.popi .btn:not(.v){background:var(--ouro);color:var(--sobre-ouro);box-shadow:none}
 /* configurações */
+.cfg-bloq{margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(var(--ouro-rgb),.1);font-size:.88rem;line-height:1.55}.cfg-bloq ol{margin:6px 0;padding-left:20px}
+.pav{padding:24px 20px 18px;text-align:center}.pav svg{width:40px;height:40px;color:var(--ouro)}.pav h2{font:700 1.2rem var(--titulo);margin:8px 0 6px}.pav p{margin:0 0 16px;color:var(--txt2);line-height:1.5}.pav .btn{width:100%;padding:14px;font-size:1rem;margin-top:8px}
 .cfg-topo{display:flex;align-items:center;gap:6px;margin:0 0 6px -8px}.cfg-topo h1{font:700 1.15rem var(--titulo);margin:0}
 .cfg-topo button{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--ouro2);cursor:pointer}.cfg-topo svg{width:24px;height:24px}
 .cfg-sec{padding:16px 0 18px;border-top:1px solid rgba(128,138,155,.28)}
@@ -285,6 +287,7 @@ html:not([data-claro]) .erro{color:#ff9aac}
     </section>
     <section class="cfg-sec"><h2>Avisos</h2>
       <div class="cfg-l"><div><b id="cfgLembT">Lembrete do relatório</b><span id="cfgLembD"></span></div><small id="cfgLembE"></small><button type="button" class="chave" id="cfgLemb" role="switch" aria-checked="false" aria-labelledby="cfgLembT" aria-describedby="cfgLembD"></button></div>
+      <div class="cfg-bloq" id="cfgBloq" hidden><b>O celular está bloqueando os avisos</b><ol><li>Na tela inicial, segure o ícone do <b>Relatórios</b></li><li>Toque em <b>ⓘ</b> ou <b>Informações do app</b></li><li>Abra <b>Notificações</b> e ative</li></ol>Depois volte aqui.</div>
     </section>
     <section class="cfg-sec"><h2>Aplicativo</h2>
       <div id="guardaMenu">
@@ -629,11 +632,18 @@ function guardarLembrete(l) {
   const topo = $("#lembTopo"); if (topo) topo.innerHTML = "";
   convidarLembrete($("#lembBox"), "wd.rel.lembNao", new Date().toISOString().slice(0, 7));
 }
+/* O lembrete vem LIGADO: só fica desligado se a pessoa desligar ("0"). Falta apenas o celular permitir as notificações.
+   Sem relatório enviado ainda, fica ligado esperando: o primeiro envio inscreve o aparelho sozinho. */
+const lembQuer = () => ls.get("wd.rel.lembQuer", "") !== "0";
+const lembPode = () => LEMB_SUPORTA && Notification.permission === "granted";
+const lembRecusou = () => ls.get("wd.rel.lembQuer", "") !== "1" && (ls.get("wd.rel.lembNao", "") === new Date().toISOString().slice(0, 7) || ls.get("wd.rel.lembNaoAte", "") >= new Date().toISOString().slice(0, 10));
+const lembAuto = () => lembPode() && lembQuer() && !lembRecusou();
 const lembAtivo = () => ls.get("wd.rel.lembAtivo", "") === "1" && LEMB_SUPORTA && Notification.permission === "granted";
 /** convite para ativar o lembrete (depois do envio, ou ao abrir o link num aparelho que já enviou relatório antes) */
 function convidarLembrete(box, chaveNao, valorNao) {
   if (!box) return;
-  if (lembAtivo()) { lembInscrever(false).catch(() => {}); return; }        // já ativado: só inclui esta pessoa
+  if (!lembQuer()) return;                                                   // desligou em Configurações
+  if (lembAtivo() || lembAuto()) { lembInscrever(false).then(desenharCfg).catch(() => {}); return; }   // ligado: só inclui esta pessoa
   if (!LEMB_SUPORTA) {
     if (ehIOS && !instalado) box.innerHTML = `<div class="lemb"><span class="ic">🔔</span><b>Quer lembrete todo mês?</b><span>No iPhone, instale o app na tela de início (Compartilhar › Adicionar à Tela de Início) e envie por ele.</span></div>`;
     return;
@@ -657,8 +667,9 @@ function convidarLembrete(box, chaveNao, valorNao) {
 function lembreteAoAbrir() {
   const passes = lembPasses();
   if (!passes.length) return;
+  if (!lembQuer()) return;
   const hoje = new Date().toISOString().slice(0, 10);
-  if (lembAtivo()) { if (ls.get("wd.rel.lembRenovado", "") !== hoje) lembInscrever(false).then(() => ls.set("wd.rel.lembRenovado", hoje)).catch(() => {}); return; }
+  if (lembAtivo() || lembAuto()) { if (ls.get("wd.rel.lembRenovado", "") !== hoje) lembInscrever(false).then(() => ls.set("wd.rel.lembRenovado", hoje)).catch(() => {}); return; }
   const ate = ls.get("wd.rel.lembNaoAte", "");
   if (ate && ate >= hoje) return;
   const em7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
@@ -667,39 +678,62 @@ function lembreteAoAbrir() {
   if (b && LEMB_SUPORTA) b.textContent = `Para ${passes.map((x) => String(x.nome || "").split(" ")[0]).filter(Boolean).slice(0, 4).join(", ")}: a partir do dia 1, aviso aqui no aparelho até o relatório chegar.`;
 }
 lembreteAoAbrir();
-function lembrar() {
-  if (!lembPasses().length) return A.toast("Envie um relatório por este aparelho e depois ative o lembrete.", [], { cor: "var(--ouro)" });
-  if (lembAtivo()) return A.toast("Lembrete já está ativado neste aparelho ✓", [], { cor: "var(--verde)" });
-  ls.set("wd.rel.lembNaoAte", ""); if (aba !== "rel") irPara("rel"); lembreteAoAbrir(); window.scrollTo({ top: 0, behavior: "smooth" });
-}
+function lembrar() { irPara("cfg"); if (!lembLigado()) ligarLembrete(); }
 
-/* Configurações › Avisos: liga e desliga o lembrete deste aparelho */
+/* ── Configurações › Avisos ── */
+const lembLigado = () => lembPode() && lembQuer() && (!lembPasses().length || lembAtivo());
 function desenharCfg() {
-  ls.set("wd.rel.menuVisto", "1"); pontoMenu();
-  const on = lembAtivo(), nomes = lembPasses().map((x) => String(x.nome || "").split(" ")[0]).filter(Boolean).slice(0, 4).join(", ");
+  if (aba === "cfg") { ls.set("wd.rel.menuVisto", "1"); pontoMenu(); }
+  const on = lembLigado(), nomes = lembPasses().map((x) => String(x.nome || "").split(" ")[0]).filter(Boolean).slice(0, 4).join(", ");
+  const bloq = LEMB_SUPORTA && Notification.permission === "denied";
   $("#cfgLemb").setAttribute("aria-checked", on); $("#cfgLembE").textContent = on ? "Ligado" : "Desligado";
   $("#cfgLembD").textContent = !LEMB_SUPORTA ? (ehIOS && !instalado ? "No iPhone, instale o app na tela de início para receber avisos." : "Este navegador não recebe avisos.")
-    : !nomes ? "Envie um relatório por este aparelho para poder ligar."
-    : Notification.permission === "denied" ? "As notificações deste app estão bloqueadas. Libere nas configurações do celular."
-    : `Para ${nomes}: a partir do dia 1, até o relatório chegar.`;
+    : on ? (nomes ? `Para ${nomes}: a partir do dia 1, até o relatório chegar.` : "Começa a valer depois do seu primeiro relatório enviado por aqui.")
+    : "Aviso no celular a partir do dia 1, até o relatório chegar.";
+  $("#cfgBloq").hidden = !bloq;
 }
-$("#cfgLemb").onclick = async () => {
-  const bt = $("#cfgLemb"); if (!LEMB_SUPORTA || !lembPasses().length) return A.toast(esc($("#cfgLembD").textContent));
+async function ligarLembrete() {
+  const bt = $("#cfgLemb"); if (!LEMB_SUPORTA) return A.toast(esc($("#cfgLembD").textContent));
   bt.disabled = true;
   try {
-    if (lembAtivo()) {
-      await api("/api/relatorios-publico/lembretes/sair", { method: "POST", body: { aparelho: lembAparelho() } });
-      ls.del("wd.rel.lembAtivo"); ls.set("wd.rel.lembNao", new Date().toISOString().slice(0, 7));
-      ls.set("wd.rel.lembNaoAte", new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10));
-      A.toast("Lembrete desligado neste aparelho.");
-    } else {
-      const r = await lembInscrever(true);
-      if (r === "ok") { $("#lembTopo").innerHTML = ""; A.toast("Lembrete ligado ✓", [], { cor: "var(--verde)" }); }
-      else if (r === "desligado") A.toast("Os lembretes estão desligados pela congregação.");
-    }
-  } catch (e) { A.toast(esc(e.message || "Não consegui mudar agora. Tente de novo.")); }
+    const p = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;   // pede ao celular na hora do toque
+    if (p === "granted") {
+      ls.set("wd.rel.lembQuer", "1");
+      const r = lembPasses().length ? await lembInscrever(false) : "ok";
+      if (r === "desligado") A.toast("Os lembretes estão desligados pela congregação.");
+      else {
+        $("#lembTopo").innerHTML = "";
+        navigator.serviceWorker.ready.then((g) => g.showNotification("Avisos ligados ✓", { body: "É assim que os lembretes vão aparecer.", tag: "teste", icon: "/static/app/icone-192.png?v=2", data: { url: location.pathname } })).catch(() => {});
+      }
+    } else if (p === "default") A.toast("O celular não liberou as notificações. Toque na chave para pedir de novo.");
+  } catch (e) { A.toast(esc(e.message || "Não consegui ligar agora. Tente de novo.")); }
   bt.disabled = false; desenharCfg();
-};
+}
+async function desligarLembrete() {
+  const bt = $("#cfgLemb"); bt.disabled = true;
+  try {
+    if (lembAtivo()) await api("/api/relatorios-publico/lembretes/sair", { method: "POST", body: { aparelho: lembAparelho() } });
+    ls.del("wd.rel.lembAtivo"); ls.set("wd.rel.lembQuer", "0");
+    A.toast("Lembrete desligado neste aparelho.");
+  } catch (e) { A.toast(esc(e.message || "Não consegui desligar agora. Tente de novo.")); }
+  bt.disabled = false; desenharCfg();
+}
+$("#cfgLemb").onclick = () => lembLigado() ? desligarLembrete() : ligarLembrete();
+document.addEventListener("visibilitychange", () => {      // voltou das configurações do celular: confere de novo
+  if (document.hidden) return;
+  if (lembAuto() && lembPasses().length && !lembAtivo()) lembInscrever(false).then(desenharCfg).catch(() => {}); else desenharCfg();
+});
+/* App instalado, primeira abertura: pede a permissão de notificações (o Android exige que a pessoa aceite) */
+function pedirAvisos() {
+  if (!instalado || !LEMB_SUPORTA || Notification.permission !== "default" || !lembQuer() || ls.get("wd.rel.avisoAte", "") >= new Date().toISOString().slice(0, 10) || document.querySelector(".veu")) return;
+  const v = document.createElement("div"); v.className = "veu pop";
+  v.innerHTML = `<div class="popi pav" role="dialog" aria-modal="true" aria-labelledby="pavT">${svg("sino")}<h2 id="pavT">Receber avisos no celular?</h2><p>O app lembra você do relatório a partir do dia 1. Na próxima tela, toque em <b>Permitir</b>.</p><button type="button" class="btn" data-sim>Ativar avisos</button><button type="button" class="btn v" data-nao>Agora não</button></div>`;
+  v.querySelector("[data-sim]").onclick = () => { v.remove(); ligarLembrete(); };
+  v.querySelector("[data-nao]").onclick = () => { ls.set("wd.rel.avisoAte", new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)); v.remove(); };
+  document.body.appendChild(v); v.querySelector("[data-sim]").focus();
+}
+setTimeout(pedirAvisos, 900);
+desenharCfg();
 if (location.hash === "#configuracoes") history.replaceState(null, "", location.pathname);
 
 /* Ficha incompleta: pede só o que está vazio e grava direto no cadastro */
