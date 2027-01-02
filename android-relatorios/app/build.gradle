@@ -1,0 +1,17 @@
+plugins { id "com.android.application" }
+android {
+    namespace "br.com.wendleyservice.relatorios"
+    compileSdk 35
+    defaultConfig {
+        applicationId "br.com.wendleyservice.relatorios"
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt") } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
+// biblioteca oficial do Google para app Android que abre um site em tela cheia, com as notificações do site
+dependencies { implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0" }

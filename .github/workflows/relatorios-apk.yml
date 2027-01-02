@@ -1,0 +1,23 @@
+# Compila o APK do app Relatórios (grátis no GitHub). Sai SEM assinatura: a chave não fica no repositório.
+name: Relatórios APK (Android)
+on:
+  workflow_dispatch:
+  push:
+    branches: [relatorios-apk]
+    paths: ["android-relatorios/**", ".github/workflows/relatorios-apk.yml"]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - run: gradle -p android-relatorios assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-sem-assinatura
+          path: android-relatorios/app/build/outputs/apk/release/*.apk
