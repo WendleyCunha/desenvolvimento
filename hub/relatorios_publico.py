@@ -20,6 +20,7 @@ próprio visual (o HTML continua sendo gravado para o admin antigo ler igual).
 from __future__ import annotations
 
 import html
+import logging
 import re
 import threading
 import time
@@ -258,6 +259,13 @@ def listar(limite=30) -> list[dict]:
     lista = [_publico(d.id, d.to_dict() or {}) for d in docs]
     lista.sort(key=lambda x: x["data"], reverse=True)
     lista = lista[:limite]
+    try:   # programação da apostila (Secretário › Partes): fica no alto e acompanha as trocas de pessoa
+        import secretaria_partes
+        pg = secretaria_partes.programa_publico()
+        if pg:
+            lista.insert(0, pg)
+    except Exception:  # noqa: BLE001 — a programação nunca derruba os outros anúncios
+        logging.getLogger("relatorios").exception("programação da apostila")
     with _trava_cache:
         _cache["t"], _cache["lista"] = time.time(), lista
     return lista

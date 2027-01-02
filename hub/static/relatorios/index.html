@@ -211,6 +211,10 @@ html[data-grande] .linha2{grid-template-columns:1fr}
 .ag .tes h4{background:linear-gradient(90deg,#1a3566,#1a5fa8)}
 .ag .min h4{background:linear-gradient(90deg,#8a6200,#c79a1c)}
 .ag .nvc h4{background:linear-gradient(90deg,#9b1111,#cc3a3a)}
+.pgn{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;margin:-2px -6px 8px}.pgn b{display:block;font:700 1.1rem var(--titulo)}.pgn small{display:block;font-size:.8rem;color:var(--txt2);line-height:1.4}
+.pgn button{height:44px;border:0;background:none;color:var(--ouro2);font-size:1.9rem;line-height:1;cursor:pointer}.pgn button:disabled{opacity:.25}
+.pgi{padding:9px 12px;border-top:1px solid var(--vidro-borda);font-size:.9rem;line-height:1.4}.pgi span{display:block;color:var(--txt2)}.pgi em{font-style:normal;color:var(--txt3);font-size:.78rem;white-space:nowrap}.pgi b{display:block;font-weight:600;color:var(--txt);font-size:.98rem}
+.pgc{padding:8px 12px;font-size:.84rem;color:var(--txt2)}.ag>.pgi,.ag>.pgc{padding-left:2px}.ag>.pgi:first-child,.ag>.pgc:first-child{border-top:0}.sec .pgc{border-top:0}
 .vazio{text-align:center;padding:40px 20px;color:var(--txt2)}
 .vazio svg{width:40px;height:40px;opacity:.5;margin-bottom:8px}
 .zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px}
@@ -805,15 +809,31 @@ function agenda(a) {
     <div class="sec nvc"><h4>NOSSA VIDA CRISTÃ</h4>${a.cantico_meio ? `<div class="it"><span><b style="color:var(--ciano)">Cântico ${esc(a.cantico_meio)}</b></span></div>` : ""}${it(a.vida_crista)}</div>
     ${a.cantico_final ? `<div class="cant">Comentários finais (3 min) · <b>Cântico ${esc(a.cantico_final)}</b> e oração</div>` : ""}</div>`;
 }
+/* Programação da apostila: uma semana por vez, ‹ › para mudar. Abre na semana atual. */
+let semProg = null;
+function programa(a) {
+  const S = a.semanas || [], hoje = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+  if (semProg === null || !S.some((s) => s.inicio === semProg)) semProg = (S[0] || {}).inicio;
+  const i = Math.max(0, S.findIndex((s) => s.inicio === semProg)), s = S[i]; if (!s) return "";
+  const dia = new Date(s.data + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const it = (k) => s.itens.filter((x) => x.secao === k).map((x) => `<div class="pgi"><span>${x.num && x.num < 99 ? x.num + ". " : ""}${esc(x.titulo)}${x.min ? ` <em>${x.min} min</em>` : ""}</span><b>${x.nomes.length ? x.nomes.map(esc).join(" e ") : "a definir"}</b></div>`).join("");
+  const cant = (n) => s.canticos[n] ? `<div class="pgc">Cântico ${esc(s.canticos[n])}</div>` : "";
+  const sec = (k, t, antes = "") => `<div class="sec ${k}"><h4>${t}</h4>${antes}${it({ tes: "tesouros", min: "ministerio", nvc: "vida" }[k])}</div>`;
+  const passou = s.data < hoje;
+  return `<div class="pgn"><button type="button" data-sem="${i - 1}" ${i ? "" : "disabled"} aria-label="Semana anterior">‹</button><div><b>${esc(s.periodo.toLowerCase())}</b><small>${esc(s.leitura)} · ${passou ? "foi " : ""}${esc(dia)}</small></div><button type="button" data-sem="${i + 1}" ${i < S.length - 1 ? "" : "disabled"} aria-label="Próxima semana">›</button></div>
+    <div class="ag">${cant(0)}${it("abertura")}${sec("tes", "TESOUROS DA PALAVRA DE DEUS")}${sec("min", "FAÇA SEU MELHOR NO MINISTÉRIO")}${sec("nvc", "NOSSA VIDA CRISTÃ", cant(1))}${cant(2)}${it("final")}</div>`;
+}
 function desenharAnuncios(lista) {
   const t = $("#telaAn");
   if (!lista.length) { t.innerHTML = `<div class="vazio vidro" style="border-radius:22px">${svg("sino")}<br><b>Nenhum anúncio no momento</b><br><small>Quando houver novidade, ela aparece aqui.</small></div>`; return; }
-  const IC = { texto: "mensagem", imagem: "camadas", agenda: "calendario" };
+  const IC = { texto: "mensagem", imagem: "camadas", agenda: "calendario", programa: "calendario" };
   t.innerHTML = lista.map((a) => `<article class="an vidro">
-    <div class="cab"><span class="ic">${svg(IC[a.tipo] || "sino")}</span><span><b>${esc(a.tipo === "agenda" ? "Programação da reunião" : a.titulo)}</b><small>${quando(a.data)}</small></span></div>
-    ${a.tipo === "imagem" ? (a.imagem ? `<img src="${esc(a.imagem)}" alt="${esc(a.titulo)}" data-zoom>` : "") + (a.legenda && a.legenda !== a.titulo ? `<div class="leg">${esc(a.legenda)}</div>` : "")
+    <div class="cab"><span class="ic">${svg(IC[a.tipo] || "sino")}</span><span><b>${esc(a.tipo === "agenda" ? "Programação da reunião" : a.titulo)}</b><small>${a.tipo === "programa" ? "Vida e Ministério" : quando(a.data)}</small></span></div>
+    ${a.tipo === "programa" ? `<div data-prog>${programa(a)}</div>` : a.tipo === "imagem" ? (a.imagem ? `<img src="${esc(a.imagem)}" alt="${esc(a.titulo)}" data-zoom>` : "") + (a.legenda && a.legenda !== a.titulo ? `<div class="leg">${esc(a.legenda)}</div>` : "")
       : a.tipo === "agenda" ? agenda(a.agenda || {}) : `<div class="txt">${md(a.texto || "")}</div>`}
   </article>`).join("");
+  const pg = t.querySelector("[data-prog]"), ap = lista.find((a) => a.tipo === "programa");
+  if (pg) pg.onclick = (e) => { const b = e.target.closest("[data-sem]"); if (!b) return; semProg = ap.semanas[+b.dataset.sem].inicio; pg.innerHTML = programa(ap); };
   t.querySelectorAll("[data-zoom]").forEach((im) => (im.onclick = () => {
     const z = document.createElement("div"); z.className = "zoom"; z.innerHTML = `<img src="${esc(im.src)}" alt="">`; z.onclick = () => z.remove(); document.body.appendChild(z);
   }));
