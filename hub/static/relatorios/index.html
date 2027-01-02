@@ -79,6 +79,26 @@ body{margin:0;background:var(--noite,#ffffff);color:var(--txt);font-family:var(-
 .instalar{background:rgba(var(--ouro-rgb),.08);border-color:rgba(var(--ouro-rgb),.3);box-shadow:none}.instalar::before{display:none}
 .instalar img{box-shadow:0 0 0 1px rgba(128,138,155,.25)}
 .pag .btn:not(.v),.popi .btn:not(.v){background:var(--ouro);color:var(--sobre-ouro);box-shadow:none}
+/* configurações */
+.cfg-topo{display:flex;align-items:center;gap:6px;margin:0 0 6px -8px}.cfg-topo h1{font:700 1.15rem var(--titulo);margin:0}
+.cfg-topo button{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--ouro2);cursor:pointer}.cfg-topo svg{width:24px;height:24px}
+.cfg-sec{padding:16px 0 18px;border-top:1px solid rgba(128,138,155,.28)}
+.cfg-sec h2{font:700 1.2rem var(--titulo);margin:0 0 12px}
+.cfg-c{display:block;font-size:.95rem;color:var(--txt);margin-bottom:8px}.cfg-c select{margin:7px 0 10px;font-size:16px;min-height:48px}.cfg-c output{color:var(--txt2)}
+.cfg-d{font-size:.84rem;line-height:1.5;color:var(--txt2);margin:8px 0 0}
+.cfg-tam{display:grid;grid-template-columns:44px 1fr 44px;gap:6px;align-items:center}
+.cfg-tam>button{height:44px;border:0;background:none;color:var(--txt);font-size:1.7rem;line-height:1;cursor:pointer}.cfg-tam>button:disabled{opacity:.3}
+.cfg-tam .as{display:flex;justify-content:space-between;align-items:flex-end;padding:0 6px;color:var(--txt2)}.cfg-tam .as span:first-child{font-size:.75rem}.cfg-tam .as span:last-child{font-size:1.35rem;line-height:1}
+.cfg-tam input{width:100%;height:32px;margin:0;accent-color:var(--ouro);cursor:pointer}
+.cfg-tam .pt{display:flex;justify-content:space-between;padding:0 8px}.cfg-tam .pt i{width:3px;height:3px;border-radius:50%;background:var(--txt3)}
+.cfg-l{display:flex;align-items:center;gap:10px}.cfg-l>div{flex:1;min-width:0}.cfg-l b{display:block;font-weight:600;font-size:.98rem}.cfg-l span{display:block;font-size:.84rem;line-height:1.45;color:var(--txt2);margin-top:2px}.cfg-l small{font-size:.78rem;color:var(--txt2);white-space:nowrap}
+.chave{position:relative;flex:none;width:52px;height:30px;border:0;border-radius:15px;background:#a9b1be;cursor:pointer;transition:background .2s}
+.chave::before{content:"";position:absolute;inset:-8px}.chave::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.chave[aria-checked=true]{background:var(--ouro)}.chave[aria-checked=true]::after{transform:translateX(22px)}.chave:disabled{opacity:.5}
+.chave:focus-visible,.cfg-topo button:focus-visible,.cfg-tam button:focus-visible{outline:2px solid var(--ouro);outline-offset:3px}
+.cfg-sec .instalar{margin:0 0 4px}.cfg-sec .instalar .fechar{display:none}
+html[data-grande] .linha2{grid-template-columns:1fr}
+.aur-toasts{bottom:calc(78px + env(safe-area-inset-bottom));width:min(380px,calc(100vw / var(--z,1) - 36px))}
 .des h2{font:700 1.25rem var(--titulo);margin:4px 0 6px}
 
 /* formulário */
@@ -194,27 +214,20 @@ body{margin:0;background:var(--noite,#ffffff);color:var(--txt);font-family:var(-
 .zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px}
 .zoom img{max-width:100%;max-height:100%;border-radius:12px}
 .rodape{text-align:center;color:var(--txt3);font-size:.72rem;margin-top:14px;line-height:1.6}
-/* folha que sobe de baixo (como na Lila) */
+/* véu do popup */
 .veu{position:fixed;inset:0;z-index:40;background:rgba(10,12,18,.5);display:flex;align-items:flex-end;justify-content:center;animation:fadeV .2s}
 @keyframes fadeV{from{opacity:0}}
-.folha{width:100%;max-width:520px;max-height:90vh;overflow:auto;background:var(--noite);border-radius:22px 22px 0 0;animation:sobeF .26s ease;
-  padding:0 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.25)}
 @keyframes sobeF{from{transform:translateY(60px);opacity:.4}}
-.folha .puxa{width:42px;height:5px;border-radius:3px;background:var(--txt3);opacity:.45;margin:9px auto 6px}
-.folha .fcab{display:flex;align-items:center;gap:10px;padding:4px 0 10px}
-.folha .fcab b{flex:1;font:700 1.05rem var(--titulo)}
-.folha .fcab button{border:0;background:none;color:var(--txt2);font-size:26px;line-height:1;padding:0 4px;cursor:pointer}
 .desig{padding:14px;border-radius:18px;margin-bottom:12px;border:1px dashed rgba(var(--ouro-rgb),.5);background:rgba(var(--ouro-rgb),.07)}
 .desig small{display:block;font:600 .66rem var(--titulo);letter-spacing:.14em;text-transform:uppercase;color:var(--ouro2)}
 .desig b{display:block;font:700 1rem var(--titulo);margin:3px 0 2px}
 .desig span{font-size:.82rem;color:var(--txt2);line-height:1.45}
 .item-menu{display:flex;align-items:center;gap:10px;width:100%;padding:13px 12px;border-radius:14px;border:1px solid var(--vidro-borda);background:rgba(255,255,255,.5);color:var(--txt);font:500 .92rem var(--corpo);margin-bottom:8px;cursor:pointer;text-align:left}
 .item-menu svg{width:18px;height:18px;color:var(--ouro2)}
-.folha .instalar{margin:0 0 12px}
 /* popup "instale o app" ao abrir o link */
 .veu.pop{align-items:center;padding:16px}
 .popi{width:100%;max-width:440px;border-radius:26px;background:var(--noite);box-shadow:0 30px 80px -20px rgba(0,0,0,.6);animation:sobeF .26s ease;max-height:90vh;overflow:auto}
-.popi .instalar{margin:0;padding-top:22px}
+.popi .instalar{margin:0;padding-top:22px}.popi{max-height:calc(90vh / var(--z,1))!important}
 .popi .instalar .fechar{width:34px;height:34px;font-size:20px}
 /* escuro */
 html:not([data-claro]) .ic-bt,html:not([data-claro]) .part,html:not([data-claro]) .num,html:not([data-claro]) .resumo div,html:not([data-claro]) .item-menu{background:rgba(255,255,255,.05)}
@@ -227,8 +240,7 @@ html:not([data-claro]) .erro{color:#ff9aac}
 <body>
 <div class="pag">
   <header class="barra">
-    <button type="button" class="ic-bt" id="btTema" aria-label="Claro ou escuro"></button>
-    <button type="button" class="ic-bt" id="btMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="ponto" id="menuPonto" hidden></span></button>
+    <button type="button" class="ic-bt" id="btCfg" aria-label="Configurações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M10.300 3h3.400l.5 2.500 1.900 1.100 2.400-.85 1.700 2.950-1.900 1.650v2.300l1.900 1.650-1.700 2.950-2.400-.85-1.900 1.100-.5 2.500h-3.400l-.5-2.500-1.900-1.100-2.400.85-1.700-2.950 1.900-1.650v-2.300L3.800 8.700l1.700-2.950 2.400.85 1.900-1.100z"/></svg><span class="ponto" id="menuPonto" hidden></span></button>
   </header>
   <div class="topo">
     <h1>Relatório de Serviço de Campo</h1>
@@ -262,14 +274,20 @@ html:not([data-claro]) .erro{color:#ff9aac}
   <main id="telaAn" class="oculto"></main>
   <main id="telaDes" class="oculto"></main>
 
-  <nav class="abas" id="abas" aria-label="Seções">
-    <button type="button" data-aba="rel" class="ativo"></button>
-    <button type="button" data-aba="an"></button>
-    <button type="button" data-aba="des"></button>
-  </nav>
-
-  <!-- vai para a folha do menu -->
-  <div id="guardaMenu" class="oculto">
+  <!-- CONFIGURAÇÕES (engrenagem). Ajuste novo: mais um <section class="cfg-sec"> com .cfg-l (texto + chave) ou .cfg-c (rótulo + campo). -->
+  <main id="telaCfg" class="oculto">
+    <div class="cfg-topo"><button type="button" id="cfgVolta" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Configurações</h1></div>
+    <section class="cfg-sec"><h2>Aparência</h2>
+      <label class="cfg-c">Tema<select id="cfgTema" class="entrada"><option value="claro">Claro (padrão)</option><option value="escuro">Escuro</option><option value="sistema">Igual ao do celular</option></select></label>
+      <div class="cfg-c" id="cfgTamRot">Tamanho do app <output id="cfgTamV" for="cfgTam"></output></div>
+      <div class="cfg-tam"><button type="button" id="tamMenos" aria-label="Diminuir">−</button><div class="tr"><div class="as" aria-hidden="true"><span>A</span><span>A</span></div><input type="range" id="cfgTam" min="0" max="8" step="1" aria-labelledby="cfgTamRot"><div class="pt" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><button type="button" id="tamMais" aria-label="Aumentar">+</button></div>
+      <p class="cfg-d">Muda letras, ícones e botões juntos.</p>
+    </section>
+    <section class="cfg-sec"><h2>Avisos</h2>
+      <div class="cfg-l"><div><b id="cfgLembT">Lembrete do relatório</b><span id="cfgLembD"></span></div><small id="cfgLembE"></small><button type="button" class="chave" id="cfgLemb" role="switch" aria-checked="false" aria-labelledby="cfgLembT" aria-describedby="cfgLembD"></button></div>
+    </section>
+    <section class="cfg-sec"><h2>Aplicativo</h2>
+      <div id="guardaMenu">
     <section class="instalar" id="instalar" hidden>
       <button type="button" class="fechar" id="instFechar" title="Agora não">×</button>
       <div class="in">
@@ -279,7 +297,18 @@ html:not([data-claro]) .erro{color:#ff9aac}
       <button type="button" class="btn bt" id="btInstalar">Instalar</button>
       <div class="passos" id="passos" hidden></div>
     </section>
-  </div>
+      </div>
+      <p class="cfg-d" id="cfgInst" hidden>O app está instalado neste aparelho.</p>
+      <p class="cfg-d">S-4-T · Congregação Parque Aliança<br>Seus dados vão direto para o secretário da congregação.</p>
+    </section>
+  </main>
+
+  <nav class="abas" id="abas" aria-label="Seções">
+    <button type="button" data-aba="rel" class="ativo"></button>
+    <button type="button" data-aba="an"></button>
+    <button type="button" data-aba="des"></button>
+  </nav>
+
 </div>
 
 <script src="/static/aurora.js?v=11"></script>
@@ -288,21 +317,39 @@ html:not([data-claro]) .erro{color:#ff9aac}
 "use strict";
 const A = Aurora, esc = A.esc, svg = A.svg, $ = (s) => document.querySelector(s);
 const ls = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }, del(k) { try { localStorage.removeItem(k); } catch (_) {} } };
-/* Claro (Areia dourada) ou escuro (Abismo dourado), no sol/lua do topo — fica salvo no aparelho; não segue o tema do hub. */
-const SOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>';
-const LUA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>';
-let escuro = ls.get("wd.rel.tema", "") === "escuro";
+/* Tema: claro (padrão), escuro ou igual ao do celular — em Configurações; fica salvo no aparelho e não segue o tema do hub. */
+const celEscuro = matchMedia("(prefers-color-scheme: dark)");
+const temaSalvo = () => { const t = ls.get("wd.rel.tema", "claro"); return ["escuro", "sistema"].includes(t) ? t : "claro"; };
+const ehEscuro = () => temaSalvo() === "escuro" || (temaSalvo() === "sistema" && celEscuro.matches);
+let escuro = ehEscuro();
 const temaRel = () => ({ ...A.tema.PADRAO, preset: escuro ? "abismo" : "areia", aur: 0, part: 0, grao: 0, luz: 0 });
 /* [jan/2027] cores suaves: fundo liso (branco ou grafite) e um azul calmo no lugar do dourado, só neste app */
 const SUAVE = { claro: { "--noite": "#ffffff", "--ouro": "#4a6da7", "--ouro2": "#3f5f94", "--ouro3": "#35517f", "--ouro-rgb": "74,109,167", "--sobre-ouro": "#ffffff" },
   escuro: { "--noite": "#15181d", "--ouro": "#7f9fd6", "--ouro2": "#a9c1ea", "--ouro3": "#6a8ac2", "--ouro-rgb": "127,159,214", "--sobre-ouro": "#10141b" } };
 function suavizar() { const c = SUAVE[escuro ? "escuro" : "claro"]; for (const k in c) document.documentElement.style.setProperty(k, c[k]);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", c["--noite"]); }
-function pintarTema() { A.tema.aplicar(temaRel()); suavizar(); $("#btTema").innerHTML = escuro ? SOL : LUA; $("#btTema").title = escuro ? "Deixar claro" : "Deixar escuro";
+function pintarTema() { A.tema.aplicar(temaRel()); suavizar();
   const m = document.querySelector('meta[name="color-scheme"]'); if (m) m.content = escuro ? "dark" : "light"; }
 addEventListener("wd-tema", (e) => { if (e.detail && e.detail.preset !== temaRel().preset) A.tema.aplicar(temaRel()); suavizar(); });
-$("#btTema").onclick = () => { escuro = !escuro; ls.set("wd.rel.tema", escuro ? "escuro" : "claro"); pintarTema(); };
 pintarTema();
+$("#cfgTema").value = temaSalvo();
+$("#cfgTema").onchange = (e) => { ls.set("wd.rel.tema", e.target.value); escuro = ehEscuro(); pintarTema(); };
+celEscuro.addEventListener?.("change", () => { if (temaSalvo() === "sistema") { escuro = ehEscuro(); pintarTema(); } });
+/* Tamanho: o zoom da página aumenta letras, ícones e botões juntos */
+const TAMANHOS = [80, 87, 94, 100, 110, 120, 130, 140, 150], TAM_PADRAO = 3;
+let tam = parseInt(ls.get("wd.rel.tam", TAM_PADRAO), 10); if (!(tam >= 0 && tam < TAMANHOS.length)) tam = TAM_PADRAO;
+function aplicarTam() {
+  const z = TAMANHOS[tam] / 100, h = document.documentElement;
+  h.style.zoom = z; h.style.setProperty("--z", z); h.toggleAttribute("data-grande", innerWidth / z < 340);
+  $("#cfgTam").value = tam; $("#cfgTam").setAttribute("aria-valuetext", TAMANHOS[tam] + "%"); $("#cfgTamV").textContent = TAMANHOS[tam] + "%";
+  $("#tamMenos").disabled = tam === 0; $("#tamMais").disabled = tam === TAMANHOS.length - 1;
+}
+function mudarTam(n) { tam = Math.max(0, Math.min(TAMANHOS.length - 1, n)); ls.set("wd.rel.tam", tam); aplicarTam(); }
+$("#cfgTam").onchange = (e) => mudarTam(+e.target.value);      // só ao soltar: a barra não foge do dedo
+$("#cfgTam").oninput = (e) => { $("#cfgTamV").textContent = TAMANHOS[+e.target.value] + "%"; };
+$("#tamMenos").onclick = () => mudarTam(tam - 1); $("#tamMais").onclick = () => mudarTam(tam + 1);
+addEventListener("resize", aplicarTam);
+aplicarTam();
 A.fundo();
 document.querySelector('link[rel="icon"]').href = A.ATOMO_SVG;
 $("#cxPart").innerHTML = svg("check");
@@ -332,7 +379,7 @@ addEventListener("appinstalled", () => { if (typeof popAberto === "function") po
 let popAberto = null;
 $("#instFechar").onclick = () => { if (popAberto) popAberto(); else caixa.hidden = true; };
 /* ao abrir o link no navegador (app ainda não instalado), a sugestão já aparece num popup; o X fecha
-   e a opção continua no menu ☰ */
+   e a opção continua em Configurações */
 function popupInstalar() {
   if (instalado || caixa.hidden || popAberto || document.querySelector(".veu")) return;
   const v = document.createElement("div"); v.className = "veu pop";
@@ -344,33 +391,8 @@ function popupInstalar() {
 }
 
 
-/* ═══ menu (☰): folha que sobe de baixo, como na Lila ═══ */
-function folha(html) {
-  const v = document.createElement("div"); v.className = "veu";
-  v.innerHTML = `<div class="folha"><div class="puxa"></div>${html}</div>`;
-  const fechar = () => { const g = $("#guardaMenu"); if (caixa.parentNode !== g) g.appendChild(caixa); v.remove(); document.body.style.overflow = ""; };
-  v.onclick = (e) => { if (e.target === v) fechar(); };
-  document.body.appendChild(v); document.body.style.overflow = "hidden";
-  v.querySelectorAll("[data-x]").forEach((b) => (b.onclick = fechar));
-  let y0 = null; const f = v.querySelector(".folha");   // puxar para baixo fecha
-  f.addEventListener("touchstart", (e) => { y0 = f.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
-  f.addEventListener("touchend", (e) => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 80) fechar(); y0 = null; });
-  return { el: v, fechar };
-}
-function abrirMenu() {
-  ls.set("wd.rel.menuVisto", "1"); pontoMenu();
-  const nome = ls.get("wd.rel.nome", "");
-  const F = folha(`<div class="fcab"><b>Menu</b><button type="button" data-x aria-label="Fechar">×</button></div>
-    <div class="desig"><small>Em breve</small><b>Minha designação</b><span>${nome ? `Quando o seu relatório for identificado (${esc(nome.split(" ")[0])}), suas designações da reunião aparecem aqui — e você confirma que recebeu.` : "Envie o relatório com o seu nome: quando ele for identificado, suas designações da reunião aparecem aqui — e você confirma que recebeu."}</span></div>
-    <div id="menuInstalar"></div>
-    <button type="button" class="item-menu" id="mLemb">${svg("sino")} Lembrete do relatório todo mês</button>
-    <button type="button" class="item-menu" id="mAn">${svg("documento")} Ver anúncios</button>
-    <div class="rodape">S-4-T · Congregação Parque Aliança<br>Seus dados vão direto para o secretário da congregação.</div>`);
-  if (!caixa.hidden) $("#menuInstalar").appendChild(caixa);
-  $("#mLemb").onclick = () => { F.fechar(); lembrar(); };
-  $("#mAn").onclick = () => { F.fechar(); irPara("an"); };
-}
-$("#btMenu").onclick = abrirMenu;
+$("#cfgInst").hidden = !instalado;
+
 /* Navegadores que NÃO instalam app: painel do app Claude, WhatsApp/Instagram/Facebook (navegador interno) etc. */
 const ua = navigator.userAgent;
 const embutido = /Claude\/|Electron|FBAN|FBAV|FB_IAB|Instagram|Line\/|; wv\)|WhatsApp|GSA\//i.test(ua);
@@ -471,20 +493,26 @@ if (!temApk && android && !instalaDireto) $("#btInstalar").textContent = "Instal
 else if (!temApk && embutido) $("#btInstalar").textContent = "Como instalar o app";
 
 /* ═══ abas ═══ */
+let abaAntes = "rel";
 let aba = { "#anuncios": "an", "#designacoes": "des" }[location.hash] || "rel";
 function irPara(a) {
+  if (a === "cfg" && aba !== "cfg") { abaAntes = aba; history.pushState({ cfg: 1 }, "", "#configuracoes"); }
   aba = a;
+  $("#telaCfg").classList.toggle("oculto", a !== "cfg"); $("#btCfg").classList.toggle("oculto", a === "cfg");
   ab.forEach((b) => { b.classList.toggle("ativo", b.dataset.aba === a); if (b.dataset.aba === a) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $("#telaDes").classList.toggle("oculto", a !== "des");
   document.querySelector(".topo").classList.toggle("oculto", a !== "rel");
   $("#telaRel").classList.toggle("oculto", a !== "rel");
   $("#telaAn").classList.toggle("oculto", a !== "an");
-  history.replaceState(null, "", { an: "#anuncios", des: "#designacoes" }[a] || location.pathname);
+  if (a === "cfg") desenharCfg(); else history.replaceState(null, "", { an: "#anuncios", des: "#designacoes" }[a] || location.pathname);
   if (a === "des") desenharDesignacoes();
   if (a === "an") carregarAnuncios();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: a === "cfg" ? "auto" : "smooth" });
 }
 ab.forEach((b) => (b.onclick = () => irPara(b.dataset.aba)));
+$("#btCfg").onclick = () => irPara("cfg");
+$("#cfgVolta").onclick = () => history.back();
+addEventListener("popstate", () => { if (aba === "cfg") irPara(abaAntes); });
 /* Designações: por enquanto só avisa. Quando o envio das partes existir, a lista da pessoa entra aqui. */
 function desenharDesignacoes() {
   const nome = ls.get("wd.rel.nome", "");
@@ -644,6 +672,35 @@ function lembrar() {
   if (lembAtivo()) return A.toast("Lembrete já está ativado neste aparelho ✓", [], { cor: "var(--verde)" });
   ls.set("wd.rel.lembNaoAte", ""); if (aba !== "rel") irPara("rel"); lembreteAoAbrir(); window.scrollTo({ top: 0, behavior: "smooth" });
 }
+
+/* Configurações › Avisos: liga e desliga o lembrete deste aparelho */
+function desenharCfg() {
+  ls.set("wd.rel.menuVisto", "1"); pontoMenu();
+  const on = lembAtivo(), nomes = lembPasses().map((x) => String(x.nome || "").split(" ")[0]).filter(Boolean).slice(0, 4).join(", ");
+  $("#cfgLemb").setAttribute("aria-checked", on); $("#cfgLembE").textContent = on ? "Ligado" : "Desligado";
+  $("#cfgLembD").textContent = !LEMB_SUPORTA ? (ehIOS && !instalado ? "No iPhone, instale o app na tela de início para receber avisos." : "Este navegador não recebe avisos.")
+    : !nomes ? "Envie um relatório por este aparelho para poder ligar."
+    : Notification.permission === "denied" ? "As notificações deste app estão bloqueadas. Libere nas configurações do celular."
+    : `Para ${nomes}: a partir do dia 1, até o relatório chegar.`;
+}
+$("#cfgLemb").onclick = async () => {
+  const bt = $("#cfgLemb"); if (!LEMB_SUPORTA || !lembPasses().length) return A.toast(esc($("#cfgLembD").textContent));
+  bt.disabled = true;
+  try {
+    if (lembAtivo()) {
+      await api("/api/relatorios-publico/lembretes/sair", { method: "POST", body: { aparelho: lembAparelho() } });
+      ls.del("wd.rel.lembAtivo"); ls.set("wd.rel.lembNao", new Date().toISOString().slice(0, 7));
+      ls.set("wd.rel.lembNaoAte", new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10));
+      A.toast("Lembrete desligado neste aparelho.");
+    } else {
+      const r = await lembInscrever(true);
+      if (r === "ok") { $("#lembTopo").innerHTML = ""; A.toast("Lembrete ligado ✓", [], { cor: "var(--verde)" }); }
+      else if (r === "desligado") A.toast("Os lembretes estão desligados pela congregação.");
+    }
+  } catch (e) { A.toast(esc(e.message || "Não consegui mudar agora. Tente de novo.")); }
+  bt.disabled = false; desenharCfg();
+};
+if (location.hash === "#configuracoes") history.replaceState(null, "", location.pathname);
 
 /* Ficha incompleta: pede só o que está vazio e grava direto no cadastro */
 function pedirFaltando(pd, primeiro) {
