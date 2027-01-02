@@ -6,7 +6,7 @@ on:
     branches: [relatorios-apk]
     paths: ["android-relatorios/**", ".github/workflows/relatorios-apk.yml"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -17,7 +17,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
       - run: gradle -p android-relatorios assembleRelease --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: relatorios-sem-assinatura
-          path: android-relatorios/app/build/outputs/apk/release/*.apk
+      - name: Guardar na branch (sem assinatura)
+        run: |
+          mkdir -p android-relatorios/saida
+          cp android-relatorios/app/build/outputs/apk/release/*unsigned.apk android-relatorios/saida/sem-assinatura.apk
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f android-relatorios/saida/sem-assinatura.apk
+          git commit -m "APK compilado (sem assinatura) [skip ci]" && git push
